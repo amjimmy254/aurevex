@@ -1,21 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { getSimulatedPrice } from "@/lib/market-data";
+import {
+  getAssetDecimals,
+  getLivePrice
+} from "@/lib/market-data";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const PAYOUT = 1.95;
 
-function getPriceDigit(asset: string, price: number) {
-  const decimals =
-    asset === "USD/JPY"
-      ? 3
-      : ["EUR/USD", "GBP/USD"].includes(asset)
-        ? 5
-        : 2;
-
+function getPriceDigit(price: number, decimals: number) {
   return Number(price.toFixed(decimals).replace(".", "").slice(-1));
 }
 
@@ -92,14 +88,26 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const currentPrice = getSimulatedPrice(
-      trade.asset,
-      now
-    );
+    let currentPrice: number;
+    let currentDecimals: number;
+
+    try {
+      [currentPrice, currentDecimals] = await Promise.all([
+        getLivePrice(trade.asset),
+        getAssetDecimals(trade.asset)
+      ]);
+    } catch (priceError) {
+      console.error("Live quote price unavailable:", priceError);
+
+      return NextResponse.json(
+        { error: "Live market price unavailable." },
+        { status: 503 }
+      );
+    }
 
     const currentDigit = getPriceDigit(
-      trade.asset,
-      currentPrice
+      currentPrice,
+      currentDecimals
     );
 
     const prediction =
@@ -179,7 +187,7 @@ export async function GET(request: NextRequest) {
         netResult,
         currentDigit,
         winningNow,
-        simulationOnly: mode === "REAL"
+        simulationOnly: false
       },
       {
         headers: {
