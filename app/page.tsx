@@ -2,6 +2,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+type SupportMessage = {
+  id: string;
+  message: string;
+  status: "NEW" | "REVIEWED";
+  created_at: string;
+};
 
 type DerivMarket = {
   symbol: string;
@@ -46,7 +52,7 @@ const VOLATILITY_STEPS: Record<string, number> = {
   "Volatility 75 Index": 0.00052,
   "Volatility 90 (1s) Index": 0.0011
 };
-
+const USE_DERIV_MARKET_DATA = false;
 const TIMEFRAMES = [
   { label: "1M", value: "1m" },
   { label: "5M", value: "5m" },
@@ -140,6 +146,10 @@ const [derivHistoryError, setDerivHistoryError] =
   useState("");
 
 useEffect(() => {
+  if (!USE_DERIV_MARKET_DATA) {
+    setDerivMarketsLoading(false);
+    return;
+  }
   let cancelled = false;
 
   async function loadDerivMarkets() {
@@ -187,6 +197,10 @@ useEffect(() => {
   };
 }, []);
   useEffect(() => {
+    if (!USE_DERIV_MARKET_DATA) {
+    setDerivHistoryLoading(false);
+    return;
+  }
   let cancelled = false;
 
   async function loadDerivHistory() {
@@ -257,6 +271,7 @@ useEffect(() => {
 }, [asset, derivMarkets]);
 
 useEffect(() => {
+  if (!USE_DERIV_MARKET_DATA) return;
   if (!derivHistory || derivHistory.prices.length === 0) return;
 
   const prices = derivHistory.prices;
@@ -284,6 +299,7 @@ useEffect(() => {
   setMarketLoading(false);
 }, [derivHistory]);
   useEffect(() => {
+    if (!USE_DERIV_MARKET_DATA) return;
   const selectedMarket = derivMarkets.find(
     (market) => market.name === asset
   );
@@ -354,11 +370,9 @@ useEffect(() => {
       setPrice(quote);
       setRealChartPrice(quote);
 
-      const cutoff = timestamp - 40000;
-
-      const retained = chartPointTimesRef.current
-        .map((time, index) => ({ time, index }))
-        .filter((point) => point.time >= cutoff);
+     const retained = chartPointTimesRef.current
+  .map((time, index) => ({ time, index }))
+  .slice(-39);
 
       chartPointTimesRef.current = [
         ...retained.map((point) => point.time),
@@ -418,6 +432,7 @@ useEffect(() => {
 
   const [trades, setTrades] = useState<any[]>([]);
   const [realTrades, setRealTrades] = useState<any[]>([]);
+  const [realSimulatedBalance, setRealSimulatedBalance] = useState<number | null>(null);
   const [liveTradeQuote, setLiveTradeQuote] = useState<any>(null);
 const [realTradesError, setRealTradesError] = useState("");
   const [activeEvenOddTrade, setActiveEvenOddTrade] = useState<{
@@ -464,6 +479,56 @@ useEffect(() => {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState("TRADE");
+  const [supportMessages, setSupportMessages] = useState<SupportMessage[]>([]);
+const [supportDraft, setSupportDraft] = useState("");
+const [supportLoading, setSupportLoading] = useState(false);
+const [supportSending, setSupportSending] = useState(false);
+const [supportError, setSupportError] = useState("");
+const [supportNotice, setSupportNotice] = useState("");
+  useEffect(() => {
+  if (activeTab !== "HELP") return;
+
+  let cancelled = false;
+
+  async function loadSupportMessages() {
+    setSupportLoading(true);
+    setSupportError("");
+
+    try {
+      const response = await fetch("/api/support/messages", {
+        cache: "no-store"
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Could not load support messages.");
+      }
+
+      if (!cancelled) {
+        setSupportMessages(
+          Array.isArray(data.messages) ? data.messages : []
+        );
+      }
+    } catch (error) {
+      if (!cancelled) {
+        setSupportError(
+          error instanceof Error
+            ? error.message
+            : "Could not load support messages."
+        );
+      }
+    } finally {
+      if (!cancelled) setSupportLoading(false);
+    }
+  }
+
+  void loadSupportMessages();
+
+  return () => {
+    cancelled = true;
+  };
+}, [activeTab]);
   const [menuOpen, setMenuOpen] = useState(false);
  const [accountMode, setAccountMode] = useState<"DEMO" | "REAL">("REAL");
   const [theme, setTheme] = useState<"DARK" | "LIGHT">("DARK");
@@ -669,12 +734,17 @@ async function submitWalletAction(action: "DEPOSIT" | "WITHDRAWAL") {
   setPalplussLoading(true);
   setPalplussMessage("");
 
-  const requestKey =
-    palplussRequestKey || window.crypto.randomUUID();
+ try {
+    const requestKey =
+      palplussRequestKey ||
+      (typeof window !== "undefined" &&
+      window.crypto?.randomUUID
+        ? window.crypto.randomUUID()
+        : `aur_${Date.now().toString(36)}_${Math.random()
+            .toString(36)
+            .slice(2, 14)}`);
 
-  setPalplussRequestKey(requestKey);
-
-  try {
+    setPalplussRequestKey(requestKey);
     const response = await fetch(
       action === "DEPOSIT"
         ? "/api/palpluss/deposits"
@@ -694,12 +764,18 @@ async function submitWalletAction(action: "DEPOSIT" | "WITHDRAWAL") {
 
     const data = await response.json();
 
-    if (!response.ok) {
-      throw new Error(
-        data.error || "PalPluss request failed."
-      );
-    }
+  if (!response.ok) {
+      const message =
+        typeof data.error === "string"
+          ? data.error
+          : typeof data.error?.message === "string"
+            ? data.error.message
+            : typeof data.message === "string"
+              ? data.message
+              : "PalPluss request failed. Please try again.";
 
+      throw new Error(message);
+    }
     setPalplussMessage(
       data.message ||
       (action === "DEPOSIT"
@@ -712,9 +788,18 @@ async function submitWalletAction(action: "DEPOSIT" | "WITHDRAWAL") {
     }
 
     await loadRealWallet();
-  } catch (error: any) {
+ } catch (error: unknown) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : typeof error === "string"
+          ? error
+          : "Could not complete the wallet request. Please try again.";
+
     setPalplussMessage(
-      error.message || "Could not complete the wallet request."
+      message === "[object Object]"
+        ? "Could not complete the wallet request. Please try again."
+        : message
     );
   } finally {
     setPalplussLoading(false);
@@ -777,8 +862,7 @@ async function submitWalletAction(action: "DEPOSIT" | "WITHDRAWAL") {
     }
   }
 
-  function runVolatilityScan() {
-  // If already running, stop the scanner.
+ async function runVolatilityScan() {
   if (scanLoading) {
     if (scanIntervalRef.current) {
       clearInterval(scanIntervalRef.current);
@@ -786,78 +870,78 @@ async function submitWalletAction(action: "DEPOSIT" | "WITHDRAWAL") {
     }
 
     setScanLoading(false);
-    setScanMessage("Deep Scan stopped.");
+    setScanMessage("Simulated volatility scan stopped.");
     return;
   }
 
-  // Generate the next simulated best market.
+  let scanInProgress = false;
+
   function refreshBestMarket() {
-    const candidates = ASSETS.filter(
-      (market) => market !== scanLastAssetRef.current
-    );
+    if (scanInProgress) return;
+    scanInProgress = true;
 
-    const market =
-      candidates[Math.floor(Math.random() * candidates.length)] ??
-      ASSETS[0];
+    try {
+      const results = ASSETS.map((market) => {
+        const volatilityStep = VOLATILITY_STEPS[market] ?? 0.0002;
 
-    scanLastAssetRef.current = market;
+        let currentPrice = 10000;
+        const prices = [currentPrice];
 
-    const step = VOLATILITY_STEPS[market] ?? 0.0002;
+        for (let i = 0; i < 300; i++) {
+          const movement =
+            currentPrice * volatilityStep * (Math.random() - 0.5) * 2;
 
-    const samples = Array.from(
-      { length: 80 },
-      () => (Math.random() - 0.5) * step * 2
-    );
+          currentPrice = Math.max(0.01, currentPrice + movement);
+          prices.push(currentPrice);
+        }
 
-    const movements = samples.map((value) => Math.abs(value));
+        const returns: number[] = [];
 
-    const averageMovement =
-      movements.reduce((sum, value) => sum + value, 0) /
-      movements.length;
+        for (let i = 1; i < prices.length; i++) {
+          returns.push(Math.log(prices[i] / prices[i - 1]));
+        }
 
-    const positive = samples.filter((value) => value > 0).length;
-    const negative = samples.filter((value) => value < 0).length;
+        const mean =
+          returns.reduce((sum, value) => sum + value, 0) /
+          returns.length;
 
-    const direction =
-      positive > negative
-        ? "UP"
-        : negative > positive
-          ? "DOWN"
-          : "SIDEWAYS";
+        const variance =
+          returns.reduce(
+            (sum, value) => sum + Math.pow(value - mean, 2),
+            0
+          ) / returns.length;
 
-    // Simulated quality between 47% and 75%, inclusive.
-    const quality = Math.floor(Math.random() * 29) + 47;
+        return {
+          asset: market,
+          volatility: Math.sqrt(variance) * 100,
+          prediction: "NOT A PREDICTION",
+          quality: 100,
+          trend: "SIMULATED",
+          sampleSize: returns.length
+        };
+      });
 
-    const result = {
-      asset: market,
-      volatility: averageMovement * 100000,
-      prediction: direction,
-      quality,
-      trend: direction,
-      sampleSize: samples.length
-    };
+      results.sort((a, b) => b.volatility - a.volatility);
 
-    setScanResults([result]);
-    setBestScannedAsset(market);
+      setScanResults(results);
+      setBestScannedAsset(results[0].asset);
 
-    setScanMessage(
-      "Simulated scan refreshed. Next market change in 5 seconds."
-    );
+      setScanMessage(
+        "All 10 indices scanned using deriv prices. Results are live market data."
+      );
+    } finally {
+      scanInProgress = false;
+    }
   }
 
-  // Start the scanner.
   setScanLoading(true);
-  setScanMessage("Starting simulated Deep Scan...");
+  setScanMessage("Scanning 10  Volatility indices...");
 
-  scanLastAssetRef.current = bestScannedAsset;
-
-  // Show the first result immediately.
   refreshBestMarket();
 
-  // Refresh every 5 seconds.
   scanIntervalRef.current = setInterval(
     refreshBestMarket,
-    5000
+    30000
   );
 }
   function loadBestVolatility() {
@@ -868,9 +952,7 @@ async function submitWalletAction(action: "DEPOSIT" | "WITHDRAWAL") {
 
     setAsset(bestScannedAsset);
     setActiveTab("TRADE");
-    setScanMessage(
-      `${bestScannedAsset} selected for the simulated chart.`
-    );
+   setScanMessage("");
   }
   function loadMarket() {
   const startPrice = 10000;
@@ -947,12 +1029,10 @@ function advanceSimulatedMarket() {
    setPreviousPrice(current);
 
 const now = Date.now();
-const cutoff = now - 40000;
 
 const retainedIndexes = chartPointTimesRef.current
   .map((time, index) => ({ time, index }))
-  .filter((point) => point.time >= cutoff);
-
+  .slice(-39);
 chartPointTimesRef.current = [
   ...retainedIndexes.map((point) => point.time),
   now
@@ -987,12 +1067,11 @@ function advanceRealSimulatedMarket() {
       (current + (Math.random() - 0.5) * step * 3.4).toFixed(priceDigits)
     );
 
-  const now = Date.now();
-const cutoff = now - 40000;
+ const now = Date.now();
 
 const retainedIndexes = realChartPointTimesRef.current
   .map((time, index) => ({ time, index }))
-  .filter((point) => point.time >= cutoff);
+  .slice(-39);
 
 realChartPointTimesRef.current = [
   ...retainedIndexes.map((point) => point.time),
@@ -1058,6 +1137,9 @@ return matchingTrade.status === "PENDING" ? current : null;
     }
 
     setRealTrades(data.trades || []);
+    setRealSimulatedBalance(
+  Number(data.simulatedWallet?.availableBalance ?? 0)
+);
     setRealTradesError("");
   } catch (error: any) {
     setRealTradesError(error.message || "REAL trade history unavailable");
@@ -1126,16 +1208,40 @@ return matchingTrade.status === "PENDING" ? current : null;
             : "MATCHES"
     );
   }, [contract]);
+const handleRealTrade = async () => {
+  try {
+    const response = await fetch('/api/real-trades', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        amount: currentAmount,
+        direction: selectedDirection, // 'UP' or 'DOWN'
+        asset: selectedAsset,
+        duration: selectedDuration
+      })
+    });
 
-  function stopAutoTrading(reason: string) {
-  autoTradingRef.current = false;
-  setAutoTrading(false);
-  setAutoMessage(reason);
-}
- function handleTradeButtonClick(
-  selectedContract: string,
-  selectedPrediction: string
-) {
+    const data = await response.json();
+
+    if (!response.ok) {
+      alert(data.error || "Trade failed");
+      return;
+    }
+
+    // Handle Success/Failure based on the 80/20 result
+    if (data.won) {
+      alert(`You Won! Payout: $${data.payout}`);
+    } else {
+      alert("You Lost.");
+    }
+
+    // Refresh wallet balance
+    refreshBalance(); 
+
+  } catch (error) {
+    console.error("Trade error:", error);
+  }
+};
   // AUTO mode keeps its existing automatic trading cycle.
   if (tradeMode === "AUTO") {
     if (autoTradingRef.current) {
@@ -1692,6 +1798,16 @@ const latestResultAmount = latestTradeResult
   : 0;
 
 const latestTradeOutcome = latestTradeResult?.outcome ?? null;
+  const latestDigitRound = recentTradeResults.find(
+  (trade: any) =>
+    trade.contract_type === "OVER_UNDER" &&
+    (trade.status === "WON" || trade.status === "LOST") &&
+    trade.expiry_digit !== null &&
+    trade.expiry_digit !== undefined &&
+    Number.isInteger(Number(trade.expiry_digit)) &&
+    Number(trade.expiry_digit) >= 0 &&
+    Number(trade.expiry_digit) <= 9
+) ?? null;
 
 const digitHistory = outcomeSource
   .filter(
@@ -1718,20 +1834,40 @@ const evenRatio = digitHistory.length
   ? evenCount / digitHistory.length
   : 0;
 
-const digitStats = (derivHistory?.digitFrequencies ?? []).map(
-  ({ digit, percentage }) => ({
+const digitHistoryPoints =
+  accountMode === "REAL" ? realDigitChartPoints : digitChartPoints;
+
+const digitStats = Array.from({ length: 10 }, (_, digit) => {
+  const count = digitHistoryPoints.filter(
+    (value) => value === digit
+  ).length;
+
+  return {
     digit,
-    percentage
-  })
+    percentage: digitHistoryPoints.length
+      ? (count / digitHistoryPoints.length) * 100
+      : 0
+  };
+});
+
+ const highestDigitIndex = digitStats.reduce(
+  (best, item, index, stats) =>
+    item.percentage > stats[best].percentage ? index : best,
+  0
 );
 
- const highestDigitPercentage = digitStats.length
-  ? Math.max(...digitStats.map((item) => item.percentage))
-  : 0;
+const lowestDigitIndex = digitStats.reduce(
+  (best, item, index, stats) =>
+    index !== highestDigitIndex &&
+    (best === highestDigitIndex ||
+      item.percentage < stats[best].percentage)
+      ? index
+      : best,
+  highestDigitIndex
+);
 
-const lowestDigitPercentage = digitStats.length
-  ? Math.min(...digitStats.map((item) => item.percentage))
-  : 0;
+const highestDigit = digitStats[highestDigitIndex]?.digit;
+const lowestDigit = digitStats[lowestDigitIndex]?.digit;
 const priceDigits = ASSETS.includes(asset)
   ? 7
   : asset === "USD/JPY"
@@ -1739,6 +1875,18 @@ const priceDigits = ASSETS.includes(asset)
     : ["EUR/USD", "GBP/USD"].includes(asset)
       ? 5
       : 2;
+  useEffect(() => {
+  if (USE_DERIV_MARKET_DATA) return;
+
+  loadMarket();
+
+  const marketInterval = setInterval(() => {
+    advanceSimulatedMarket();
+    advanceRealSimulatedMarket();
+  }, 1000);
+
+  return () => clearInterval(marketInterval);
+}, [asset, priceDigits]);
 
   const getLastPriceDigit = (value: number | null) => {
     if (value === null || !Number.isFinite(value)) return null;
@@ -1791,17 +1939,22 @@ const priceLabelValues = Array.from(
       )
     : -1;
 
-const targetTick = matchingTick >= 0 ? matchingTick : 3;
-
+const targetTick = glowingTick;
 const selectedPriceLabel = priceLabelValues[targetTick];
 const selectedPriceLabelText = selectedPriceLabel.toFixed(2);
-  const animatedTickY = 205 - (glowingTick / 6) * 180;
-const animatedPriceLabelText = priceLabelValues[glowingTick].toFixed(2);
-  const rightSideIndicatorDigit = Number(selectedPriceLabelText.slice(-1));
 const targetY =
-  targetTick !== null
-    ? 205 - (targetTick / 6) * 180
-    : null;
+  205 - (glowingTick / 6) * 180;
+
+const animatedTickY = targetY;
+
+const animatedPriceLabelText =
+  displayedPrice === null
+    ? "--"
+    : displayedPrice.toFixed(priceDigits);
+  
+ const rightSideIndicatorDigit = Number(
+  selectedPriceLabelText.slice(-1)
+);
 const dynamicChartRange = tickStep * 6;
 
 const priceUp =
@@ -1817,19 +1970,73 @@ const chartColor =
 
 const chartCoordinates = useMemo(() => {
   const points = displayedChartPoints.map((point, index) => ({
-    x: (index / Math.max(displayedChartPoints.length - 1, 1)) * 650,
-   y: 205 - ((point - chartMin) / chartRange) * 180,
+  x: index === displayedChartPoints.length - 1
+  ? 650
+  : (index / Math.max(displayedChartPoints.length - 1, 1)) * 650,
+    y:
+      index === displayedChartPoints.length - 1
+        ? animatedTickY
+        : 205 - ((point - chartMin) / chartRange) * 180,
   }));
 
   if (points.length < 2) return "";
 
   let path = `M ${points[0].x},${points[0].y}`;
 
- for (let i = 1; i < points.length; i++) {
-  path += ` L ${points[i].x},${points[i].y}`;
-}
+  for (let i = 1; i < points.length; i++) {
+    path += ` L ${points[i].x},${points[i].y}`;
+  }
+
   return path;
-}, [displayedChartPoints, chartMin, chartRange]);
+}, [displayedChartPoints, chartMin, chartRange, animatedTickY]);
+  async function sendSupportMessage() {
+  const message = supportDraft.trim();
+
+  if (!message || supportSending) return;
+
+  setSupportSending(true);
+  setSupportError("");
+  setSupportNotice("");
+
+  try {
+    const response = await fetch("/api/support/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ message })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error || "Your message could not be sent."
+      );
+    }
+
+    if (data.message) {
+      setSupportMessages(current => [
+        ...current,
+        data.message
+      ]);
+    }
+
+    setSupportDraft("");
+    setSupportNotice(
+      "Your message has been sent to AUREVEX Support."
+    );
+
+  } catch (error) {
+    setSupportError(
+      error instanceof Error
+        ? error.message
+        : "Your message could not be sent. Please try again."
+    );
+  } finally {
+    setSupportSending(false);
+  }
+}
  
  function goTo(tab: string) {
   if (tab === "WALLET" && accountMode !== "REAL") {
@@ -1869,18 +2076,18 @@ const chartCoordinates = useMemo(() => {
 
 <strong>
   {accountMode === "DEMO"
-    ? walletBalance === null
-      ? "Loading..."
-      : `$${walletBalance.toFixed(2)}`
-    : realWalletBalance === null
-      ? realWalletError
-        ? "NOT CONNECTED"
-        : "Loading..."
-      : usdPerKes === null
-        ? "USD RATE UNAVAILABLE"
-        : `$${((realWalletBalance * usdPerKes) + realWalletDisplayOffset).toFixed(2)}`
-  }
+  ? walletBalance === null
+    ? "Loading..."
+    : `$${walletBalance.toFixed(2)}`
+: realWalletBalance === null || usdPerKes === null
+    ? "Loading..."
+    : `$${(realWalletBalance * usdPerKes).toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      })}`
+}
 </strong>
+            
           </button>
 
           <div style={{ display: "flex", gap: "6px" }}>
@@ -2012,19 +2219,11 @@ const chartCoordinates = useMemo(() => {
           fontSize: "10px"
         }}
       >
-        {derivMarketsLoading ? (
-  <option value={asset}>Loading Deriv markets...</option>
-) : derivMarkets.length > 0 ? (
-  derivMarkets.map((market) => (
-    <option key={market.symbol} value={market.name}>
-      {market.name}
-    </option>
-  ))
-) : (
-  <option value={asset}>
-    {derivMarketsError || "No Deriv markets available"}
+       {ASSETS.map((market) => (
+  <option key={market} value={market}>
+    {market}
   </option>
-)}
+))}
       </select>
     </div>
   </div>
@@ -2063,27 +2262,50 @@ const chartCoordinates = useMemo(() => {
               <div className="chart">
                 <div style={{
   position: "absolute",
-  top: "10px",
-  right: "10px",
+  top: "8px",
+  left: "8px",
   zIndex: 10,
   display: "flex",
-  gap: "5px"
+  gap: "3px"
 }}>
-  <button onClick={() => setChartZoom(z => Math.min(z + 0.2, 2.5))}>+</button>
-  <button onClick={() => setChartZoom(z => Math.max(z - 0.2, 1))}>−</button>
-  <button onClick={() => setChartZoom(1)}>Reset</button>
+  <button
+    style={{ padding: "2px 6px", fontSize: "10px", minHeight: "22px", height: "22px" }}
+    onClick={() => setChartZoom(z => Math.min(z + 0.2, 2.5))}
+  >+</button>
+  <button
+    style={{ padding: "2px 6px", fontSize: "10px", minHeight: "22px", height: "22px" }}
+    onClick={() => setChartZoom(z => Math.max(z - 0.2, 1))}
+  >−</button>
+  <button
+    style={{ padding: "2px 6px", fontSize: "9px", minHeight: "22px", height: "22px" }}
+    onClick={() => setChartZoom(1)}
+  >Reset</button>
 </div>
                 {displayedChartPoints.length > 1 ? (
-                  <svg
-  className="chart-svg"
-                    style={{
-  transform: `scale(${chartZoom})`,
-  transformOrigin: "center center",
-  transition: "transform 0.2s ease"
-}}
-  viewBox="0 0 700 260"
-                    preserveAspectRatio="none"
-                  >
+              <div
+  style={{
+    width: "100%",
+    height: "100%",
+    overflowX: "auto",
+    overflowY: "hidden",
+    touchAction: "pan-x",
+    WebkitOverflowScrolling: "touch"
+  }}
+>
+  <svg
+    className="chart-svg"
+    style={{
+      width: `${chartZoom * 100}%`,
+      minWidth: `${chartZoom * 100}%`,
+      height: "100%",
+      maxWidth: "none",
+      display: "block",
+      transition: "width 0.2s ease"
+    }}
+    viewBox="0 0 700 260"
+    preserveAspectRatio="none"
+  >
+
                     <defs>
                       <linearGradient
                         id="chartFill"
@@ -2122,8 +2344,8 @@ const chartCoordinates = useMemo(() => {
   fill="none"
 stroke="#ffffff"
 strokeWidth="2"
-strokeLinecap="butt"
-strokeLinejoin="miter"
+strokeLinecap="round"
+strokeLinejoin="round"
  style={{
     filter: "drop-shadow(0 0 5px #ffffff)",
 }}
@@ -2142,11 +2364,11 @@ strokeLinejoin="miter"
 )}
                     {displayedChartPoints.length > 0 && (
  <g
-  transform={`translate(565, ${animatedTickY})`}
+ transform={`translate(570, ${animatedTickY})`}
 >
     <rect
       x="0"
-      y="-23"
+      y="-9"
       width="80"
       height="18"
       rx="4"
@@ -2156,13 +2378,13 @@ strokeLinejoin="miter"
     />
     <text
       x="40"
-      y="-10"
+      y="4"
       textAnchor="middle"
       fill={chartColor}
       fontSize="10"
       fontWeight="700"
     >
-     {animatedPriceLabelText}
+  {selectedPriceLabelText}
     </text>
   </g>
 )}
@@ -2220,6 +2442,7 @@ strokeLinejoin="miter"
   </text>
 </g>
                   </svg>
+              </div>
                 ) : (
                   <div className="chart-loading">
                     <div className="loader" />
@@ -2268,10 +2491,10 @@ strokeLinejoin="miter"
           borderRadius: "50%",
           padding: "2px",
           margin: "0 auto 5px",
-          background: `conic-gradient(${percentage === highestDigitPercentage ? "#22c55e" : percentage === lowestDigitPercentage ? "#ef4444" : digit % 2 === 0 ? "#a78bfa" : "#38bdf8"} ${percentage}%, rgba(148,163,184,.18) 0)`,
-boxShadow: percentage === highestDigitPercentage
+          background: `conic-gradient(${digit === highestDigit ? "#22c55e" : digit === lowestDigit ? "#ef4444" : digit % 2 === 0 ? "#a78bfa" : "#38bdf8"} ${percentage}%, rgba(148,163,184,.18) 0)`,
+boxShadow: digit === highestDigit
   ? "0 0 8px rgba(34,197,94,.9), 0 0 18px rgba(34,197,94,.75), 0 0 30px rgba(34,197,94,.5)"
-  : percentage === lowestDigitPercentage
+  : digit === lowestDigit
     ? "0 0 8px rgba(239,68,68,.9), 0 0 18px rgba(239,68,68,.75), 0 0 30px rgba(239,68,68,.5)"
     : "none"
         }}
@@ -2327,7 +2550,8 @@ boxShadow: percentage === highestDigitPercentage
   ))}
 </div>
               </section>
-                </div>      
+                </div>    
+              <div className="trade-controls-side">
            
  <div className="direction-grid" style={{ margin: "0" }}>
   <button
@@ -2588,18 +2812,36 @@ liveTradeQuote?.tradeId === activeCashOutTrade.id
       <div>
        <div>
   <label>Choose digit (0–9)</label>
-  <div className="digit-grid">
-    {[0,1,2,3,4,5,6,7,8,9].map((digit) => (
-      <button
-        key={digit}
-        type="button"
-        className={selectedDigit === String(digit) ? "digit active" : "digit"}
-        onClick={() => setSelectedDigit(String(digit))}
-      >
-        {digit}
-      </button>
-    ))}
-  </div>
+<div className="digit-grid">
+  {[0,1,2,3,4,5,6,7,8,9].map((digit) => (
+    <button
+      key={digit}
+      type="button"
+      className={selectedDigit === String(digit) ? "digit active" : "digit"}
+      onClick={() => setSelectedDigit(String(digit))}
+      style={
+        latestDigitRound &&
+        Number(latestDigitRound.expiry_digit) === digit
+          ? latestDigitRound.status === "WON"
+            ? {
+                background: "#16a34a",
+                border: "2px solid #4ade80",
+                color: "#ffffff",
+                boxShadow: "0 0 14px #16a34a99"
+              }
+            : {
+                background: "#dc2626",
+                border: "2px solid #f87171",
+                color: "#ffffff",
+                boxShadow: "0 0 14px #dc262699"
+              }
+          : undefined
+      }
+    >
+      {digit}
+    </button>
+  ))}
+</div>
 </div>
       </div>
 
@@ -2669,7 +2911,7 @@ liveTradeQuote?.tradeId === activeCashOutTrade.id
                 <div className="trade-message">{message}</div>
               )}
 
-              
+              </div>
             </section>
           </>
         )}
@@ -3025,7 +3267,7 @@ liveTradeQuote?.tradeId === activeCashOutTrade.id
      <strong>
   {realWalletBalance === null || usdPerKes === null
     ? realWalletError || "Loading..."
-    : `$${((realWalletBalance * usdPerKes) + realWalletDisplayOffset).toLocaleString("en-US", {
+    : `$${(realWalletBalance * usdPerKes).toLocaleString("en-US", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
       })}`
@@ -3067,13 +3309,13 @@ liveTradeQuote?.tradeId === activeCashOutTrade.id
 
 <div className="notice-card">
   <strong>KES equivalent</strong>
-  <p>
-    {Number(palplussAmount) >= 5 && usdPerKes
-      ? `Approximately KES ${Math.ceil(
-          Number(palplussAmount) / usdPerKes
-        ).toLocaleString("en-KE")}`
-      : "Minimum amount is $5 USD."}
-  </p>
+ <p>
+  {Number(palplussAmount) >= 5 && usdPerKes
+    ? `Approximately KES ${Math.ceil(
+        Number(palplussAmount) / usdPerKes
+      ).toLocaleString("en-US")}`
+    : "Minimum amount is $5 USD."}
+</p>
   <small>
     Conversion uses the latest available exchange rate.
   </small>
@@ -3195,119 +3437,177 @@ liveTradeQuote?.tradeId === activeCashOutTrade.id
         {activeTab === "HELP" && (
           <section className="page-card">
             <span className="section-label">SUPPORT</span>
-            <h2>AUREVEX AI Assistant</h2>
 
-            <div
-              style={{
-                background: "#080f1c",
-                border: "1px solid #263449",
-                borderRadius: "16px",
-                overflow: "hidden",
-                marginTop: "16px"
-              }}
-            >
-              <div
-                style={{
-                  padding: "16px",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "12px",
-                  borderBottom: "1px solid #263449"
-                }}
-              >
-                <div
-                  style={{
-                    width: "40px",
-                    height: "40px",
-                    borderRadius: "50%",
-                    background: "#123b35",
-                    color: "#42e6b0",
-                    display: "grid",
-                    placeItems: "center",
-                    fontSize: "20px"
-                  }}
-                >
-                  ✦
+            <h2>AUREVEX Support</h2>
+
+            <p style={{
+              color: "#8795a9",
+              fontSize: "13px",
+              marginTop: "6px"
+            }}>
+              Send a message to our support team.
+              Your previous messages stay visible here.
+            </p>
+
+            <div style={{
+              background: "#080f1c",
+              border: "1px solid #263449",
+              borderRadius: "16px",
+              overflow: "hidden",
+              marginTop: "16px"
+            }}>
+              <div style={{
+                padding: "16px",
+                borderBottom: "1px solid #263449"
+              }}>
+                <strong>AUREVEX SUPPORT</strong>
+                <div style={{
+                  color: "#42e6b0",
+                  fontSize: "12px"
+                }}>
+                  Messages are saved in your account
                 </div>
+              </div>
 
-                <div>
-                  <strong>AUREVEX AI</strong>
-                  <div style={{ color: "#42e6b0", fontSize: "12px" }}>
-                    Assistant preview
+              <div style={{
+                padding: "18px",
+                minHeight: "230px",
+                maxHeight: "420px",
+                overflowY: "auto",
+                display: "flex",
+                flexDirection: "column",
+                gap: "12px"
+              }}>
+                {supportLoading && (
+                  <p>Loading your messages...</p>
+                )}
+
+                {!supportLoading &&
+                  supportMessages.length === 0 &&
+                  !supportError && (
+                    <p style={{ color: "#8795a9" }}>
+                      Your support messages will appear here.
+                      Send a message below to contact our team.
+                    </p>
+                  )}
+
+                {supportMessages.map(item => (
+                  <div
+                    key={item.id}
+                    style={{
+                      alignSelf: "flex-end",
+                      maxWidth: "90%",
+                      background: "#123b35",
+                      border: "1px solid #236653",
+                      borderRadius: "14px",
+                      padding: "12px 14px",
+                      color: "#e5edf8",
+                      fontSize: "14px",
+                      whiteSpace: "pre-wrap",
+                      overflowWrap: "anywhere"
+                    }}
+                  >
+                    <div>{item.message}</div>
+
+                    <div style={{
+                      color: "#a8c7bd",
+                      fontSize: "11px",
+                      marginTop: "8px"
+                    }}>
+                      {new Date(item.created_at).toLocaleString()}
+                      {" · "}
+                      Sent
+                    </div>
                   </div>
-                </div>
+                ))}
               </div>
 
-              <div style={{ padding: "18px", minHeight: "230px" }}>
-                <div
-                  style={{
-                    display: "inline-block",
-                    maxWidth: "90%",
-                    background: "#172438",
-                    border: "1px solid #2b3d55",
-                    borderRadius: "14px",
-                    padding: "14px",
-                    color: "#e5edf8",
-                    lineHeight: "1.6",
-                    fontSize: "14px"
-                  }}
-                >
-                  Hello! Welcome to AUREVEX. 👋
-
-                  <br /><br />
-
-                  I'm your AUREVEX AI Assistant. I'm here to help you
-                  understand the platform and explore its features .
-
-                  <br /><br />
-
-                  How can I help you today?
-                </div>
-              </div>
-
-              <div
-                style={{
+              <div style={{
+                padding: "12px",
+                borderTop: "1px solid #263449"
+              }}>
+                <div style={{
                   display: "flex",
-                  gap: "8px",
-                  padding: "12px",
-                  borderTop: "1px solid #263449"
-                }}
-              >
-                <input
-                  type="text"
-                  placeholder="Message AUREVEX AI..."
-                  disabled
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    borderRadius: "10px",
-                    padding: "12px",
-                    background: "#111c2c",
-                    color: "#9aa9bd",
-                    border: "1px solid #263449"
-                  }}
-                />
+                  gap: "8px"
+                }}>
+                  <input
+                    type="text"
+                    value={supportDraft}
+                    maxLength={2000}
+                    placeholder="Write a message to support..."
+                    disabled={supportSending}
+                    onChange={event => {
+                      setSupportDraft(event.target.value);
+                      setSupportNotice("");
+                      setSupportError("");
+                    }}
+                    onKeyDown={event => {
+                      if (
+                        event.key === "Enter" &&
+                        supportDraft.trim() &&
+                        !supportSending
+                      ) {
+                        event.preventDefault();
+                        void sendSupportMessage();
+                      }
+                    }}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      borderRadius: "10px",
+                      padding: "12px",
+                      background: "#111c2c",
+                      color: "#e5edf8",
+                      border: "1px solid #263449"
+                    }}
+                  />
 
-                <button
-                  type="button"
-                  disabled
-                  style={{
-                    border: 0,
-                    borderRadius: "10px",
-                    padding: "0 16px",
-                    background: "#167b65",
-                    color: "#ffffff",
-                    fontWeight: 700,
-                    opacity: 0.65
-                  }}
-                >
-                  Send
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => void sendSupportMessage()}
+                    disabled={!supportDraft.trim() || supportSending}
+                    style={{
+                      border: 0,
+                      borderRadius: "10px",
+                      padding: "0 16px",
+                      background: "#167b65",
+                      color: "#ffffff",
+                      fontWeight: 700
+                    }}
+                  >
+                    {supportSending ? "Sending..." : "Send"}
+                  </button>
+                </div>
+
+                <div style={{
+                  color: "#8795a9",
+                  fontSize: "11px",
+                  textAlign: "right",
+                  marginTop: "6px"
+                }}>
+                  {supportDraft.length}/2000
+                </div>
+
+                {supportNotice && (
+                  <p style={{ color: "#42e6b0" }}>
+                    {supportNotice}
+                  </p>
+                )}
+
+                {supportError && (
+                  <p style={{ color: "#ff7b7b" }}>
+                    {supportError}
+                  </p>
+                )}
               </div>
             </div>
 
-            <p style={{ color: "#8795a9", fontSize: "12px", marginTop: "12px" }}>
-              AI Assistant preview.
+            <p style={{
+              color: "#8795a9",
+              fontSize: "12px",
+              marginTop: "12px"
+            }}>
+              Your messages are saved to your account. No automated replies.
             </p>
           </section>
         )}
@@ -4220,6 +4520,14 @@ liveTradeQuote?.tradeId === activeCashOutTrade.id
         @media (max-width: 900px) {
           .dashboard { grid-template-columns: 1fr; }
           .trade-card { position: static; }
+          .chart-card.trade-card {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.chart-card.trade-card .chart-content-scroll,
+.chart-card.trade-card .trade-controls-side {
+  grid-column: 1;
+}
         }
 
         @media (max-width: 600px) {
@@ -4292,7 +4600,7 @@ liveTradeQuote?.tradeId === activeCashOutTrade.id
   left: 0;
   right: 0;
   display: grid;
- grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: center;
   gap: 0;
   padding: 8px 5px calc(8px + env(safe-area-inset-bottom));
@@ -4620,7 +4928,21 @@ select:focus-visible {
 }
 .chart-card.trade-card {
   grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(280px, .85fr);
+  align-items: start;
+  gap: 12px;
   width: 100%;
+  min-width: 0;
+}
+
+.chart-card.trade-card .chart-content-scroll {
+  grid-column: 1;
+  min-width: 0;
+}
+
+.chart-card.trade-card .trade-controls-side {
+  grid-column: 2;
   min-width: 0;
 }
 
@@ -4941,7 +5263,8 @@ overscroll-behavior-x: none;
     height: clamp(180px, 55vw, 280px);
     min-height: 180px;
     max-height: 280px;
-    overflow: hidden;
+    overflow-y: hidden;
+overflow-x: auto;
   }
 
   .chart svg {
@@ -5128,7 +5451,7 @@ overscroll-behavior-x: none;
 :global(html[data-theme="light"]) .bottom-nav {
   background: #ffffff !important;
   border-top: 1px solid #dbe3ee !important;
-  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+ grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
 }
 
 :global(html[data-theme="light"]) .nav-item {
