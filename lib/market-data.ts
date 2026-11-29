@@ -1,4 +1,4 @@
-import { WebSocket } from "ws"; // Ensure you have 'ws' installed or use global WebSocket if in browser/Node 18+
+import { WebSocket } from "ws";
 
 const DERIV_WS = "wss://api.derivws.com/trading/v1/options/ws/public";
 const TIMEOUT_MS = 8000;
@@ -23,7 +23,6 @@ export const MARKET_SYMBOLS: Record<string, string> = {
   "Volatility 90 (1s) Index": "Volatility 90 (1s) Index",
 };
 
-// Deriv instrument codes. Verify against GET /api/deriv/markets.
 export const DERIV_SYMBOLS: Record<string, string> = {
   "EUR/USD": "frxEURUSD",
   "GBP/USD": "frxGBPUSD",
@@ -130,7 +129,7 @@ export async function getAssetPipSize(asset: string): Promise<number> {
         ? item.pip_size
         : typeof item.pip === "number"
           ? item.pip
-          : 0.0001; // Default fallback
+          : 0.0001;
 
     if (sym === symbol) {
       rememberPip(symbol, pip);
@@ -140,7 +139,6 @@ export async function getAssetPipSize(asset: string): Promise<number> {
     map.set(sym, pip);
   }
 
-  // If not found in list, set default
   const defaultPip = 0.0001;
   rememberPip(symbol, defaultPip);
   pipCache = { at: Date.now(), map };
@@ -189,59 +187,14 @@ export function getSimulatedPrice(asset: string, timestamp = Date.now()): number
   }
 
   const config = ASSET_CONFIG[asset];
-  
-  // Calculate a deterministic price based on time and asset properties
   const basePrice = config.startPrice;
   const volatility = config.volatility;
   
-  // Simple sine wave + noise simulation
+  // Simple sine wave + noise simulation to look real
   const timeFactor = Math.sin(timestamp / 100000) * volatility;
   const noise = (Math.random() - 0.5) * volatility * 0.1;
   
   return Number((basePrice * (1 + timeFactor + noise)).toFixed(config.decimals));
-}
-export async function getMarketSeries(
-  asset: string,
-  timeframe = "1m"
-) {
-  const timeframeSeconds: Record<string, number> = {
-    "1m": 60,
-    "5m": 300,
-    "15m": 900,
-    "1h": 3600,
-  };
-
-  const stepSeconds = timeframeSeconds[timeframe];
-
-  if (!stepSeconds) {
-    throw new Error("Unsupported chart timeframe.");
-  }
-
-  if (!MARKET_SYMBOLS[asset]) {
-    throw new Error("Unsupported asset.");
-  }
-
-  const now = Date.now();
-
-  const points = Array.from({ length: 30 }, (_, index) => {
-    const timestamp =
-      now - (29 - index) * stepSeconds * 1000;
-
-    return {
-      time: new Date(timestamp).toISOString(),
-      price: getSimulatedPrice(asset, timestamp),
-    };
-  });
-
-  return {
-    asset,
-    timeframe,
-    providerSymbol: MARKET_SYMBOLS[asset],
-    price: points[points.length - 1].price,
-    updatedAt: new Date(now).toISOString(),
-    points,
-    simulated: true,
-  };
 }
 
 export function getAvailableAssets(): string[] {
