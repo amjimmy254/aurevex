@@ -775,25 +775,42 @@ async function submitWalletAction(action: "DEPOSIT" | "WITHDRAWAL") {
       setWalletError(error.message || "Wallet unavailable");
     }
   }
+async function loadRealWallet() {
+  try {
+    const response = await fetch("/api/real-wallet", {
+      cache: "no-store"
+    });
 
- async function loadRealWallet() {
+    const rawResponse = await response.text();
+
+    let data: any;
+
     try {
-      const response = await fetch("/api/real-wallet", {
-        cache: "no-store"
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || "Real wallet unavailable");
-      }
-
-      setRealWalletBalance(Number(data.availableBalance));
-      setRealWalletDisplayOffset(Number(data.displayOffsetUSD) || 0);
-      setRealWalletError("");
-    } catch (error: any) {
-      setRealWalletError(error.message || "Real wallet unavailable");
+      data = JSON.parse(rawResponse);
+    } catch {
+      throw new Error(
+        `Real wallet returned a non-JSON response (HTTP ${response.status}).`
+      );
     }
+
+    if (!response.ok) {
+      throw new Error(
+        data?.error || `Real wallet request failed (HTTP ${response.status}).`
+      );
+    }
+
+    const availableBalance = Number(data?.availableBalance);
+
+    if (!Number.isFinite(availableBalance) || availableBalance < 0) {
+      throw new Error("Real wallet returned an invalid balance.");
+    }
+
+    setRealWalletBalance(availableBalance);
+    setRealWalletError("");
+  } catch (error: any) {
+    setRealWalletError(error.message || "Real wallet unavailable");
+  }
+}
   }
   async function loadExchangeRate() {
     try {
