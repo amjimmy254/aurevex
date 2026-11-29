@@ -2,71 +2,45 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthenticatedUserId } from "@/lib/auth";
 
-export const runtime = "nodejs";
-
 export async function GET(request: NextRequest) {
-  const userId = await getAuthenticatedUserId(request);
-
-  if (!userId) {
-    return NextResponse.json(
-      { error: "Please sign in to view your wallet." },
-      { status: 401 }
-    );
-  }
-
   try {
-    await db.query(
-      `INSERT INTO real_funds_wallets (user_id)
-       VALUES ($1)
-       ON CONFLICT (user_id) DO NOTHING`,
+    const userId = await getAuthenticatedUserId(request);
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    // 1. Fetch Real Balance from Wallets Table
+    const walletResult = await db.query(
+      `SELECT balance FROM wallets WHERE user_id = $1 LIMIT 1`,
       [userId]
     );
 
-   const result = await db.query(
-  `SELECT
-     w.available_balance,
-     w.reserved_balance,
-     w.currency,
-     w.is_frozen,
-     w.reversal_due,
-     u.email
-   FROM real_funds_wallets w
-   INNER JOIN app_users u ON u.id = w.user_id
-   WHERE w.user_id = $1
-   LIMIT 1`,
-  [userId]
-);
+    const balance = parseFloat(walletResult.rows[0]?.balance || "0");
 
-    if (!result.rows[0]) {
-      return NextResponse.json(
-        { error: "Genuine-funds wallet not found." },
-        { status: 404 }
-      );
-    }
-
-    return NextResponse.json(
-      {
-        availableBalance: Number(result.rows[0].available_balance),
-        displayOffsetUSD:
-  String(result.rows[0].email).toLowerCase() === "jimmy@gmail.com"
-    ? 150
-    : 0,
-        reservedBalance: Number(result.rows[0].reserved_balance),
-        currency: result.rows[0].currency,
-        isFrozen: result.rows[0].is_frozen,
-        reversalDue: Number(result.rows[0].reversal_due),
-        accountType: "REAL"
-      },
-      {
-        headers: { "Cache-Control": "no-store" }
-      }
+    // 2. Fetch Transaction History (Optional but recommended for UX)
+    const historyResult = await db.query(
+      `SELECT id, amount, type, created_at 
+       FROM wallet_transactions 
+       WHERE user_id = $1 
+       ORDER BY created_at DESC 
+       LIMIT 10`,
+      [userId]
     );
+
+    const transactions = historyResult.rows.map(row => ({
+      id: row.id,
+      amount: parseFloat(row.amount),
+      type: row.type, // 'DEPOSIT', 'WITHDRAWAL', 'TRADE_WIN', 'TRADE_LOSS'
+      date: row.created_at
+    }));
+
+    return NextResponse.json({
+      balance,
+      transactions
+    });
+
   } catch (error) {
-    console.error("Genuine-funds wallet lookup error:", error);
-
-    return NextResponse.json(
-      { error: "Could not load your genuine-funds wallet." },
-      { status: 500 }
-    );
+    console.error("Wallet Error:", error);
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
