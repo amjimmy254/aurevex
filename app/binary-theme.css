@@ -1,0 +1,276 @@
+/* AUREVEX binary-options inspired UI refresh. Kept separate so existing dashboard
+   behavior and component-level styles remain untouched. */
+:root {
+  --binary-bg: #080d16;
+  --binary-surface: #111a28;
+  --binary-surface-raised: #172335;
+  --binary-border: #28374b;
+  --binary-text: #e7edf5;
+  --binary-muted: #93a2b7;
+  --binary-accent: #12c998;
+  --binary-accent-soft: #0b342d;
+  --binary-danger: #f04e69;
+  --binary-warm: #f3bb52;
+}
+
+/* Dashboard shell and navigation */
+.aurevex {
+  background: var(--binary-bg) !important;
+  color: var(--binary-text) !important;
+  font-family: "DM Sans", Inter, system-ui, sans-serif !important;
+}
+.aurevex .topbar {
+  background: rgba(11, 18, 29, .97) !important;
+  border-bottom: 1px solid var(--binary-border) !important;
+  box-shadow: 0 5px 24px #0003;
+}
+.aurevex .brand { letter-spacing: 1.8px !important; }
+.aurevex .brand-icon {
+  background: linear-gradient(145deg, #18d5a5, #078a71) !important;
+  color: #041712 !important;
+  box-shadow: 0 0 18px #12c99840 !important;
+}
+.aurevex .dashboard { background: transparent; }
+.aurevex .chart-card,
+.aurevex .trade-card,
+.aurevex .positions-card,
+.aurevex .page-card,
+.aurevex .placeholder-card {
+  background: var(--binary-surface) !important;
+  border: 1px solid var(--binary-border) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 12px 32px #0002 !important;
+}
+.aurevex .menu-panel {
+  background: #0e1724 !important;
+  border-color: var(--binary-border) !important;
+}
+.aurevex .menu-panel > button:hover { background: #182638 !important; }
+.aurevex .menu-panel > button span { color: var(--binary-accent) !important; }
+.aurevex .menu-section { color: #788ba4 !important; }
+.aurevex .section-label { color: var(--binary-accent) !important; }
+.aurevex .market-selector select,
+.aurevex .trade-card input,
+.aurevex .trade-card select,
+.aurevex .page-card input,
+.aurevex .page-card select {
+  background: #0b1320 !important;
+  color: var(--binary-text) !important;
+  border: 1px solid #304157 !important;
+  border-radius: 7px !important;
+}
+.aurevex .market-selector select:focus,
+.aurevex .trade-card input:focus,
+.aurevex .trade-card select:focus,
+.aurevex .page-card input:focus,
+.aurevex .page-card select:focus { border-color: var(--binary-accent) !important; }
+.aurevex .chart {
+  background-color: #09111c !important;
+  background-image: linear-gradient(#26354a55 1px, transparent 1px), linear-gradient(90deg, #26354a55 1px, transparent 1px) !important;
+  background-size: 44px 38px !important;
+  border: 1px solid #29394e !important;
+  border-radius: 9px !important;
+}
+.aurevex .chart-clock { background: #101c2b !important; border: 1px solid #2a3c52; }
+.aurevex .chart-loading { color: var(--binary-muted) !important; }
+.aurevex .contract,
+.aurevex .quick,
+.aurevex .digit,
+.aurevex .direction-grid > button {
+  border-radius: 7px !important;
+  transition: background .16s ease, border-color .16s ease, transform .16s ease !important;
+}
+.aurevex .contract {
+  background: #111d2b !important;
+  border-color: #304157 !important;
+  color: #c1ccda !important;
+}
+.aurevex .contract.active {
+  background: #12392f !important;
+  color: #52e4b7 !important;
+  border-color: #17b98e !important;
+  box-shadow: inset 0 0 0 1px #17b98e22 !important;
+}
+.aurevex .direction.even,
+.aurevex .direction.over,
+.aurevex .direction.matches {
+  background: #0d382e !important;
+  border-color: #168a6b !important;
+  color: #4be0b2 !important;
+}
+.aurevex .direction.odd,
+.aurevex .direction.under,
+.aurevex .direction.differs {
+  background: #3a1c2a !important;
+  border-color: #a63d5b !important;
+  color: #ff8296 !important;
+}
+.aurevex .direction.even:hover:not(:disabled),
+.aurevex .direction.over:hover:not(:disabled),
+.aurevex .direction.matches:hover:not(:disabled),
+.aurevex .direction.odd:hover:not(:disabled),
+.aurevex .direction.under:hover:not(:disabled),
+.aurevex .direction.differs:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.13); }
+.aurevex .direction.pending,
+.aurevex .direction.auto-stop {
+  background: #513e13 !important;
+  border-color: #d3a735 !important;
+  color: #ffe28c !important;
+  box-shadow: 0 0 12px #f0bf3a22 !important;
+}
+.aurevex .quick.active,
+.aurevex .digit.active {
+  background: var(--binary-accent-soft) !important;
+  color: #54e6b9 !important;
+  border-color: var(--binary-accent) !important;
+  box-shadow: none !important;
+}
+.aurevex .trade-submit {
+  background: linear-gradient(135deg, #18d5a5, #0aa77f) !important;
+  border: 1px solid #26d9ac !important;
+  color: #041711 !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+.aurevex .trade-submit:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+.aurevex .amount-input,
+.aurevex .ou-payout,
+.aurevex .notice-card,
+.aurevex .trade-summary,
+.aurevex .auto-controls {
+  background: #0c1522 !important;
+  border-color: var(--binary-border) !important;
+}
+.aurevex .wallet-balance-card {
+  background: linear-gradient(135deg, #102a2b, #142239) !important;
+  border-color: #236657 !important;
+}
+.aurevex .wallet-balance-card strong { color: #47ddb1 !important; }
+.aurevex .trade-row { border-color: #26364a !important; }
+.aurevex .empty-state { color: var(--binary-muted) !important; }
+.aurevex .bottom-nav {
+  background: rgba(12, 21, 33, .98) !important;
+  border-color: var(--binary-border) !important;
+  backdrop-filter: blur(14px);
+}
+.aurevex .nav-item.active { color: var(--binary-accent) !important; }
+.aurevex button:focus-visible,
+.aurevex input:focus-visible,
+.aurevex select:focus-visible { outline-color: var(--binary-accent) !important; }
+
+/* Settings route */
+.settings-shell {
+  min-height: 100dvh;
+  padding: clamp(16px, 4vw, 42px);
+  background: var(--binary-bg);
+  color: var(--binary-text);
+  font-family: "DM Sans", Inter, system-ui, sans-serif;
+}
+.settings-wrap { width: min(940px, 100%); margin: 0 auto; }
+.settings-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  padding: 0 0 22px;
+  border-bottom: 1px solid var(--binary-border);
+  margin-bottom: 30px;
+}
+.settings-brand { color: var(--binary-accent); font-weight: 900; letter-spacing: 2px; }
+.settings-back { color: var(--binary-muted); font-size: 13px; }
+.settings-heading { margin: 0 0 7px; font-size: clamp(25px, 4vw, 34px); }
+.settings-intro { margin: 0 0 24px; color: var(--binary-muted); font-size: 14px; }
+.settings-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, .75fr); gap: 16px; align-items: start; }
+.settings-card {
+  padding: clamp(18px, 3vw, 26px);
+  background: var(--binary-surface);
+  border: 1px solid var(--binary-border);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px #0002;
+}
+.settings-card h2 { margin: 0 0 8px; font-size: 17px; }
+.settings-card > p { color: var(--binary-muted); font-size: 13px; line-height: 1.6; }
+.settings-card label { display: block; margin: 16px 0 7px; color: #c5d0df; font-size: 12px; font-weight: 700; }
+.settings-input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 11px 12px;
+  border: 1px solid #304157;
+  border-radius: 7px;
+  background: #0b1320;
+  color: var(--binary-text);
+  font-size: 15px;
+}
+.settings-input:focus { outline: 2px solid #12c99866; border-color: var(--binary-accent); }
+.settings-submit {
+  width: 100%;
+  min-height: 45px;
+  margin-top: 12px;
+  border: 1px solid #26d9ac;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #18d5a5, #0aa77f);
+  color: #041711;
+  font-weight: 800;
+}
+.settings-submit:disabled { opacity: .6; cursor: wait; }
+.settings-feedback { margin: 14px 0 0 !important; font-size: 13px !important; }
+.settings-feedback.error { color: #ff8296 !important; }
+.settings-feedback.success { color: #48dbae !important; }
+.theme-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+.theme-option {
+  min-height: 100px;
+  padding: 14px;
+  text-align: left;
+  border: 1px solid #304157;
+  border-radius: 9px;
+  background: #0b1320;
+  color: var(--binary-text);
+}
+.theme-option[aria-pressed="true"] { border-color: var(--binary-accent); box-shadow: inset 0 0 0 1px #12c99844; }
+.theme-swatch { display: block; width: 100%; height: 35px; margin-bottom: 10px; border-radius: 5px; background: linear-gradient(90deg, #080d16 50%, #172335 50%); border: 1px solid #384b61; }
+.theme-swatch.light { background: linear-gradient(90deg, #f3f6fb 50%, #fff 50%); }
+.settings-note { color: var(--binary-muted); font-size: 11px; line-height: 1.6; }
+
+:global(html[data-theme="light"]) .settings-shell {
+  --binary-bg: #f2f5f9;
+  --binary-surface: #ffffff;
+  --binary-border: #d8e1eb;
+  --binary-text: #18263a;
+  --binary-muted: #65758c;
+  background: #f2f5f9;
+  color: #18263a;
+}
+:global(html[data-theme="light"]) .settings-card { background: #fff; border-color: #d8e1eb; box-shadow: 0 8px 26px #152b4510; }
+:global(html[data-theme="light"]) .settings-card label { color: #33445b; }
+:global(html[data-theme="light"]) .settings-input { background: #f8fafc; color: #18263a; border-color: #c8d3df; }
+:global(html[data-theme="light"]) .theme-option { background: #f8fafc; color: #18263a; border-color: #c8d3df; }
+:global(html[data-theme="light"]) .aurevex { --binary-bg: #f2f5f9; --binary-surface: #fff; --binary-text: #18263a; --binary-muted: #65758c; --binary-border: #d8e1eb; background: #f2f5f9 !important; color: #18263a !important; }
+:global(html[data-theme="light"]) .aurevex .topbar,
+:global(html[data-theme="light"]) .aurevex .bottom-nav,
+:global(html[data-theme="light"]) .aurevex .menu-panel { background: #fff !important; color: #18263a !important; border-color: #d8e1eb !important; }
+:global(html[data-theme="light"]) .aurevex .chart-card,
+:global(html[data-theme="light"]) .aurevex .trade-card,
+:global(html[data-theme="light"]) .aurevex .positions-card,
+:global(html[data-theme="light"]) .aurevex .page-card,
+:global(html[data-theme="light"]) .aurevex .placeholder-card { background: #fff !important; border-color: #d8e1eb !important; color: #18263a !important; }
+:global(html[data-theme="light"]) .aurevex .chart { background-color: #f7f9fc !important; background-image: linear-gradient(#dce4ed 1px, transparent 1px), linear-gradient(90deg, #dce4ed 1px, transparent 1px) !important; border-color: #d3dde8 !important; }
+:global(html[data-theme="light"]) .aurevex .market-selector select,
+:global(html[data-theme="light"]) .aurevex .trade-card input,
+:global(html[data-theme="light"]) .aurevex .trade-card select,
+:global(html[data-theme="light"]) .aurevex .page-card input,
+:global(html[data-theme="light"]) .aurevex .page-card select { background: #f8fafc !important; color: #18263a !important; border-color: #c8d3df !important; }
+:global(html[data-theme="light"]) .aurevex .amount-input,
+:global(html[data-theme="light"]) .aurevex .ou-payout,
+:global(html[data-theme="light"]) .aurevex .notice-card,
+:global(html[data-theme="light"]) .aurevex .trade-summary,
+:global(html[data-theme="light"]) .aurevex .auto-controls { background: #f5f8fb !important; border-color: #d8e1eb !important; color: #18263a !important; }
+:global(html[data-theme="light"]) .aurevex .menu-panel > button { color: #33445b !important; }
+:global(html[data-theme="light"]) .aurevex .trade-row { border-color: #e0e7ef !important; }
+:global(html[data-theme="light"]) .aurevex .chart-clock { background: #fff !important; color: #18263a !important; border-color: #d8e1eb !important; }
+
+@media (max-width: 720px) {
+  .settings-grid { grid-template-columns: 1fr; }
+  .settings-shell { padding: 18px 12px calc(24px + env(safe-area-inset-bottom)); }
+  .settings-topbar { margin-bottom: 23px; }
+}

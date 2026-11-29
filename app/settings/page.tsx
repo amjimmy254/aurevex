@@ -1,7 +1,8 @@
-
 "use client";
 
-import { useState, FormEvent } from "react";
+import { FormEvent, useEffect, useState } from "react";
+
+type Theme = "DARK" | "LIGHT";
 
 export default function SettingsPage() {
   const [current, setCurrent] = useState("");
@@ -10,35 +11,76 @@ export default function SettingsPage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [theme, setTheme] = useState<Theme>("DARK");
+  const [themeMessage, setThemeMessage] = useState("");
+  const [themeSaving, setThemeSaving] = useState(false);
 
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  useEffect(() => {
+    let cancelled = false;
+    async function loadTheme() {
+      try {
+        const response = await fetch("/api/theme", { cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not load appearance setting.");
+        if (!cancelled && (data.theme === "DARK" || data.theme === "LIGHT")) {
+          setTheme(data.theme);
+          document.documentElement.dataset.theme = data.theme.toLowerCase();
+        }
+      } catch {
+        const savedTheme = window.localStorage.getItem("aurevex-theme");
+        if (!cancelled && (savedTheme === "DARK" || savedTheme === "LIGHT")) {
+          setTheme(savedTheme);
+          document.documentElement.dataset.theme = savedTheme.toLowerCase();
+        }
+      }
+    }
+    void loadTheme();
+    return () => { cancelled = true; };
+  }, []);
+
+  async function changeTheme(nextTheme: Theme) {
+    if (nextTheme === theme || themeSaving) return;
+    setThemeSaving(true);
+    setThemeMessage("");
+    try {
+      const response = await fetch("/api/theme", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({ theme: nextTheme }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save appearance setting.");
+      setTheme(nextTheme);
+      document.documentElement.dataset.theme = nextTheme.toLowerCase();
+      window.localStorage.setItem("aurevex-theme", nextTheme);
+      setThemeMessage("Appearance saved to your account.");
+    } catch (err) {
+      setThemeMessage(err instanceof Error ? err.message : "Could not save appearance setting.");
+    } finally {
+      setThemeSaving(false);
+    }
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     setError("");
     setMessage("");
-
     if (password !== confirm) {
       setError("Passwords do not match.");
       return;
     }
-
     setSaving(true);
-
     try {
-      const res = await fetch("/api/account/password", {
+      const response = await fetch("/api/account/password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         cache: "no-store",
-        body: JSON.stringify({
-          currentPassword: current,
-          newPassword: password
-        })
+        body: JSON.stringify({ currentPassword: current, newPassword: password }),
       });
-
-      const data = await res.json();
-
-      if (!res.ok) throw new Error(data.error);
-
-      setMessage(data.message);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not update password.");
+      setMessage(data.message || "Password updated successfully.");
       setCurrent("");
       setPassword("");
       setConfirm("");
@@ -49,96 +91,53 @@ export default function SettingsPage() {
     }
   }
 
-  const input = {
-    display: "block",
-    width: "100%",
-    boxSizing: "border-box" as const,
-    padding: 13,
-    marginBottom: 18,
-    borderRadius: 8,
-    border: "1px solid #344256",
-    background: "#080b12",
-    color: "white",
-    fontSize: 16
-  };
-
   return (
-    <main style={{
-      minHeight: "100vh",
-      background: "#080b12",
-      color: "#f1f5f9",
-      padding: 24,
-      fontFamily: "Arial"
-    }}>
-      <div style={{ maxWidth: 620, margin: "auto" }}>
-        <header style={{
-          display: "flex",
-          justifyContent: "space-between",
-          marginBottom: 28
-        }}>
-          <strong>AUREVEX</strong>
-          <a href="/" style={{ color: "#00dfa2" }}>← Dashboard</a>
+    <main className="settings-shell">
+      <div className="settings-wrap">
+        <header className="settings-topbar">
+          <a className="settings-brand" href="/">AUREVEX</a>
+          <a className="settings-back" href="/">← Back to trading</a>
         </header>
+        <div>
+          <span className="section-label">ACCOUNT PREFERENCES</span>
+          <h1 className="settings-heading">Settings</h1>
+          <p className="settings-intro">Manage your security and trading workspace appearance.</p>
+        </div>
 
-        <section style={{
-          background: "#0e1521",
-          border: "1px solid #1f2b3d",
-          borderRadius: 14,
-          padding: 24
-        }}>
-          <h1>Account Settings</h1>
-          <p style={{ color: "#9aabc0" }}>
-            Protect your account by using a unique password.
-          </p>
+        <div className="settings-grid">
+          <section className="settings-card">
+            <h2>Appearance</h2>
+            <p>Choose the display theme used across your dashboard and settings. Your choice is saved to your account.</p>
+            <div className="theme-options" role="group" aria-label="Choose theme">
+              <button type="button" className="theme-option" aria-pressed={theme === "DARK"} onClick={() => void changeTheme("DARK")} disabled={themeSaving}>
+                <span className="theme-swatch" aria-hidden="true" />
+                <strong>Dark</strong>
+              </button>
+              <button type="button" className="theme-option" aria-pressed={theme === "LIGHT"} onClick={() => void changeTheme("LIGHT")} disabled={themeSaving}>
+                <span className="theme-swatch light" aria-hidden="true" />
+                <strong>Light</strong>
+              </button>
+            </div>
+            <p className="settings-note">{themeSaving ? "Saving appearance…" : themeMessage || `Current theme: ${theme.toLowerCase()}.`}</p>
+          </section>
 
-          <h2 style={{ fontSize: 18 }}>Change Password</h2>
-
-          <form onSubmit={submit}>
-            <label htmlFor="current">Current password</label>
-            <input id="current" type="password"
-              autoComplete="current-password"
-              required maxLength={72}
-              value={current}
-              onChange={e => setCurrent(e.target.value)}
-              style={input} />
-
-            <label htmlFor="new">New password</label>
-            <input id="new" type="password"
-              autoComplete="new-password"
-              required minLength={10} maxLength={72}
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              style={input} />
-
-            <label htmlFor="confirm">Confirm new password</label>
-            <input id="confirm" type="password"
-              autoComplete="new-password"
-              required minLength={10} maxLength={72}
-              value={confirm}
-              onChange={e => setConfirm(e.target.value)}
-              style={input} />
-
-            {error && <p role="alert" style={{ color: "#ff647c" }}>{error}</p>}
-            {message && <p role="status" style={{ color: "#00dfa2" }}>{message}</p>}
-
-            <button disabled={saving} type="submit"
-              style={{
-                width: "100%",
-                padding: 14,
-                border: 0,
-                borderRadius: 8,
-                background: "#00dfa2",
-                fontWeight: "bold",
-                cursor: "pointer"
-              }}>
-              {saving ? "Updating..." : "Update Password"}
-            </button>
-          </form>
-
-          <p style={{ color: "#8190a5", fontSize: 12 }}>
-            Passwords are stored as secure hashes.
-          </p>
-        </section>
+          <section className="settings-card">
+            <h2>Change password</h2>
+            <p>Use a unique password with at least 10 characters to help secure your account.</p>
+            <form onSubmit={submit}>
+              <label htmlFor="current-password">Current password</label>
+              <input className="settings-input" id="current-password" type="password" autoComplete="current-password" required maxLength={72} value={current} onChange={(event) => setCurrent(event.target.value)} />
+              <label htmlFor="new-password">New password</label>
+              <input className="settings-input" id="new-password" type="password" autoComplete="new-password" required minLength={10} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} />
+              <label htmlFor="confirm-password">Confirm new password</label>
+              <input className="settings-input" id="confirm-password" type="password" autoComplete="new-password" required minLength={10} maxLength={72} value={confirm} onChange={(event) => setConfirm(event.target.value)} />
+              {error && <p className="settings-feedback error" role="alert">{error}</p>}
+              {message && <p className="settings-feedback success" role="status">{message}</p>}
+              <button className="settings-submit" type="submit" disabled={saving}>{saving ? "Updating…" : "Update password"}</button>
+            </form>
+            <p className="settings-note">Passwords are stored as secure hashes.</p>
+          </section>
+        </div>
       </div>
     </main>
   );
