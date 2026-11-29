@@ -82,6 +82,8 @@ useEffect(() => {
   return () => clearInterval(interval);
 }, []);
   const [glowingTick, setGlowingTick] = useState(0);
+  const [animatedTickY, setAnimatedTickY] = useState(205);
+const animatedTickYRef = useRef(205);
   useEffect(() => {
     let speedInterval: ReturnType<typeof setInterval> | undefined;
     let phaseTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -115,6 +117,41 @@ useEffect(() => {
       if (phaseTimeout) clearTimeout(phaseTimeout);
     };
   }, []);
+  useEffect(() => {
+  const startY = animatedTickYRef.current;
+  const targetY = 205 - (glowingTick / 6) * 180;
+  const duration = 420;
+
+  let startTime: number | null = null;
+  let frameId = 0;
+
+  const animate = (timestamp: number) => {
+    if (startTime === null) startTime = timestamp;
+
+    const progress = Math.min(
+      (timestamp - startTime) / duration,
+      1
+    );
+
+    const eased =
+      progress < 0.5
+        ? 2 * progress * progress
+        : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+
+    const nextY = startY + (targetY - startY) * eased;
+
+    animatedTickYRef.current = nextY;
+    setAnimatedTickY(nextY);
+
+    if (progress < 1) {
+      frameId = requestAnimationFrame(animate);
+    }
+  };
+
+  frameId = requestAnimationFrame(animate);
+
+  return () => cancelAnimationFrame(frameId);
+}, [glowingTick]);
  
   const [price, setPrice] = useState<number | null>(null);
   const [previousPrice, setPreviousPrice] = useState<number | null>(null);
