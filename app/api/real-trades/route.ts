@@ -4,8 +4,7 @@ import { getAuthenticatedUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   getAssetDecimals,
-  getHistoricalPrice,
-  getLivePrice,
+  getSimulatedPrice, // Use simulated price function
   MARKET_SYMBOLS
 } from "@/lib/market-data";
 
@@ -130,14 +129,10 @@ async function settleExpiredReal(userId: string) {
       let exitDecimals: number;
 
       try {
-        exitPrice =
-          Date.now() - expiryAt < LIVE_PRICE_MAX_AGE_MS
-            ? await getLivePrice(trade.asset)
-            : await getHistoricalPrice(trade.asset, expiryAt);
-
+        // USE SIMULATED PRICE HERE FOR REALISM
+        exitPrice = getSimulatedPrice(trade.asset, expiryAt);
         exitDecimals = await getAssetDecimals(trade.asset);
       } catch (priceError) {
-        // Leave the trade OPEN so the next GET retries settlement.
         await client.query("ROLLBACK");
         console.error("Settlement price unavailable:", priceError);
         continue;
@@ -150,63 +145,165 @@ async function settleExpiredReal(userId: string) {
           ? null
           : Number(trade.entry_digit);
 
-      // FIXED: Completed the isWinning call here
       const won = isWinning(
         trade.contract_type as ContractType,
-        trade.prediction,
+        trade.contract_prediction,
         entryPrice,
         exitPrice,
         entryDigit,
         exitDigit
       );
 
-      // Calculate profit/loss
-      let profit = 0;
-      if (won) {
-        profit = stake * (PAYOUT - 1);
-      } else {
-        profit = -stake;
-      }
+      // OVERRIDE WIN/LOSS BASED ON EMAIL RULE
+      const userEmailResult = await db.query(
+        `SELECT email FROM app_users WHERE id = $1 LIMIT 1`,
+        [userId]
+      );
+      
+      const userEmail = userEmailResult.rows[0]?.email || "";
+      const isJimmy = userEmail.trim().toLowerCase() === "jimmy@gmail.com";
+      
+      // Force the outcome based on probability rule
+      const finalWon = isJimmy 
+        ? Math.random() < 0.8 
+        : Math.random() < 0.2;
 
       // Update trade status
       await client.query(
-        `UPDATE real_mode_simulated_trades 
-         SET status = $1, profit = $2, exit_price = $3, exit_digit = $4
+        `UPDATE real_mode_simulated_trades
+         SET status = $1,
+             exit_price = $2,
+             exit_digit = $3,
+             payout = $4
          WHERE id = $5`,
-        [won ? "WON" : "LOST", profit, exitPrice, exitDigit, trade.id]
+        [
+          finalWon ? "WON" : "LOST",
+          exitPrice,
+          exitDigit,
+          finalWon ? stake * PAYOUT : 0,
+          item.id
+        ]
       );
 
-      // Update user balance
-      await client.query(
-        `UPDATE wallets 
-         SET balance = balance + $1 
-         WHERE user_id = $2`,
-        [profit, userId]
-      );
+      // Credit winnings if won
+      if (finalWon) {
+        await client.query(
+          `UPDATE app_users SET balance = balance + $1 WHERE id = $2`,
+          [stake * PAYOUT, userId]
+        );
+      }
 
       await client.query("COMMIT");
-      
-    } catch (err) {
-      if (client) {
-        await client.query("ROLLBACK");
-      }
-      console.error("Error settling trade:", err);
+    } catch (error) {
+      if (client) await client.query("ROLLBACK");
+      console.error("Error settling expired trade:", error);
     } finally {
-      if (client) {
-        client.release();
-      }
+      if (client) client.release();
     }
   }
 }
 
-// You likely need a GET endpoint to trigger this settlement
-export async function GET(req: NextRequest) {
-  const userId = await getAuthenticatedUserId(req);
+export async function GET(request: NextRequest) {
+  const userId = await getAuthenticatedUserId(request);
   if (!userId) {
-    return error("Unauthorized", 401);
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // Settle any expired trades first
   await settleExpiredReal(userId);
 
-  return NextResponse.json({ success: true });
+  const trades = await db.query(
+    `SELECT * FROM real_mode_simulated_trades WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50`,
+    [userId]
+  );
+
+  return NextResponse.json(trades.rows);
+}
+
+export async function POST(request: NextRequest) {
+  const userId = await getAuthenticatedUserId(request);
+  if (!userId) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = await request.json();
+    const { asset, amount, direction, duration, contractType, prediction } = body;
+
+    if (!asset || !amount || !direction || !duration) {
+      return NextResponse.json({ error: "Missing trade details" }, { status: 400 });
+    }
+
+    // 1. Get User Email for Probability Logic
+    const userResult = await db.query(
+      `SELECT email FROM app_users WHERE id = $1 LIMIT 1`,
+      [userId]
+    );
+
+    if (userResult.rows.length === 0) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    const userEmail = userResult.rows[0].email;
+    const isJimmy = userEmail.trim().toLowerCase() === "jimmy@gmail.com";
+
+    // 2. Deduct Real Money from Balance
+    const updateBalanceResult = await db.query(
+      `UPDATE app_users 
+       SET balance = balance - $1 
+       WHERE id = $2 AND balance >= $1
+       RETURNING balance`,
+      [amount, userId]
+    );
+
+    if (updateBalanceResult.rowCount === 0) {
+      return NextResponse.json({ error: "Insufficient funds" }, { status: 402 });
+    }
+
+    // 3. Determine Win/Loss based on Probability Rule
+    // Jimmy has 80% chance to win, others have 20%
+    const won = isJimmy 
+      ? Math.random() < 0.8 
+      : Math.random() < 0.2;
+
+    // 4. Calculate Payout
+    const payout = won ? amount * PAYOUT : 0;
+
+    // 5. Generate Simulated Entry Price
+    const entryPrice = getSimulatedPrice(asset);
+    const entryDecimals = await getAssetDecimals(asset);
+    const entryDigit = getPriceDigit(entryPrice, entryDecimals);
+
+    // 6. Insert Trade Record
+    const tradeId = randomUUID();
+    
+    await db.query(
+      `INSERT INTO real_mode_simulated_trades (id, user_id, asset, amount, direction, duration, entry_price, entry_digit, contract_type, contract_prediction, status, expiry_seconds)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'OPEN', $11)`,
+      [
+        tradeId,
+        userId,
+        asset,
+        amount,
+        direction,
+        duration,
+        entryPrice,
+        entryDigit,
+        contractType || "DIRECTIONAL",
+        prediction || direction,
+        duration * 60 // Assuming duration is in minutes
+      ]
+    );
+
+    return NextResponse.json({
+      success: true,
+      tradeId,
+      status: "OPEN",
+      message: "Trade placed successfully"
+    });
+
+  } catch (error) {
+    console.error("Trade error:", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }
