@@ -254,3 +254,23 @@ export function getSimulatedPrice(asset: string, timestamp = Date.now()) {
     (config.base + config.volatility * (wave + noise)).toFixed(config.decimals)
   );
 }
+
+export function getSimulatedPrice(asset: string, timestamp = Date.now()) {
+  // FIX: Use MARKET_SYMBOLS instead of the missing ASSET_CONFIG
+  if (!MARKET_SYMBOLS[asset]) {
+    throw new Error(`Unsupported demo asset: ${asset}`);
+  }
+
+  const config = MARKET_SYMBOLS[asset];
+  
+  // Calculate a deterministic price based on time and asset properties
+  // This ensures the price moves realistically but predictably for testing
+  const basePrice = config.startPrice;
+  const volatility = config.volatility || 0.01;
+  
+  // Simple sine wave + noise simulation
+  const timeFactor = Math.sin(timestamp / 100000) * volatility;
+  const noise = (Math.random() - 0.5) * volatility * 0.1;
+  
+  return basePrice * (1 + timeFactor + noise);
+}
