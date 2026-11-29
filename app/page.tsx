@@ -812,6 +812,7 @@ async function loadRealWallet() {
     setRealWalletError(error.message || "Real wallet unavailable");
   }
 }
+}
   }
   async function loadExchangeRate() {
     try {
