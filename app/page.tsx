@@ -1833,7 +1833,11 @@ const targetTick = matchingTick >= 0 ? matchingTick : 3;
 const selectedPriceLabel = priceLabelValues[targetTick];
 const selectedPriceLabelText = selectedPriceLabel.toFixed(2);
 
-const animatedPriceLabelText = priceLabelValues[glowingTick].toFixed(2);
+const animatedTickPosition = (205 - animatedTickY) / 30;
+
+const animatedPriceLabelText = (
+  dynamicChartMin + tickStep * animatedTickPosition
+).toFixed(2);
   const rightSideIndicatorDigit = Number(selectedPriceLabelText.slice(-1));
 const targetY =
   targetTick !== null
