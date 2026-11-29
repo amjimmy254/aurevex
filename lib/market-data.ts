@@ -200,6 +200,49 @@ export function getSimulatedPrice(asset: string, timestamp = Date.now()): number
   
   return Number((basePrice * (1 + timeFactor + noise)).toFixed(config.decimals));
 }
+export async function getMarketSeries(
+  asset: string,
+  timeframe = "1m"
+) {
+  const timeframeSeconds: Record<string, number> = {
+    "1m": 60,
+    "5m": 300,
+    "15m": 900,
+    "1h": 3600,
+  };
+
+  const stepSeconds = timeframeSeconds[timeframe];
+
+  if (!stepSeconds) {
+    throw new Error("Unsupported chart timeframe.");
+  }
+
+  if (!MARKET_SYMBOLS[asset]) {
+    throw new Error("Unsupported asset.");
+  }
+
+  const now = Date.now();
+
+  const points = Array.from({ length: 30 }, (_, index) => {
+    const timestamp =
+      now - (29 - index) * stepSeconds * 1000;
+
+    return {
+      time: new Date(timestamp).toISOString(),
+      price: getSimulatedPrice(asset, timestamp),
+    };
+  });
+
+  return {
+    asset,
+    timeframe,
+    providerSymbol: MARKET_SYMBOLS[asset],
+    price: points[points.length - 1].price,
+    updatedAt: new Date(now).toISOString(),
+    points,
+    simulated: true,
+  };
+}
 
 export function getAvailableAssets(): string[] {
   return Object.keys(MARKET_SYMBOLS);
