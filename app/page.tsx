@@ -806,6 +806,7 @@ async function loadRealWallet() {
     }
 
     setRealWalletBalance(availableBalance);
+    setRealWalletDisplayOffset(Number(data.displayOffsetUSD) || 0);
     setRealWalletError("");
   } catch (error: any) {
     setRealWalletError(error.message || "Real wallet unavailable");
