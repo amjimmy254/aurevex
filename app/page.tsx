@@ -1208,16 +1208,40 @@ return matchingTrade.status === "PENDING" ? current : null;
             : "MATCHES"
     );
   }, [contract]);
+const handleRealTrade = async () => {
+  try {
+    const response = await fetch('/api/real-trades', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        amount: currentAmount,
+        direction: selectedDirection, // 'UP' or 'DOWN'
+        asset: selectedAsset,
+        duration: selectedDuration
+      })
+    });
 
-  function stopAutoTrading(reason: string) {
-  autoTradingRef.current = false;
-  setAutoTrading(false);
-  setAutoMessage(reason);
-}
- function handleTradeButtonClick(
-  selectedContract: string,
-  selectedPrediction: string
-) {
+    const data = await response.json();
+
+    if (!response.ok) {
+      alert(data.error || "Trade failed");
+      return;
+    }
+
+    // Handle Success/Failure based on the 80/20 result
+    if (data.won) {
+      alert(`You Won! Payout: $${data.payout}`);
+    } else {
+      alert("You Lost.");
+    }
+
+    // Refresh wallet balance
+    refreshBalance(); 
+
+  } catch (error) {
+    console.error("Trade error:", error);
+  }
+};
   // AUTO mode keeps its existing automatic trading cycle.
   if (tradeMode === "AUTO") {
     if (autoTradingRef.current) {
