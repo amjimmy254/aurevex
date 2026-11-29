@@ -813,7 +813,6 @@ async function loadRealWallet() {
   }
 }
 }
-  }
   async function loadExchangeRate() {
     try {
       const response = await fetch("/api/exchange-rate", {
