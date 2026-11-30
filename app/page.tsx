@@ -502,7 +502,17 @@ const requestKey =
       }
     );
 
-    const data = await response.json();
+   requestStage = "reading the server response";
+const responseText = await response.text();
+
+let data: any;
+try {
+  data = JSON.parse(responseText);
+} catch {
+  throw new Error(
+    `Server returned an invalid response: ${responseText.slice(0, 150)}`
+  );
+}
 
     if (!response.ok) {
       throw new Error(
