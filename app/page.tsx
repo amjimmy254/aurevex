@@ -531,10 +531,13 @@ try {
     }
 
     await loadRealWallet();
-  } catch (error: any) {
-    setPalplussMessage(
-      error.message || "Could not complete the wallet request."
-    );
+} catch (error: any) {
+  const errorMessage =
+    error instanceof Error ? error.message : String(error);
+
+  setPalplussMessage(
+    `Deposit failed while ${requestStage}: ${errorMessage}`
+  );
   } finally {
     setPalplussLoading(false);
   }
