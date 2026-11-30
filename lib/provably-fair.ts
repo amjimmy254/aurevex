@@ -53,7 +53,7 @@ export function deriveRoundRandom(
     .update(`${roundId}:${asset}:${tick}`, "utf8")
     .digest();
 
-  return digest.readUInt32BE(0) / 0xffffffff;
+  return digest.readUInt32BE(0) / 0x100000000;
 }
 
 /**
