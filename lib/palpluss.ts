@@ -418,7 +418,7 @@ export async function createPalplussB2cPayout(input: {
         currency: "KES",
         reference: input.reference,
         description: "AUREVEX withdrawal",
-        callback_url: input.callbackUrl,
+       callbackUrl: input.callbackUrl,
       }),
       cache: "no-store",
       signal: AbortSignal.timeout(20000),
