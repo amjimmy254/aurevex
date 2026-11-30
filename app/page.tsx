@@ -1554,17 +1554,7 @@ if (!latestTrade || latestTrade.status === "PENDING") {
   break;
 }
 
-  const tradesData = await tradesResponse.json();
-  latestTrade = tradesData.trades?.find(
-  (trade: any) => String(trade.id) === placedTradeId
-) ?? null;
-
-  if (latestTrade && latestTrade.status !== "PENDING") {
-    break;
-  }
-
-  await new Promise((resolve) => setTimeout(resolve, 500));
-}
+ 
 
 if (!autoTradingRef.current) break;
 
