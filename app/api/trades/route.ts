@@ -231,14 +231,11 @@ export async function POST(request: NextRequest) {
 
       try {
         quote = getDemoCashOutQuote(trade, now);
-      } catch (quoteError: any) {
+    } catch (quoteError: any) {
         await client.query("ROLLBACK");
-
-        if (quoteError.message === "Trade has expired.") {
-          await settleExpired(userId, false, tradeId);
-
-        
-        return error(quoteError.message || "Could not value this trade.");
+        return error(
+          quoteError.message || "Could not value this trade."
+        );
       }
 
       const credit = quote.cashOutAmount.toFixed(2);
