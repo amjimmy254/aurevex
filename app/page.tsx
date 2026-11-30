@@ -84,39 +84,7 @@ useEffect(() => {
   const [glowingTick, setGlowingTick] = useState(0);
   const [animatedTickY, setAnimatedTickY] = useState(205);
 const animatedTickYRef = useRef(205);
-  useEffect(() => {
-    let speedInterval: ReturnType<typeof setInterval> | undefined;
-    let phaseTimeout: ReturnType<typeof setTimeout> | undefined;
-    let cancelled = false;
-
-    const speeds = [1000, 500, 1000, 400];
-
-    const runNextSpeed = () => {
-      if (cancelled) return;
-
-      const speed = speeds[Math.floor(Math.random() * speeds.length)];
-
-      speedInterval = setInterval(() => {
-        setGlowingTick((current) => {
-          const next = Math.floor(Math.random() * 7);
-          return next === current ? (current + 1) % 7 : next;
-        });
-      }, speed);
-
-      phaseTimeout = setTimeout(() => {
-        if (speedInterval) clearInterval(speedInterval);
-        runNextSpeed();
-      }, 3000);
-    };
-
-    runNextSpeed();
-
-    return () => {
-      cancelled = true;
-      if (speedInterval) clearInterval(speedInterval);
-      if (phaseTimeout) clearTimeout(phaseTimeout);
-    };
-  }, []);
+ 
   useEffect(() => {
   const startY = animatedTickYRef.current;
   const targetY = 205 - (glowingTick / 6) * 180;
@@ -1848,6 +1816,9 @@ const priceLabelValues = Array.from(
     : -1;
 
 const targetTick = matchingTick >= 0 ? matchingTick : 3;
+  useEffect(() => {
+  setGlowingTick(targetTick);
+}, [targetTick]);
 
 const selectedPriceLabel = priceLabelValues[targetTick];
 const selectedPriceLabelText = selectedPriceLabel.toFixed(2);
