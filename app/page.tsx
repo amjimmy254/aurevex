@@ -297,164 +297,138 @@ useEffect(() => {
   };
 }, [asset, derivMarkets]);
 
+
 useEffect(() => {
-  if (!derivHistory || derivHistory.prices.length === 0) return;
-
- const decimals = derivHistory.decimalPlaces;
-const recentPrices = derivHistory.prices.slice(-60);
-const recentTimes = derivHistory.times.slice(-60).map((time) => time * 1000);
-
-const digits = recentPrices.map((value) =>
-  Number(Math.abs(value).toFixed(decimals).slice(-1))
-);
-
-chartPointTimesRef.current = recentTimes;
-realChartPointTimesRef.current = [...recentTimes];
-
-setChartPoints(recentPrices);
-setRealChartPoints(recentPrices);
-setDigitChartPoints(digits);
-setRealDigitChartPoints(digits);
-
-setPrice(recentPrices[recentPrices.length - 1]);
-setPreviousPrice(recentPrices[recentPrices.length - 2] ?? recentPrices[recentPrices.length - 1]);
-setRealChartPrice(recentPrices[recentPrices.length - 1]);
-  setLastUpdated(new Date().toLocaleTimeString());
-  setMarketError("");
-  setMarketLoading(false);
-}, [derivHistory]);
-  useEffect(() => {
-  const selectedMarket = derivMarkets.find(
-    (market) => market.name === asset
-  );
-
-  if (!selectedMarket || !derivHistory) return;
-
-  const socket = new WebSocket(
-    "wss://api.derivws.com/trading/v1/options/ws/public"
-  );
-
   let cancelled = false;
-  let previousQuote =
-    derivHistory.prices[derivHistory.prices.length - 1] ?? null;
 
-  socket.addEventListener("open", () => {
-    if (cancelled) return;
-
-    socket.send(
-      JSON.stringify({
-        ticks: selectedMarket.symbol,
-        subscribe: 1,
-        req_id: 3001
-      })
-    );
-  });
-
-  socket.addEventListener("message", (event) => {
-    if (cancelled) return;
-
+  async function loadSimulatedMarket() {
     try {
-      const message = JSON.parse(String(event.data));
-
-      if (message.error) {
-        setMarketError(
-          message.error.message || "Deriv live feed error."
-        );
-        return;
-      }
-
-      if (message.msg_type !== "tick" || !message.tick) {
-        return;
-      }
-
-      if (
-        message.tick.symbol &&
-        message.tick.symbol !== selectedMarket.symbol
-      ) {
-        return;
-      }
-
-      const quote = Number(message.tick.quote);
-
-      if (!Number.isFinite(quote)) return;
-
-      const timestamp = Number.isFinite(Number(message.tick.epoch))
-        ? Number(message.tick.epoch) * 1000
-        : Date.now();
-
-      const digit = Number(
-        Math.abs(quote)
-          .toFixed(derivHistory.decimalPlaces)
-          .slice(-1)
+      const response = await fetch(
+        `/api/market?asset=${encodeURIComponent(asset)}&timeframe=${timeframe}`,
+        { cache: "no-store" }
       );
 
-      setPreviousPrice(previousQuote);
-      previousQuote = quote;
+      const data = await response.json();
 
-      setPrice(quote);
-      setRealChartPrice(quote);
+      if (
+        !response.ok ||
+        !Array.isArray(data.points) ||
+        !Number.isFinite(Number(data.price))
+      ) {
+        throw new Error(data.error || "Simulated market unavailable.");
+      }
 
-      const cutoff = timestamp - 40000;
+      if (cancelled) return;
 
-      const retained = chartPointTimesRef.current
-        .map((time, index) => ({ time, index }))
-       .filter((point) => point.time >= cutoff)
-.slice(-59);
-      chartPointTimesRef.current = [
-        ...retained.map((point) => point.time),
-        timestamp
-      ];
+      const points = data.points;
+      const prices = points.map((point: any) => Number(point.price));
+      const times = points.map(
+        (point: any) => new Date(point.time).getTime()
+      );
 
-      realChartPointTimesRef.current = [
-        ...chartPointTimesRef.current
-      ];
+      const digits = prices.map((value: number) =>
+        Number(Math.abs(value).toFixed(2).replace(".", "").slice(-1))
+      );
 
-      setChartPoints((points) => [
-        ...retained
-          .map((point) => points[point.index])
-          .filter(Number.isFinite),
-        quote
-      ]);
+      chartPointTimesRef.current = times;
+      realChartPointTimesRef.current = [...times];
 
-      setRealChartPoints((points) => [
-        ...retained
-          .map((point) => points[point.index])
-          .filter(Number.isFinite),
-        quote
-      ]);
+      setChartPoints(prices);
+      setRealChartPoints(prices);
+      setDigitChartPoints(digits);
+      setRealDigitChartPoints(digits);
 
-      setDigitChartPoints((points) => [
-        ...retained
-          .map((point) => points[point.index])
-          .filter(Number.isFinite),
-        digit
-      ]);
-
-      setRealDigitChartPoints((points) => [
-        ...retained
-          .map((point) => points[point.index])
-          .filter(Number.isFinite),
-        digit
-      ]);
-
-      setLastUpdated(new Date(timestamp).toLocaleTimeString());
+      setPreviousPrice(prices[prices.length - 2] ?? Number(data.price));
+      setPrice(Number(data.price));
+      setRealChartPrice(Number(data.price));
+      setLastUpdated(new Date(data.updatedAt).toLocaleTimeString());
       setMarketError("");
-    } catch {
-      setMarketError("");
+      setMarketLoading(false);
+    } catch (error) {
+      if (!cancelled) {
+        setMarketError(
+          error instanceof Error
+            ? error.message
+            : "Simulated market unavailable."
+        );
+      }
     }
-  });
+  }
 
-  socket.addEventListener("error", () => {
-    if (!cancelled) {
-      setMarketError("Could not connect to Deriv live market data.");
-    }
-  });
+  loadSimulatedMarket();
+
+  const interval = setInterval(loadSimulatedMarket, 1000);
 
   return () => {
     cancelled = true;
-    socket.close();
+    clearInterval(interval);
   };
-}, [asset, derivMarkets, derivHistory]);
+}, [asset, timeframe]); useEffect(() => {
+  let cancelled = false;
+
+  async function loadSimulatedMarket() {
+    try {
+      const response = await fetch(
+        `/api/market?asset=${encodeURIComponent(asset)}&timeframe=${timeframe}`,
+        { cache: "no-store" }
+      );
+
+      const data = await response.json();
+
+      if (
+        !response.ok ||
+        !Array.isArray(data.points) ||
+        !Number.isFinite(Number(data.price))
+      ) {
+        throw new Error(data.error || "Simulated market unavailable.");
+      }
+
+      if (cancelled) return;
+
+      const points = data.points;
+      const prices = points.map((point: any) => Number(point.price));
+      const times = points.map(
+        (point: any) => new Date(point.time).getTime()
+      );
+
+      const digits = prices.map((value: number) =>
+        Number(Math.abs(value).toFixed(2).replace(".", "").slice(-1))
+      );
+
+      chartPointTimesRef.current = times;
+      realChartPointTimesRef.current = [...times];
+
+      setChartPoints(prices);
+      setRealChartPoints(prices);
+      setDigitChartPoints(digits);
+      setRealDigitChartPoints(digits);
+
+      setPreviousPrice(prices[prices.length - 2] ?? Number(data.price));
+      setPrice(Number(data.price));
+      setRealChartPrice(Number(data.price));
+      setLastUpdated(new Date(data.updatedAt).toLocaleTimeString());
+      setMarketError("");
+      setMarketLoading(false);
+    } catch (error) {
+      if (!cancelled) {
+        setMarketError(
+          error instanceof Error
+            ? error.message
+            : "Simulated market unavailable."
+        );
+      }
+    }
+  }
+
+  loadSimulatedMarket();
+
+  const interval = setInterval(loadSimulatedMarket, 1000);
+
+  return () => {
+    cancelled = true;
+    clearInterval(interval);
+  };
+}, [asset, timeframe]);
 
   const [trades, setTrades] = useState<any[]>([]);
   const [realTrades, setRealTrades] = useState<any[]>([]);
