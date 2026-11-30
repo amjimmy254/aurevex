@@ -1,0 +1,4 @@
+ALTER TABLE real_trades
+ADD COLUMN IF NOT EXISTS stop_loss_usd NUMERIC(18, 2),
+ADD COLUMN IF NOT EXISTS profit_target_usd NUMERIC(18, 2),
+ADD COLUMN IF NOT EXISTS usd_per_kes NUMERIC(18, 8);
