@@ -150,7 +150,7 @@ export async function GET(request: NextRequest) {
 
   try {
     // Automatically settle expired Demo trades
-    await settleExpired(userId);
+    
     const result = await db.query(
       `SELECT id, asset, direction, amount,
        expiry_seconds, status, simulated_result,
@@ -237,12 +237,7 @@ export async function POST(request: NextRequest) {
         if (quoteError.message === "Trade has expired.") {
           await settleExpired(userId, false, tradeId);
 
-          return error(
-            "This trade has expired. Its normal result has been processed.",
-            409
-          );
-        }
-
+        
         return error(quoteError.message || "Could not value this trade.");
       }
 
