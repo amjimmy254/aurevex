@@ -1856,7 +1856,10 @@ const animatedTickPosition = (205 - animatedTickY) / 30;
 const animatedPriceLabelText = (
   dynamicChartMin + tickStep * animatedTickPosition
 ).toFixed(2);
-const rightSideIndicatorDigit = displayedPriceDigit;
+const rightSideIndicatorDigit = Math.max(
+  0,
+  Math.min(9, Math.round((animatedTickPosition / 6) * 9))
+);
 const targetY =
   targetTick !== null
     ? 205 - (targetTick / 6) * 180
