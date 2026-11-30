@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { getSimulatedPrice } from "@/lib/market-data";
+import {
+  getSimulatedPrice,
+  getTradeCashOutQuote
+} from "@/lib/market-data";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const PAYOUT = 1.95;
 
 function getPriceDigit(asset: string, price: number) {
   const decimals =
@@ -49,10 +51,9 @@ export async function GET(request: NextRequest) {
       mode === "DEMO" ? "PENDING" : "OPEN";
 
     const result = await db.query(
-      `SELECT id, asset, amount, expiry_seconds,
-              created_at, contract_type,
-              contract_prediction, direction,
-              entry_price, entry_digit
+   `SELECT id, asset, amount, contract_type,
+        contract_prediction, direction,
+        entry_price, entry_digit
        FROM ${table}
        WHERE id::text = $1
          AND user_id = $2
@@ -70,27 +71,12 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const now = Date.now();
-    const createdAt = new Date(trade.created_at).getTime();
-    const durationMs = Number(trade.expiry_seconds) * 1000;
-    const stake = Number(trade.amount);
+   const now = Date.now();
+const stake = Number(trade.amount);
 
-    if (
-      !Number.isFinite(createdAt) ||
-      !Number.isFinite(durationMs) ||
-      durationMs <= 0 ||
-      !Number.isFinite(stake) ||
-      stake <= 0
-    ) {
-      throw new Error("Invalid trade data.");
-    }
-
-    if (now >= createdAt + durationMs) {
-      return NextResponse.json(
-        { error: "Trade has expired." },
-        { status: 409 }
-      );
-    }
+if (!Number.isFinite(stake) || stake <= 0) {
+  throw new Error("Invalid trade stake.");
+}
 
     const currentPrice = getSimulatedPrice(
       trade.asset,
