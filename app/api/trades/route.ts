@@ -305,6 +305,9 @@ export async function POST(request: NextRequest) {
   const prediction = String(body.prediction || "");
   const amount = Number(body.amount);
   const expiry = Number(body.expirySeconds);
+  const autoMode = body.autoMode === true;
+  const stopLoss = autoMode ? Number(body.stopLoss) : null;
+  const profitTarget = autoMode ? Number(body.profitTarget) : null;
 
   const targetPrice =
     body.targetPrice == null
@@ -342,6 +345,18 @@ export async function POST(request: NextRequest) {
 
   if (!DURATIONS.includes(expiry)) {
     return error("Invalid trade duration.");
+  }
+  if (autoMode) {
+    if (
+      !Number.isFinite(stopLoss) ||
+      stopLoss! <= 0 ||
+      !Number.isFinite(profitTarget) ||
+      profitTarget! <= 0
+    ) {
+      return error(
+        "AUTO trades require a positive Stop Loss and Profit Target."
+      );
+    }
   }
 
   if (
