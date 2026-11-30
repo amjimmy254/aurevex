@@ -261,9 +261,7 @@ async function settleExpiredReal(userId: string) {
     } finally {
       client.release();
     }
-    } finally {
-      client.release();
-    }
+  
   }
 }
 
