@@ -180,53 +180,7 @@ const [derivHistoryLoading, setDerivHistoryLoading] =
 const [derivHistoryError, setDerivHistoryError] =
   useState("");
 
-useEffect(() => {
-  let cancelled = false;
 
-  async function loadDerivMarkets() {
-    try {
-      const response = await fetch("/api/deriv/markets", {
-        cache: "no-store"
-      });
-
-      const data = await response.json();
-
-      if (!response.ok || !Array.isArray(data.markets)) {
-        throw new Error(data.error || "Could not load Deriv markets.");
-      }
-
-      if (cancelled) return;
-
-      setDerivMarkets(data.markets);
-
-      setAsset((current) =>
-        data.markets.some((market: DerivMarket) => market.name === current)
-          ? current
-          : data.markets[0].name
-      );
-
-      setDerivMarketsError("");
-    } catch (error) {
-      if (!cancelled) {
-        setDerivMarketsError(
-          error instanceof Error
-            ? error.message
-            : "Deriv markets are unavailable."
-        );
-      }
-    } finally {
-      if (!cancelled) {
-        setDerivMarketsLoading(false);
-      }
-    }
-  }
-
-  loadDerivMarkets();
-
-  return () => {
-    cancelled = true;
-  };
-}, []);
   useEffect(() => {
   let cancelled = false;
 
