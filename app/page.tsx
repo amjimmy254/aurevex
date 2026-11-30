@@ -485,6 +485,7 @@ const requestKey =
 
     setPalplussRequestKey(requestKey);
     const response = await fetch(
+      requestStage = "sending the request to the server";
       action === "DEPOSIT"
         ? "/api/palpluss/deposits"
         : "/api/palpluss/withdrawals",
