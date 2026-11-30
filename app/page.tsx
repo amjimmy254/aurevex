@@ -1278,7 +1278,11 @@ async function placeTrade(
   selectedContract: string = contract,
   selectedPrediction: string = prediction,
   selectedAmount: number = Number(amount),
-  holdOpen: boolean = false
+  holdOpen: boolean = false,
+  autoSettings?: {
+    stopLoss: number;
+    profitTarget: number;
+  }
 ): Promise<string | null> {
   setMessage("");
 
