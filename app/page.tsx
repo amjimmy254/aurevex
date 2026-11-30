@@ -1581,21 +1581,7 @@ if (!Number.isFinite(currentBalance) || currentBalance < 0) {
   break;
 }
 
-const sessionProfit = currentBalance - startingBalance;
-const lossLimit = validatedStopLoss;
-const profitLimit = validatedProfitTarget;
 
-    if (Number.isFinite(profitLimit) && profitLimit > 0 &&
-        sessionProfit >= profitLimit) {
-      stopAutoTrading("Profit target reached. AUTO stopped.");
-      break;
-    }
-
-    if (Number.isFinite(lossLimit) && lossLimit > 0 &&
-        sessionProfit <= -lossLimit) {
-      stopAutoTrading("Stop loss reached. AUTO stopped.");
-      break;
-    }
     if (latestTrade.status === "WON") {
   currentStake = baseStake;
 } else if (latestTrade.status === "LOST") {
