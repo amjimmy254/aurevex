@@ -1570,9 +1570,8 @@ const digitStats = Array.from({ length: 10 }, (_, digit) => {
 const lowestDigitPercentage = digitStats.length
   ? Math.min(...digitStats.map((item) => item.percentage))
   : 0;
-const priceDigits = ASSETS.includes(asset)
-  ? 7
-  : asset === "USD/JPY"
+const priceDigits =
+  asset === "USD/JPY"
     ? 3
     : ["EUR/USD", "GBP/USD"].includes(asset)
       ? 5
