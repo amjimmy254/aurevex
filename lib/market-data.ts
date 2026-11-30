@@ -41,7 +41,80 @@ const ASSET_CONFIG: Record<
   "Volatility 75 Index": { base: 1000, volatility: 10, decimals: 2, seed: 107 },
   "Volatility 90 (1s) Index": { base: 1000, volatility: 15, decimals: 2, seed: 109 },
 };
+export function getAssetVolatility(asset: string): number {
+  const config = ASSET_CONFIG[asset];
 
+  if (!config) {
+    throw new Error("Unsupported demo asset.");
+  }
+
+  return config.volatility;
+}
+
+export function getTradeCashOutQuote({
+  stake,
+  contractType,
+  direction,
+  asset,
+  entryPrice,
+  currentPrice,
+  winningNow,
+}: {
+  stake: number;
+  contractType: string;
+  direction: string;
+  asset: string;
+  entryPrice: number;
+  currentPrice: number;
+  winningNow: boolean;
+}) {
+  if (!Number.isFinite(stake) || stake <= 0) {
+    throw new Error("Invalid trade stake.");
+  }
+
+  let cashOutAmount: number;
+
+  if (contractType === "DIRECTIONAL") {
+    const volatility = getAssetVolatility(asset);
+
+    if (
+      !Number.isFinite(entryPrice) ||
+      !Number.isFinite(currentPrice) ||
+      !["CALL", "PUT"].includes(direction)
+    ) {
+      throw new Error("Invalid directional trade quote.");
+    }
+
+    const directionSign = direction === "CALL" ? 1 : -1;
+
+    const signedMove =
+      ((currentPrice - entryPrice) * directionSign) /
+      volatility;
+
+    const multiplier = Math.max(
+      0.01 / stake,
+      Math.min(1.95, 1 + signedMove * 0.95)
+    );
+
+    cashOutAmount = stake * multiplier;
+  } else {
+    cashOutAmount = winningNow
+      ? stake * 1.95
+      : 0.01;
+  }
+
+  cashOutAmount = Math.max(
+    0.01,
+    Math.round(cashOutAmount * 100) / 100
+  );
+
+  return {
+    cashOutAmount,
+    netResult:
+      Math.round((cashOutAmount - stake) * 100) / 100,
+    winningNow,
+  };
+}
 const TIMEFRAME_SECONDS: Record<string, number> = {
   "1m": 60,
   "5m": 300,
