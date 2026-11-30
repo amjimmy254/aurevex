@@ -482,10 +482,9 @@ setPalplussLoading(true);
 const requestKey =
   palplussRequestKey ||
   `aurevex_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
-
+ requestStage = "sending the request to the server";
     setPalplussRequestKey(requestKey);
-    const response = await fetch(
-      requestStage = "sending the request to the server";
+   const response = await fetch(  
       action === "DEPOSIT"
         ? "/api/palpluss/deposits"
         : "/api/palpluss/withdrawals",
