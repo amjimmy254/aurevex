@@ -5,6 +5,7 @@ import { getAuthenticatedUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   getSimulatedPrice,
+  getTradeCashOutQuote,
   MARKET_SYMBOLS
 } from "@/lib/market-data";
 
@@ -232,17 +233,7 @@ export async function POST(request: NextRequest) {
       }
 
       const now = Date.now();
-      const createdAt = new Date(trade.created_at).getTime();
-      const durationMs =
-        Number(trade.expiry_seconds) * 1000;
-
-      if (
-        !Number.isFinite(createdAt) ||
-        !Number.isFinite(durationMs) ||
-        durationMs <= 0
-      ) {
-        throw new Error("Invalid position timing.");
-      }
+    
 
      
 
