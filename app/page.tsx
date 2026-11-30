@@ -537,7 +537,7 @@ useEffect(() => {
   const [autoContract, setAutoContract] = useState("");
 const [autoPrediction, setAutoPrediction] = useState("");
 const autoTradingRef = useRef(false);
-const autoStartBalanceRef = useRef<number | null>(null);
+
   const [stopLoss, setStopLoss] = useState("999");
   const [profitTarget, setProfitTarget] = useState("100");
   const [multiplier, setMultiplier] = useState("2");
@@ -1498,7 +1498,7 @@ if (
   return;
 }
 
-  autoStartBalanceRef.current = startingBalance;
+ 
   autoTradingRef.current = true;
   setAutoTrading(true);
   setAutoMessage("AUTO trading started.");
