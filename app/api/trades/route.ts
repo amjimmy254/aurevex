@@ -233,7 +233,10 @@ async function settleAutoTrades(userId: string) {
 
       await client.query(
         `UPDATE demo_trades
-         SET status = 'CASHED_OUT',
+        SET status = CASE
+  WHEN $2 >= 0 THEN 'WON'
+  ELSE 'LOST'
+END,
              simulated_result = $2,
              expiry_price = $3,
              expiry_digit = $4,
