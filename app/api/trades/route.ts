@@ -58,24 +58,10 @@ function getDemoCashOutQuote(
   trade: DemoTradeCashOutRow,
   now: number
 ) {
-  const createdAt = new Date(trade.created_at).getTime();
-  const durationMs = Number(trade.expiry_seconds) * 1000;
   const stake = Number(trade.amount);
 
-  if (
-    !Number.isFinite(createdAt) ||
-    !Number.isFinite(durationMs) ||
-    durationMs <= 0 ||
-    !Number.isFinite(stake) ||
-    stake <= 0
-  ) {
+  if (!Number.isFinite(stake) || stake <= 0) {
     throw new Error("Invalid trade data.");
-  }
-
-  const expiryAt = createdAt + durationMs;
-
-  if (now >= expiryAt) {
-    throw new Error("Trade has expired.");
   }
 
   const currentPrice = getSimulatedPrice(trade.asset, now);
@@ -137,28 +123,23 @@ function getDemoCashOutQuote(
       break;
   }
 
-  const elapsedFraction = Math.max(
-    0,
-    Math.min(1, (now - createdAt) / durationMs)
-  );
-
-  const rawValue = winningNow
-    ? stake * (1 + (PAYOUT - 1) * elapsedFraction)
-    : stake * (1 - elapsedFraction);
-
-  const cashOutAmount = Math.max(
-    0.01,
-    Math.round(rawValue * 100) / 100
-  );
+  const quote = getTradeCashOutQuote({
+    stake,
+    contractType: trade.contract_type,
+    direction: prediction,
+    asset: trade.asset,
+    entryPrice: Number(trade.entry_price),
+    currentPrice,
+    winningNow,
+  });
 
   return {
     currentPrice,
     currentDigit,
-    cashOutAmount,
-    netResult: Math.round((cashOutAmount - stake) * 100) / 100
+    cashOutAmount: quote.cashOutAmount,
+    netResult: quote.netResult,
   };
 }
-
 async function settleExpired(
   userId: string,
   force = false,
