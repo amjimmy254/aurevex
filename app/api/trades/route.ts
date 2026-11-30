@@ -405,10 +405,7 @@ export async function POST(request: NextRequest) {
 
      await client.query("COMMIT");
 
-// Start durable monitoring for AUTO Demo trades.
-if (autoMode) {
-  await start(monitorTrade, [result.rows[0].id, "DEMO"]);
-}
+
 
 return NextResponse.json(
         message: "Demo trade cashed out successfully.",
@@ -639,7 +636,12 @@ return NextResponse.json(
       ]
     );
 
-    await client.query("COMMIT");
+  await client.query("COMMIT");
+
+    // Start monitoring for AUTO Demo trades.
+    if (autoMode) {
+      await start(monitorTrade, [result.rows[0].id, "DEMO"]);
+    }
 
     return NextResponse.json(
       {
