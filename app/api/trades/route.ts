@@ -189,21 +189,16 @@ const accountEmail = String(
   for (const trade of expired.rows) {
     let expiryPrice: number;
 
-    try {
-  if (trade.contract_type === "OVER_UNDER") {
-    const expiryTime = force
-      ? Date.now()
-      : new Date(trade.created_at).getTime() +
-        Number(trade.expiry_seconds) * 1000;
+  try {
+  const expiryTime = force
+    ? Date.now()
+    : new Date(trade.created_at).getTime() +
+      Number(trade.expiry_seconds) * 1000;
 
-    expiryPrice = getSimulatedPrice(
-      trade.asset,
-      expiryTime
-    );
-  } else {
-    const market = await getMarketSeries(trade.asset);
-    expiryPrice = market.price;
-  }
+  expiryPrice = getSimulatedPrice(
+    trade.asset,
+    expiryTime
+  );
 } catch {
   continue;
 }
@@ -284,58 +279,7 @@ const accountEmail = String(
               : expiryDigit !== Number(current.entry_digit);
           break;
       }
-  if (
-  TEST_SIMULATION &&
-  !force
-) {
-  let hourlyEventActive = false;
-  let threeHourEventActive = false;
-
-  try {
-    hourlyEventActive = getHourlyEvent().active;
-    threeHourEventActive = isThreeHourEventActive();
-  } catch (eventError) {
-    console.error("Demo event unavailable:", eventError);
-  }
-
-  // Check the five most recently settled demo trades.
-  const recentTrades = await client.query(
-    `SELECT status, settled_at
-     FROM demo_trades
-     WHERE user_id = $1
-       AND status IN ('WON', 'LOST', 'CANCELLED')
-     ORDER BY settled_at DESC
-     LIMIT 5`,
-    [userId]
-  );
-
-  const fiveConsecutiveLosses =
-    recentTrades.rows.length === 5 &&
-    recentTrades.rows.every(
-      (trade: { status: string }) => trade.status === "LOST"
-    );
-
-  const fifthLossTime = fiveConsecutiveLosses
-    ? new Date(recentTrades.rows[0].settled_at).getTime()
-    : 0;
-
-  const recoveryActive =
-    fiveConsecutiveLosses &&
-    Number.isFinite(fifthLossTime) &&
-    Date.now() >= fifthLossTime &&
-    Date.now() - fifthLossTime < 30_000;
-
-  const winRate = threeHourEventActive
-    ? 60
-    : hourlyEventActive
-      ? 37
-      : recoveryActive
-        ? 45
-        : getTestWinRate(accountEmail);
-
-  won = generateTestOutcome(winRate);
-  draw = false;
-}
+ 
       // Refund the virtual stake on a tie.
       if (draw) {
         await client.query(
