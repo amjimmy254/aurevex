@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
+  getAssetDecimals,
   getSimulatedPrice,
   getTradeCashOutQuote
 } from "@/lib/market-data";
@@ -11,14 +12,11 @@ export const dynamic = "force-dynamic";
 
 
 function getPriceDigit(asset: string, price: number) {
-  const decimals =
-    asset === "USD/JPY"
-      ? 3
-      : ["EUR/USD", "GBP/USD"].includes(asset)
-        ? 5
-        : 2;
+  const decimals = getAssetDecimals(asset);
 
-  return Number(price.toFixed(decimals).replace(".", "").slice(-1));
+  return Number(
+    price.toFixed(decimals).replace(".", "").slice(-1)
+  );
 }
 
 export async function GET(request: NextRequest) {
