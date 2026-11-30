@@ -52,6 +52,9 @@ type DemoTradeCashOutRow = {
   direction: string;
   entry_price: number | string | null;
   entry_digit: number | null;
+  auto_mode: boolean;
+  stop_loss: number | string | null;
+  profit_target: number | string | null;
 };
 
 function getDemoCashOutQuote(
