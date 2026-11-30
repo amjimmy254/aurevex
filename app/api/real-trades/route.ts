@@ -1,6 +1,4 @@
-import { randomInt } from "node:crypto";
-import { getHourlyEvent } from "@/lib/hourly-event";
-import { isThreeHourEventActive } from "@/lib/three-hour-event";
+
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { getAuthenticatedUserId } from "@/lib/auth";
@@ -88,14 +86,7 @@ function isWinning(
   }
 }
 async function settleExpiredReal(userId: string) {
-  const account = await db.query(
-    `SELECT email FROM app_users WHERE id = $1 LIMIT 1`,
-    [userId]
-  );
-
-  const email = String(
-    account.rows[0]?.email || ""
-  ).toLowerCase();
+ 
 
   const expired = await db.query(
     `SELECT id
@@ -173,58 +164,7 @@ async function settleExpiredReal(userId: string) {
         trade.contract_type === "DIRECTIONAL" &&
         exitPrice === entryPrice;
 
-      let hourlyEvent = false;
-      let threeHourEvent = false;
-
-      try {
-        hourlyEvent = getHourlyEvent().active;
-        threeHourEvent = isThreeHourEventActive();
-      } catch (eventError) {
-        console.error("Real event check failed:", eventError);
-      }
-
-      const recent = await client.query(
-        `SELECT net_result, settled_at
-         FROM real_mode_simulated_trades
-         WHERE user_id = $1
-           AND status IN ('EXPIRED', 'CASHED_OUT')
-           AND settled_at IS NOT NULL
-         ORDER BY settled_at DESC
-         LIMIT 5`,
-        [userId]
-      );
-
-      const fiveConsecutiveLosses =
-        recent.rows.length === 5 &&
-        recent.rows.every(
-          (row: { net_result: number | string | null }) =>
-            Number(row.net_result) < 0
-        );
-
-      const fifthLossTime = fiveConsecutiveLosses
-        ? new Date(recent.rows[0].settled_at).getTime()
-        : 0;
-
-      const recoveryActive =
-        fiveConsecutiveLosses &&
-        Number.isFinite(fifthLossTime) &&
-        Date.now() >= fifthLossTime &&
-        Date.now() - fifthLossTime < 30_000;
-
-      const winRate =
-        threeHourEvent
-          ? 60
-          : hourlyEvent
-            ? 37
-            : recoveryActive
-              ? 45
-              : email === "jimmy@gmail.com"
-                ? 80
-                : 20;
-
-      won = randomInt(100) < winRate;
-      draw = false;
-
+   
       const payout = draw
         ? stake
         : won
