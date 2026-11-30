@@ -477,7 +477,7 @@ export async function POST(request: NextRequest) {
     );
 
     const result = await client.query(
-     `INSERT INTO demo_trades
+   `INSERT INTO demo_trades
        (user_id, asset, direction, amount,
         expiry_seconds, status, simulated_result,
         contract_type, contract_prediction,
