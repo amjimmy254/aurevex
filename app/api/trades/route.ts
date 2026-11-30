@@ -1,6 +1,6 @@
 
 import { NextRequest, NextResponse } from "next/server";
-import { randomInt } from "node:crypto";
+
 import { getAuthenticatedUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
@@ -17,16 +17,6 @@ export const dynamic = "force-dynamic";
 const ASSETS = Object.keys(MARKET_SYMBOLS);
 const DURATIONS = [1, 5, 10, 15, 30, 60, 86400];
 const PAYOUT = 1.95;
-const TEST_SIMULATION = true;
-
-function getTestWinRate(email: string): number {
-  return email.toLowerCase() === "jimmy@gmail.com"
-    ? 80
-    : 20;
-}
-function generateTestOutcome(winRate: number): boolean {
-  return randomInt(100) < winRate;
-}
 
 type ContractType =
   | "DIRECTIONAL"
