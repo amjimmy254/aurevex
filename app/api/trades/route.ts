@@ -143,6 +143,122 @@ function getDemoCashOutQuote(
     netResult: quote.netResult,
   };
 }
+async function settleAutoTrades(userId: string) {
+  const candidates = await db.query(
+    `SELECT id
+     FROM demo_trades
+     WHERE user_id = $1
+       AND status = 'PENDING'
+       AND auto_mode = TRUE
+     ORDER BY created_at ASC`,
+    [userId]
+  );
+
+  for (const candidate of candidates.rows) {
+    const client = await db.connect();
+
+    try {
+      await client.query("BEGIN");
+
+      const locked = await client.query(
+        `SELECT id, asset, amount, expiry_seconds,
+                created_at, contract_type, contract_prediction,
+                direction, entry_price, entry_digit,
+                auto_mode, stop_loss, profit_target
+         FROM demo_trades
+         WHERE id = $1
+           AND user_id = $2
+           AND status = 'PENDING'
+           AND auto_mode = TRUE
+         FOR UPDATE`,
+        [candidate.id, userId]
+      );
+
+      const trade = locked.rows[0];
+
+      if (!trade) {
+        await client.query("COMMIT");
+        continue;
+      }
+
+      const stopLoss = Number(trade.stop_loss);
+      const profitTarget = Number(trade.profit_target);
+
+      if (
+        !Number.isFinite(stopLoss) ||
+        stopLoss <= 0 ||
+        !Number.isFinite(profitTarget) ||
+        profitTarget <= 0
+      ) {
+        throw new Error("Invalid AUTO trade limits.");
+      }
+
+      const quote = getDemoCashOutQuote(trade, Date.now());
+
+      const stopReached = quote.netResult <= -stopLoss;
+      const targetReached = quote.netResult >= profitTarget;
+
+      if (!stopReached && !targetReached) {
+        await client.query("COMMIT");
+        continue;
+      }
+
+      const credit = quote.cashOutAmount.toFixed(2);
+
+      const wallet = await client.query(
+        `UPDATE demo_wallets
+         SET virtual_balance = virtual_balance + $2,
+             updated_at = NOW()
+         WHERE user_id = $1
+         RETURNING virtual_balance`,
+        [userId, credit]
+      );
+
+      if (!wallet.rows[0]) {
+        throw new Error("Demo wallet not found.");
+      }
+
+      await client.query(
+        `INSERT INTO demo_transactions
+         (user_id, wallet_type, transaction_type, amount, note)
+         VALUES ($1, 'MAIN', 'DEMO_CREDIT', $2, $3)`,
+        [
+          userId,
+          credit,
+          stopReached
+            ? "AUTO trade closed - Stop Loss reached"
+            : "AUTO trade closed - Profit Target reached"
+        ]
+      );
+
+      await client.query(
+        `UPDATE demo_trades
+         SET status = 'CASHED_OUT',
+             simulated_result = $2,
+             expiry_price = $3,
+             expiry_digit = $4,
+             settled_at = NOW()
+         WHERE id = $1
+           AND user_id = $5
+           AND status = 'PENDING'`,
+        [
+          trade.id,
+          quote.netResult.toFixed(2),
+          quote.currentPrice,
+          quote.currentDigit,
+          userId
+        ]
+      );
+
+      await client.query("COMMIT");
+    } catch (e) {
+      await client.query("ROLLBACK");
+      console.error("AUTO trade settlement error:", e);
+    } finally {
+      client.release();
+    }
+  }
+}
 
 export async function GET(request: NextRequest) {
   const userId = await getUser(request);
