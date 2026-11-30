@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(market, {
       headers: {
-        "Cache-Control": "private, max-age=30",
+        "Cache-Control": "no-store, no-cache, must-revalidate",
       },
     });
   } catch (error) {
