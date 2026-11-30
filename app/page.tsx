@@ -473,15 +473,20 @@ async function submitWalletAction(action: "DEPOSIT" | "WITHDRAWAL") {
     return;
   }
 
-  setPalplussLoading(true);
+setPalplussLoading(true);
   setPalplussMessage("");
 
-  const requestKey =
-    palplussRequestKey || window.crypto.randomUUID();
-
-  setPalplussRequestKey(requestKey);
-
   try {
+    const requestKey =
+      palplussRequestKey ||
+      (
+        typeof window !== "undefined" &&
+        window.crypto?.randomUUID
+          ? window.crypto.randomUUID()
+          : `aurevex_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`
+      );
+
+    setPalplussRequestKey(requestKey);
     const response = await fetch(
       action === "DEPOSIT"
         ? "/api/palpluss/deposits"
