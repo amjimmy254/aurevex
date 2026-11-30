@@ -251,12 +251,16 @@ async function settleExpiredReal(userId: string) {
       }
 
       await client.query("COMMIT");
-    } catch (settlementError) {
+} catch (settlementError) {
       await client.query("ROLLBACK");
       console.error(
         "Real simulated expiry settlement error:",
         settlementError
       );
+      throw settlementError;
+    } finally {
+      client.release();
+    }
     } finally {
       client.release();
     }
