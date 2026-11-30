@@ -1579,12 +1579,18 @@ const evenRatio = digitHistory.length
   ? evenCount / digitHistory.length
   : 0;
 
-const digitStats = (derivHistory?.digitFrequencies ?? []).map(
-  ({ digit, percentage }) => ({
+const digitStats = Array.from({ length: 10 }, (_, digit) => {
+  const count = digitChartPoints.filter(
+    (value) => value === digit
+  ).length;
+
+  return {
     digit,
-    percentage
-  })
-);
+    percentage: digitChartPoints.length
+      ? (count / digitChartPoints.length) * 100
+      : 0
+  };
+});
 
  const highestDigitPercentage = digitStats.length
   ? Math.max(...digitStats.map((item) => item.percentage))
