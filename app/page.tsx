@@ -300,26 +300,25 @@ useEffect(() => {
 useEffect(() => {
   if (!derivHistory || derivHistory.prices.length === 0) return;
 
-  const prices = derivHistory.prices;
-  const times = derivHistory.times.map((time) => time * 1000);
-  const decimals = derivHistory.decimalPlaces;
+ const decimals = derivHistory.decimalPlaces;
+const recentPrices = derivHistory.prices.slice(-60);
+const recentTimes = derivHistory.times.slice(-60).map((time) => time * 1000);
 
-  const digits = prices.map((value) =>
-    Number(Math.abs(value).toFixed(decimals).slice(-1))
-  );
+const digits = recentPrices.map((value) =>
+  Number(Math.abs(value).toFixed(decimals).slice(-1))
+);
 
-  chartPointTimesRef.current = times;
-  realChartPointTimesRef.current = [...times];
+chartPointTimesRef.current = recentTimes;
+realChartPointTimesRef.current = [...recentTimes];
 
-  setChartPoints(prices);
-  setRealChartPoints(prices);
-  setDigitChartPoints(digits);
-  setRealDigitChartPoints(digits);
+setChartPoints(recentPrices);
+setRealChartPoints(recentPrices);
+setDigitChartPoints(digits);
+setRealDigitChartPoints(digits);
 
-  setPrice(prices[prices.length - 1]);
-  setPreviousPrice(prices[prices.length - 2] ?? prices[prices.length - 1]);
-  setRealChartPrice(prices[prices.length - 1]);
-
+setPrice(recentPrices[recentPrices.length - 1]);
+setPreviousPrice(recentPrices[recentPrices.length - 2] ?? recentPrices[recentPrices.length - 1]);
+setRealChartPrice(recentPrices[recentPrices.length - 1]);
   setLastUpdated(new Date().toLocaleTimeString());
   setMarketError("");
   setMarketLoading(false);
@@ -399,8 +398,8 @@ useEffect(() => {
 
       const retained = chartPointTimesRef.current
         .map((time, index) => ({ time, index }))
-        .filter((point) => point.time >= cutoff);
-
+       .filter((point) => point.time >= cutoff)
+.slice(-59);
       chartPointTimesRef.current = [
         ...retained.map((point) => point.time),
         timestamp
@@ -1009,8 +1008,8 @@ const cutoff = now - 40000;
 
 const retainedIndexes = chartPointTimesRef.current
   .map((time, index) => ({ time, index }))
-  .filter((point) => point.time >= cutoff);
-
+ .filter((point) => point.time >= cutoff)
+.slice(-59);
 chartPointTimesRef.current = [
   ...retainedIndexes.map((point) => point.time),
   now
@@ -1050,7 +1049,8 @@ const cutoff = now - 40000;
 
 const retainedIndexes = realChartPointTimesRef.current
   .map((time, index) => ({ time, index }))
-  .filter((point) => point.time >= cutoff);
+  .filter((point) => point.time >= cutoff)
+.slice(-59);
 
 realChartPointTimesRef.current = [
   ...retainedIndexes.map((point) => point.time),
