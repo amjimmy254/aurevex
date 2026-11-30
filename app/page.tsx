@@ -1902,8 +1902,7 @@ let path = `M ${points[0].x},${points[0].y}`;
           fontSize: "10px"
         }}
       >
-        {derivMarketsLoading ? (
-  <option value={asset}>Loading Deriv markets...</option>
+       
 {ASSETS.map((market) => (
   <option key={market} value={market}>
     {market}
