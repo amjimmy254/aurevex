@@ -1,0 +1,262 @@
+import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
+
+import { db } from "@/lib/db";
+import {
+  getAssetDecimals,
+  getSimulatedPrice,
+  getTradeCashOutQuote
+} from "@/lib/market-data";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function authorized(request: NextRequest) {
+  const secret = process.env.AUREVEX_TRADE_MONITOR_SECRET;
+  const supplied = request.headers
+    .get("authorization")
+    ?.replace(/^Bearer\s+/i, "");
+
+  if (!secret || !supplied) return false;
+
+  const expectedBuffer = Buffer.from(secret);
+  const suppliedBuffer = Buffer.from(supplied);
+
+  return (
+    expectedBuffer.length === suppliedBuffer.length &&
+    timingSafeEqual(expectedBuffer, suppliedBuffer)
+  );
+}
+
+function getPriceDigit(asset: string, price: number) {
+  return Number(
+    price.toFixed(getAssetDecimals(asset))
+      .replace(".", "")
+      .slice(-1)
+  );
+}
+
+export async function POST(request: NextRequest) {
+  if (!authorized(request)) {
+    return NextResponse.json(
+      { error: "Unauthorized." },
+      { status: 401 }
+    );
+  }
+
+  let body: { tradeId?: string; mode?: string };
+
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid request." },
+      { status: 400 }
+    );
+  }
+
+  const tradeId = String(body.tradeId || "").trim();
+
+  if (
+    !tradeId ||
+    body.mode !== "DEMO" ||
+    !/^[0-9a-f-]{36}$/i.test(tradeId)
+  ) {
+    return NextResponse.json(
+      { error: "Invalid trade monitor request." },
+      { status: 400 }
+    );
+  }
+
+  const client = await db.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const result = await client.query(
+      `SELECT id, user_id, asset, amount,
+              contract_type, contract_prediction,
+              direction, entry_price, entry_digit,
+              auto_mode, stop_loss, profit_target
+       FROM demo_trades
+       WHERE id = $1
+         AND status = 'PENDING'
+         AND auto_mode = TRUE
+       FOR UPDATE`,
+      [tradeId]
+    );
+
+    const trade = result.rows[0];
+
+    if (!trade) {
+      await client.query("COMMIT");
+
+      return NextResponse.json({
+        active: false,
+        status: "CLOSED"
+      });
+    }
+
+    const stopLoss = Number(trade.stop_loss);
+    const profitTarget = Number(trade.profit_target);
+
+    if (
+      !Number.isFinite(stopLoss) ||
+      stopLoss <= 0 ||
+      !Number.isFinite(profitTarget) ||
+      profitTarget <= 0
+    ) {
+      throw new Error("Invalid AUTO trade limits.");
+    }
+
+    const currentPrice = getSimulatedPrice(
+      trade.asset,
+      Date.now()
+    );
+
+    const currentDigit = getPriceDigit(
+      trade.asset,
+      currentPrice
+    );
+
+    const prediction =
+      trade.contract_prediction || trade.direction;
+
+    let winningNow = false;
+
+    switch (trade.contract_type) {
+      case "DIRECTIONAL": {
+        const entry = Number(trade.entry_price);
+
+        winningNow =
+          prediction === "CALL"
+            ? currentPrice > entry
+            : prediction === "PUT"
+              ? currentPrice < entry
+              : false;
+        break;
+      }
+
+      case "EVEN_ODD":
+        winningNow =
+          prediction === "EVEN"
+            ? currentDigit % 2 === 0
+            : prediction === "ODD"
+              ? currentDigit % 2 !== 0
+              : false;
+        break;
+
+      case "OVER_UNDER":
+        winningNow =
+          trade.entry_digit !== null &&
+          (prediction === "OVER"
+            ? currentDigit > Number(trade.entry_digit)
+            : prediction === "UNDER"
+              ? currentDigit < Number(trade.entry_digit)
+              : false);
+        break;
+
+      case "MATCHES_DIFFERS":
+        winningNow =
+          trade.entry_digit !== null &&
+          (prediction === "MATCHES"
+            ? currentDigit === Number(trade.entry_digit)
+            : prediction === "DIFFERS"
+              ? currentDigit !== Number(trade.entry_digit)
+              : false);
+        break;
+
+      default:
+        throw new Error("Unsupported contract type.");
+    }
+
+    const quote = getTradeCashOutQuote({
+      stake: Number(trade.amount),
+      contractType: trade.contract_type,
+      direction: prediction,
+      asset: trade.asset,
+      entryPrice: Number(trade.entry_price),
+      currentPrice,
+      winningNow
+    });
+
+    const stopReached = quote.netResult <= -stopLoss;
+    const targetReached = quote.netResult >= profitTarget;
+
+    if (!stopReached && !targetReached) {
+      await client.query("COMMIT");
+
+      return NextResponse.json({ active: true });
+    }
+
+    const updated = await client.query(
+      `UPDATE demo_trades
+       SET status = CASE
+             WHEN $2 >= 0 THEN 'WON'
+             ELSE 'LOST'
+           END,
+           simulated_result = $2,
+           expiry_price = $3,
+           expiry_digit = $4,
+           settled_at = NOW()
+       WHERE id = $1
+         AND status = 'PENDING'
+       RETURNING id`,
+      [
+        trade.id,
+        quote.netResult.toFixed(2),
+        currentPrice,
+        currentDigit
+      ]
+    );
+
+    if (updated.rowCount !== 1) {
+      throw new Error("Trade settlement was not confirmed.");
+    }
+
+    const credit = quote.cashOutAmount.toFixed(2);
+
+    const wallet = await client.query(
+      `UPDATE demo_wallets
+       SET virtual_balance = virtual_balance + $2,
+           updated_at = NOW()
+       WHERE user_id = $1
+       RETURNING virtual_balance`,
+      [trade.user_id, credit]
+    );
+
+    if (!wallet.rows[0]) {
+      throw new Error("Demo wallet not found.");
+    }
+
+    await client.query(
+      `INSERT INTO demo_transactions
+       (user_id, wallet_type, transaction_type, amount, note)
+       VALUES ($1, 'MAIN', 'DEMO_CREDIT', $2, $3)`,
+      [
+        trade.user_id,
+        credit,
+        stopReached
+          ? "AUTO trade closed - Stop Loss reached"
+          : "AUTO trade closed - Profit Target reached"
+      ]
+    );
+
+    await client.query("COMMIT");
+
+    return NextResponse.json({
+      active: false,
+      status: stopReached ? "STOP_LOSS" : "PROFIT_TARGET"
+    });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error("Internal trade monitor error:", error);
+
+    return NextResponse.json(
+      { error: "Trade monitoring failed." },
+      { status: 500 }
+    );
+  } finally {
+    client.release();
+  }
+}
