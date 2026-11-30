@@ -6,9 +6,9 @@ import { db } from "@/lib/db";
 import {
   getMarketSeries,
   getSimulatedPrice,
+  getTradeCashOutQuote,
   MARKET_SYMBOLS
 } from "@/lib/market-data";
-
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
