@@ -1807,15 +1807,10 @@ const priceLabelValues = Array.from(
   { length: 7 },
   (_, tick) => dynamicChartMin + tickStep * tick
 );
-  const matchingTick =
+const targetTick =
   displayedPriceDigit !== null
-    ? priceLabelValues.findIndex(
-        value =>
-          Number(value.toFixed(2).slice(-1)) === displayedPriceDigit
-      )
-    : -1;
-
-const targetTick = matchingTick >= 0 ? matchingTick : 3;
+    ? Math.round((displayedPriceDigit / 9) * 6)
+    : 3;
   useEffect(() => {
   setGlowingTick(targetTick);
 }, [targetTick]);
