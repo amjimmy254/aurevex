@@ -1104,23 +1104,24 @@ async function placeTrade(
         headers: {
           "Content-Type": "application/json"
         },
-        body: JSON.stringify(
-          isReal
-            ? {
-                action: "OPEN",
-                asset,
-                contractType: selectedContract,
-                prediction: selectedPrediction,
-                amount: stake,
-                expirySeconds: holdOpen
-                  ? 86400
-                  : Number(expiry),
-                selectedDigit:
-                  selectedContract === "OVER_UNDER" ||
-                  selectedContract === "MATCHES_DIFFERS"
-                    ? Number(selectedDigit)
-                    : null
-              }
+       body: JSON.stringify(
+  isReal
+    ? {
+        fundsMode: "GENUINE",
+        action: "OPEN",
+        asset,
+        contractType: selectedContract,
+        prediction: selectedPrediction,
+        amount: stake,
+        expirySeconds: holdOpen
+          ? 86400
+          : Number(expiry),
+        selectedDigit:
+          selectedContract === "OVER_UNDER" ||
+          selectedContract === "MATCHES_DIFFERS"
+            ? Number(selectedDigit)
+            : null
+      }
            : {
     asset,
     contractType: selectedContract,
@@ -1210,10 +1211,11 @@ async function cashOutTrade(tradeId: string) {
         headers: {
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({
-          action: "CASH_OUT",
-          tradeId
-        })
+       body: JSON.stringify({
+  action: "CASH_OUT",
+  ...(isReal ? { fundsMode: "GENUINE" } : {}),
+  tradeId
+})
       }
     );
 
