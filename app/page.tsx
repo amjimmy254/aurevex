@@ -474,6 +474,7 @@ async function submitWalletAction(action: "DEPOSIT" | "WITHDRAWAL") {
   }
 
 setPalplussLoading(true);
+    let requestStage = "preparing the deposit request";
   setPalplussMessage("");
 
   try {
