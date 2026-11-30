@@ -258,7 +258,7 @@ export async function POST(request: NextRequest) {
         currentPrice
       );
 
-   const cashOutWins = isWinning(
+    const winningNow = isWinning(
   trade.contract_type as ContractType,
   String(trade.direction),
   entryPrice,
@@ -269,25 +269,18 @@ export async function POST(request: NextRequest) {
   currentDigit
 );
 
-const elapsedFraction = Math.max(
-  0,
-  Math.min(1, (now - createdAt) / durationMs)
-);
+const quote = getTradeCashOutQuote({
+  stake,
+  contractType: trade.contract_type,
+  direction: String(trade.direction),
+  asset: trade.asset,
+  entryPrice,
+  currentPrice,
+  winningNow
+});
 
-const rawValue = cashOutWins
-  ? stake * (
-      1 + (PAYOUT - 1) * elapsedFraction
-    )
-  : stake * (1 - elapsedFraction);
-         const cashOutAmount = Math.max(
-  0.01,
-  Math.round(rawValue * 100) / 100
-);
-     
-      const netResult =
-        Math.round(
-          (cashOutAmount - stake) * 100
-        ) / 100;
+const cashOutAmount = quote.cashOutAmount;
+const netResult = quote.netResult;
        await client.query(
 
         `UPDATE real_mode_simulated_trades
