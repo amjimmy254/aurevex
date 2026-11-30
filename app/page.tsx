@@ -181,75 +181,7 @@ const [derivHistoryError, setDerivHistoryError] =
   useState("");
 
 
-  useEffect(() => {
-  let cancelled = false;
-
-  async function loadDerivHistory() {
-    setDerivHistoryLoading(true);
-    setDerivHistoryError("");
-
-    try {
-      const selectedMarket = derivMarkets.find(
-        (market) => market.name === asset
-      );
-
-      if (!selectedMarket) {
-        throw new Error("Selected Deriv market is unavailable.");
-      }
-
-      const response = await fetch(
-        `/api/deriv/history?symbol=${encodeURIComponent(
-          selectedMarket.symbol
-        )}&count=1000`,
-        { cache: "no-store" }
-      );
-
-      const data = await response.json();
-
-      if (
-        !response.ok ||
-        !Array.isArray(data.prices) ||
-        !Array.isArray(data.times) ||
-        !Array.isArray(data.digitFrequencies)
-      ) {
-        throw new Error(
-          data.error || "Could not load Deriv historical data."
-        );
-      }
-
-      if (cancelled) return;
-
-      setDerivHistory({
-        prices: data.prices.map(Number),
-        times: data.times.map(Number),
-        pipSize: Number(data.pipSize),
-        decimalPlaces: Number(data.decimalPlaces),
-        digitFrequencies: data.digitFrequencies
-      });
-    } catch (error) {
-      if (!cancelled) {
-        setDerivHistory(null);
-        setDerivHistoryError(
-          error instanceof Error
-            ? error.message
-            : "Deriv historical data is unavailable."
-        );
-      }
-    } finally {
-      if (!cancelled) {
-        setDerivHistoryLoading(false);
-      }
-    }
-  }
-
-  if (derivMarkets.length > 0) {
-    loadDerivHistory();
-  }
-
- return () => {
-    cancelled = true;
-  };
-}, [asset, derivMarkets]);
+ 
 
 
 useEffect(() => {
