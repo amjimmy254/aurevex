@@ -4,11 +4,11 @@ import { randomUUID } from "node:crypto";
 import { getAuthenticatedUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
+  getAssetDecimals,
   getSimulatedPrice,
   getTradeCashOutQuote,
   MARKET_SYMBOLS
 } from "@/lib/market-data";
-
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -30,17 +30,10 @@ function error(message: string, status = 400) {
 }
 
 function getPriceDigit(asset: string, price: number) {
-  const decimals =
-    asset === "USD/JPY"
-      ? 3
-      : ["EUR/USD", "GBP/USD"].includes(asset)
-        ? 5
-        : 2;
-
-  const formatted = price.toFixed(decimals);
+  const decimals = getAssetDecimals(asset);
 
   return Number(
-    formatted.replace(".", "").slice(-1)
+    price.toFixed(decimals).replace(".", "").slice(-1)
   );
 }
 
