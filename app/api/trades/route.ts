@@ -1,4 +1,5 @@
-
+import { start } from "workflow/api";
+import { monitorTrade } from "@/workflows/monitor-trade";
 import { NextRequest, NextResponse } from "next/server";
 
 import { getAuthenticatedUserId } from "@/lib/auth";
@@ -402,9 +403,14 @@ export async function POST(request: NextRequest) {
         ]
       );
 
-      await client.query("COMMIT");
+     await client.query("COMMIT");
 
-      return NextResponse.json({
+// Start durable monitoring for AUTO Demo trades.
+if (autoMode) {
+  await start(monitorTrade, [result.rows[0].id, "DEMO"]);
+}
+
+return NextResponse.json(
         message: "Demo trade cashed out successfully.",
         cashOutAmount: Number(credit),
         netResult: quote.netResult,
