@@ -1,4 +1,5 @@
 
+import { createHmac } from "node:crypto";
 export const MARKET_SYMBOLS: Record<string, string> = {
   "EUR/USD": "EUR/USD",
   "GBP/USD": "GBP/USD",
@@ -132,6 +133,36 @@ const TIMEFRAME_SECONDS: Record<string, number> = {
   "1h": 3600,
 };
 
+function getPriceSecret(): string {
+  const secret = process.env.AUREVEX_MARKET_PRICE_SECRET;
+
+  if (!secret || secret.length < 32) {
+    throw new Error("Market price secret is not configured.");
+  }
+
+  return secret;
+}
+
+function getPriceAnchor(
+  asset: string,
+  anchorIndex: number,
+  config: { base: number; volatility: number; seed: number }
+): number {
+  const message = `${asset}:${config.seed}:${anchorIndex}`;
+
+  const digest = createHmac(
+    "sha256",
+    getPriceSecret()
+  )
+    .update(message)
+    .digest();
+
+  const randomValue = digest.readUInt32BE(0) / 0xffffffff;
+  const movement = (randomValue * 2 - 1) * 0.8;
+
+  return config.base + config.volatility * movement;
+}
+
 export function getSimulatedPrice(
   asset: string,
   timestamp = Date.now()
@@ -142,21 +173,34 @@ export function getSimulatedPrice(
     throw new Error("Unsupported demo asset.");
   }
 
-  const bucket = Math.floor(timestamp / 1000);
-  const seconds = bucket;
+  if (!Number.isFinite(timestamp)) {
+    throw new Error("Invalid market timestamp.");
+  }
 
-  const wave =
-    Math.sin(seconds / 19 + config.seed) * 0.48 +
-    Math.sin(seconds / 47 + config.seed * 2) * 0.31 +
-    Math.sin(seconds / 113 + config.seed * 3) * 0.21;
+  const intervalMs = 60_000;
+  const anchorIndex = Math.floor(timestamp / intervalMs);
+  const progress = (timestamp % intervalMs) / intervalMs;
 
-  const noise =
-    Math.sin(bucket * 12.9898 + config.seed * 78.233) * 0.08;
+  const startPrice = getPriceAnchor(
+    asset,
+    anchorIndex,
+    config
+  );
 
-  const raw =
-    config.base + config.volatility * (wave + noise);
+  const endPrice = getPriceAnchor(
+    asset,
+    anchorIndex + 1,
+    config
+  );
 
-  return Number(raw.toFixed(config.decimals));
+  const smoothProgress =
+    progress * progress * (3 - 2 * progress);
+
+  const price =
+    startPrice +
+    (endPrice - startPrice) * smoothProgress;
+
+  return Number(price.toFixed(config.decimals));
 }
 
 export async function getMarketSeries(
