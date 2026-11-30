@@ -407,12 +407,12 @@ export async function POST(request: NextRequest) {
 
 
 
-return NextResponse.json(
-        message: "Demo trade cashed out successfully.",
-        cashOutAmount: Number(credit),
-        netResult: quote.netResult,
-        walletBalance: Number(wallet.rows[0].virtual_balance)
-      });
+return NextResponse.json({
+  message: "Demo trade cashed out successfully.",
+  cashOutAmount: Number(credit),
+  netResult: quote.netResult,
+  walletBalance: Number(wallet.rows[0].virtual_balance)
+});
     } catch (cashOutError) {
       await client.query("ROLLBACK");
       console.error("Demo cash-out error:", cashOutError);
