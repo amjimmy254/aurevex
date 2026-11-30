@@ -5,10 +5,10 @@ import { getAuthenticatedUserId } from "@/lib/auth";
 import { normalizeKenyanPhone } from "@/lib/cyzora";
 import {
   createPalplussStkPush,
+  validatePalplussStkPushInput,
   PalplussApiError,
   PalplussNetworkError,
 } from "@/lib/palpluss";
-
 export const runtime = "nodejs";
 
 // Live STK deposits enabled following provider approval.
@@ -194,10 +194,29 @@ export async function POST(request: NextRequest) {
  // Keep the stored reference identical to PalPluss accountReference.
 // PalPluss limits accountReference to 12 characters.
 const reference = `AUR${randomUUID().replace(/-/g, "").slice(0, 9)}`;
-  const transactionId = randomUUID();
-  const amountKES = amount / 100;
-  const client = await db.connect();
+const transactionId = randomUUID();
+const amountKES = amount / 100;
 
+// Validate before creating any pending financial records.
+try {
+  validatePalplussStkPushInput({
+    phone,
+    amount: amountKES,
+    idempotencyKey,
+    accountReference: reference,
+    transactionDesc: "AUREVEX",
+    callbackUrl: process.env.PALPLUSS_CALLBACK_URL,
+  });
+} catch (error) {
+  console.error("PalPluss STK pre-validation failed:", error);
+
+  return NextResponse.json(
+    { error: "Deposits are temporarily unavailable. Please contact support." },
+    { status: 503 }
+  );
+}
+
+const client = await db.connect();
   let transactionOpen = false;
 
   try {
