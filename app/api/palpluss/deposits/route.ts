@@ -263,14 +263,14 @@ const reference = `AUR${randomUUID().replace(/-/g, "").slice(0, 9)}`;
       });
     }
 
-    const walletResult = await client.query(
-      `INSERT INTO real_wallets (user_id)
-       VALUES ($1)
-       ON CONFLICT (user_id)
-       DO UPDATE SET updated_at = NOW()
-       RETURNING id`,
-      [userId]
-    );
+   const walletResult = await client.query(
+  `INSERT INTO real_funds_wallets (user_id)
+   VALUES ($1)
+   ON CONFLICT (user_id)
+   DO UPDATE SET updated_at = NOW()
+   RETURNING id`,
+  [userId]
+);
 
     await client.query(
       `INSERT INTO real_money_transactions (
