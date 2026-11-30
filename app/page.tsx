@@ -1339,15 +1339,18 @@ async function placeTrade(
                     ? Number(selectedDigit)
                     : null
               }
-            : {
-                asset,
-                contractType: selectedContract,
-                prediction: selectedPrediction,
-                amount: stake,
-                expirySeconds: holdOpen
-                  ? 86400
-                  : Number(expiry),
-                targetPrice: null,
+           : {
+    asset,
+    contractType: selectedContract,
+    prediction: selectedPrediction,
+    amount: stake,
+    expirySeconds: holdOpen
+      ? 86400
+      : Number(expiry),
+    autoMode: Boolean(autoSettings),
+    stopLoss: autoSettings?.stopLoss,
+    profitTarget: autoSettings?.profitTarget,
+    targetPrice: null,
                 selectedDigit:
                   selectedContract === "OVER_UNDER" ||
                   selectedContract === "MATCHES_DIFFERS"
