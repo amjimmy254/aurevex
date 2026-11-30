@@ -194,6 +194,39 @@ export type PalplussStkRequest = {
   callbackUrl?: string;
 };
 
+function assertValidPalplussStkPushInput(input: PalplussStkRequest) {
+  const { apiKey, channelId } = getCredentials();
+  const accountReference = input.accountReference ?? "AUREVEX";
+  const transactionDesc = input.transactionDesc ?? "AUREVEX";
+
+  if (
+    !/^254[17]\d{8}$/.test(input.phone) ||
+    !Number.isFinite(input.amount) ||
+    input.amount < 1 ||
+    !/^[a-zA-Z0-9_-]{8,120}$/.test(input.idempotencyKey) ||
+    accountReference.length < 1 ||
+    accountReference.length > 12 ||
+    transactionDesc.length < 1 ||
+    transactionDesc.length > 13 ||
+    !input.callbackUrl ||
+    !input.callbackUrl.startsWith("https://") ||
+    input.callbackUrl.length > 500 ||
+    (channelId !== undefined &&
+      channelId !== "" &&
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(channelId))
+  ) {
+    throw new Error("Invalid PalPluss STK Push details.");
+  }
+
+  return { apiKey, channelId, accountReference, transactionDesc };
+}
+
+export function validatePalplussStkPushInput(input: PalplussStkRequest): void {
+  if (!PALPLUSS_LIVE_PAYMENTS_ENABLED) {
+    throw new Error("PalPluss live STK payments are disabled.");
+  }
+  assertValidPalplussStkPushInput(input);
+}
 export type PalplussStkResponse = {
   transactionId?: string;
   status?: string;
