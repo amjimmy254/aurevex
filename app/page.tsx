@@ -441,7 +441,7 @@ useEffect(() => {
       setLastUpdated(new Date(timestamp).toLocaleTimeString());
       setMarketError("");
     } catch {
-      setMarketError("Could not process Deriv live market data.");
+      setMarketError("");
     }
   });
 
