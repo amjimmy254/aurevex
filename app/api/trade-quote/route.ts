@@ -142,23 +142,17 @@ if (!Number.isFinite(stake) || stake <= 0) {
         throw new Error("Unsupported trade type.");
     }
 
-    const elapsedFraction = Math.max(
-      0,
-      Math.min(1, (now - createdAt) / durationMs)
-    );
+    const quote = getTradeCashOutQuote({
+  stake,
+  contractType: trade.contract_type,
+  direction: prediction,
+  asset: trade.asset,
+  entryPrice,
+  currentPrice,
+  winningNow
+});
 
-    const rawValue = winningNow
-      ? stake * (1 + (PAYOUT - 1) * elapsedFraction)
-      : stake * (1 - elapsedFraction);
-
-    const cashOutAmount = Math.max(
-      0.01,
-      Math.round(rawValue * 100) / 100
-    );
-
-    const netResult =
-      Math.round((cashOutAmount - stake) * 100) / 100;
-
+const netResult = quote.netResult;
     return NextResponse.json(
       {
         tradeId: trade.id,
