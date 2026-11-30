@@ -8,8 +8,6 @@ import {
   getSimulatedPrice,
   MARKET_SYMBOLS
 } from "@/lib/market-data";
-import { getHourlyEvent } from "@/lib/hourly-event";
-import { isThreeHourEventActive } from "@/lib/three-hour-event";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -166,14 +164,7 @@ async function settleExpired(
   force = false,
   tradeId?: string
 ) {
-  const accountResult = await db.query(
-  `SELECT email FROM app_users WHERE id = $1 LIMIT 1`,
-  [userId]
-);
-
-const accountEmail = String(
-  accountResult.rows[0]?.email || ""
-).toLowerCase();
+ 
   const expired = await db.query(
     `SELECT id, asset, created_at, expiry_seconds, contract_type
      FROM demo_trades
