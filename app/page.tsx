@@ -477,14 +477,10 @@ setPalplussLoading(true);
   setPalplussMessage("");
 
   try {
-    const requestKey =
-      palplussRequestKey ||
-      (
-        typeof window !== "undefined" &&
-        window.crypto?.randomUUID
-          ? window.crypto.randomUUID()
-          : `aurevex_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`
-      );
+   // Avoid Safari crypto.randomUUID() failure before fetch.
+const requestKey =
+  palplussRequestKey ||
+  `aurevex_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
 
     setPalplussRequestKey(requestKey);
     const response = await fetch(
