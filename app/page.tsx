@@ -1505,8 +1505,16 @@ if (
 
   try {
   while (autoTradingRef.current) {
-    const placedTradeId = await placeTrade(selectedContract, selectedPrediction, currentStake, false);
-
+  const placedTradeId = await placeTrade(
+  selectedContract,
+  selectedPrediction,
+  currentStake,
+  true,
+  {
+    stopLoss: validatedStopLoss,
+    profitTarget: validatedProfitTarget
+  }
+);
     if (!placedTradeId) {
       stopAutoTrading("AUTO stopped because the trade could not be placed.");
       break;
