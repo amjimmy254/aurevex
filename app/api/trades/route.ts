@@ -478,15 +478,15 @@ export async function POST(request: NextRequest) {
 
     const result = await client.query(
       `INSERT INTO demo_trades
-       (user_id, asset, direction, amount,
+      (user_id, asset, direction, amount,
         expiry_seconds, status, simulated_result,
         contract_type, contract_prediction,
         target_price, entry_price, entry_digit,
-        provider_symbol)
+        provider_symbol, auto_mode, stop_loss, profit_target)
        VALUES ($1, $2, $3, $4, $5, 'PENDING', 0,
-               $6, $7, $8, $9, $10, $11)
-       RETURNING *`,
-      [
+               $6, $7, $8, $9, $10, $11, $12, $13, $14)
+       RETURNING *
+     [
         userId,
         asset,
         prediction,
@@ -497,7 +497,10 @@ export async function POST(request: NextRequest) {
         targetPrice,
         entryPrice,
         selectedDigit,
-        market.providerSymbol
+        market.providerSymbol,
+        autoMode,
+        stopLoss,
+        profitTarget
       ]
     );
 
