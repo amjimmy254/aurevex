@@ -180,10 +180,30 @@ export async function POST(request: NextRequest) {
 
   let body: any;
 
-  try {
+try {
     body = await request.json();
   } catch {
     return error("Invalid request body.");
+  }
+
+  // Genuine-money processing is not yet implemented.
+  // Never allow a genuine request to reach the TEST-wallet code.
+  const fundsMode = String(
+    body.fundsMode || "SIMULATED"
+  ).toUpperCase();
+
+  if (fundsMode === "GENUINE") {
+    if (!REAL_MONEY_TRADING_ENABLED) {
+      return error(
+        "Genuine-money trading is currently disabled.",
+        403
+      );
+    }
+
+    return error(
+      "Genuine-money trade processing is not implemented yet.",
+      503
+    );
   }
 
 /*
