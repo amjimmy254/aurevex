@@ -1819,8 +1819,10 @@ const displayedPreviousPrice =
  const chartMin = 0;
 const chartMax = 9;
 const chartRange = 9;
-const displayedPriceDigit = getLastPriceDigit(displayedPrice);
-
+const displayedPriceDigit =
+  displayedPrice !== null && Number.isFinite(displayedPrice)
+    ? Number(displayedPrice.toFixed(2).slice(-1))
+    : null;
 const labelAnchorTick = 3;
 
 const tickStep =
