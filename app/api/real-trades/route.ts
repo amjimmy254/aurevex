@@ -434,29 +434,14 @@ export async function POST(request: NextRequest) {
           exitPrice
         );
 
-        await client.query(
-          `UPDATE real_mode_simulated_trades
-           SET status = 'EXPIRED',
-               exit_price = $3,
-               exit_digit = $4,
-               settled_at = NOW()
-           WHERE id = $1
-             AND user_id = $2
-             AND status = 'OPEN'`,
-          [
-            trade.id,
-            userId,
-            exitPrice,
-            exitDigit
-          ]
-        );
+       await client.query("ROLLBACK");
 
-        await client.query("COMMIT");
+await settleExpiredReal(userId);
 
-        return error(
-          "This position has expired. Its simulated result is now closed.",
-          409
-        );
+return NextResponse.json({
+  success: true,
+  message: "Position expired and its simulated result was settled."
+});
       }
 
       const stake = Number(trade.amount);
