@@ -244,28 +244,7 @@ export async function POST(request: NextRequest) {
         throw new Error("Invalid position timing.");
       }
 
-      const expiryAt = createdAt + durationMs;
-
-      if (now >= expiryAt) {
-        const exitPrice = getSimulatedPrice(
-          trade.asset,
-          expiryAt
-        );
-
-        const exitDigit = getPriceDigit(
-          trade.asset,
-          exitPrice
-        );
-
-       await client.query("ROLLBACK");
-
-await settleExpiredReal(userId);
-
-return NextResponse.json({
-  success: true,
-  message: "Position expired and its simulated result was settled."
-});
-      }
+     
 
       const stake = Number(trade.amount);
       const entryPrice = Number(trade.entry_price);
