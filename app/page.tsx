@@ -3,24 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-type DerivMarket = {
-  symbol: string;
-  name: string;
-  pipSize: number;
-  isOpen: number | null;
-  isSuspended: number | null;
-};
-type DerivHistoryData = {
-  prices: number[];
-  times: number[];
-  pipSize: number;
-  decimalPlaces: number;
-  digitFrequencies: {
-    digit: number;
-    count: number;
-    percentage: number;
-  }[];
-};
+
 const ASSETS = [
   "Volatility 10 Index",
   "Volatility 15 (1s) Index",
@@ -170,18 +153,6 @@ const [realChartPrice, setRealChartPrice] = useState<number | null>(null);
   const [lastUpdated, setLastUpdated] = useState("");
   const [marketError, setMarketError] = useState("");
   const [marketLoading, setMarketLoading] = useState(true);
-const [derivMarkets, setDerivMarkets] = useState<DerivMarket[]>([]);
-const [derivMarketsLoading, setDerivMarketsLoading] = useState(true);
-const [derivMarketsError, setDerivMarketsError] = useState("");
-  const [derivHistory, setDerivHistory] =
-  useState<DerivHistoryData | null>(null);
-const [derivHistoryLoading, setDerivHistoryLoading] =
-  useState(false);
-const [derivHistoryError, setDerivHistoryError] =
-  useState("");
-
-
- 
 
 
 useEffect(() => {
