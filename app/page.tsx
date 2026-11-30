@@ -220,7 +220,7 @@ useEffect(() => {
     cancelled = true;
     clearInterval(interval);
   };
-}, [asset, timeframe]); useEffect(() => {
+}, [asset, timeframe]);
 
 
   const [trades, setTrades] = useState<any[]>([]);
