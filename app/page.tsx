@@ -1520,15 +1520,9 @@ if (
       break;
     }
 
-    await new Promise((resolve) =>
-      setTimeout(resolve, Number(expiry) * 1000 + 500)
-    );
+ let latestTrade: any = null;
 
-    if (!autoTradingRef.current) break;
-
-   let latestTrade = null;
-
-for (let attempt = 0; attempt < 5; attempt++) {
+while (true) {
   const tradesResponse = await fetch("/api/trades", {
     cache: "no-store"
   });
@@ -1537,6 +1531,28 @@ for (let attempt = 0; attempt < 5; attempt++) {
     stopAutoTrading("AUTO stopped: could not verify trade settlement.");
     break;
   }
+
+  const tradesData = await tradesResponse.json();
+
+  latestTrade = tradesData.trades?.find(
+    (trade: any) => String(trade.id) === placedTradeId
+  ) ?? null;
+
+  if (!latestTrade) {
+    stopAutoTrading("AUTO stopped: trade could not be found.");
+    break;
+  }
+
+  if (latestTrade.status !== "PENDING") {
+    break;
+  }
+
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+}
+
+if (!latestTrade || latestTrade.status === "PENDING") {
+  break;
+}
 
   const tradesData = await tradesResponse.json();
   latestTrade = tradesData.trades?.find(
