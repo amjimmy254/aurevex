@@ -15,6 +15,10 @@ export const dynamic = "force-dynamic";
 const ASSETS = Object.keys(MARKET_SYMBOLS);
 const DURATIONS = [1, 5, 10, 15, 30, 60, 86400];
 
+// Genuine-money trading stays disabled unless explicitly enabled
+// after the complete genuine-wallet flow has been tested.
+const REAL_MONEY_TRADING_ENABLED =
+  process.env.AUREVEX_REAL_MONEY_TRADING_ENABLED === "true";
 type ContractType =
   | "DIRECTIONAL"
   | "EVEN_ODD"
