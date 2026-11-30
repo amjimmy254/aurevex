@@ -51,6 +51,16 @@ export function getAssetVolatility(asset: string): number {
   return config.volatility;
 }
 
+export function getAssetDecimals(asset: string): number {
+  const config = ASSET_CONFIG[asset];
+
+  if (!config) {
+    throw new Error("Unsupported demo asset.");
+  }
+
+  return config.decimals;
+}
+
 export function getTradeCashOutQuote({
   stake,
   contractType,
