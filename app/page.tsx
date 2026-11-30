@@ -364,71 +364,7 @@ useEffect(() => {
     clearInterval(interval);
   };
 }, [asset, timeframe]); useEffect(() => {
-  let cancelled = false;
 
-  async function loadSimulatedMarket() {
-    try {
-      const response = await fetch(
-        `/api/market?asset=${encodeURIComponent(asset)}&timeframe=${timeframe}`,
-        { cache: "no-store" }
-      );
-
-      const data = await response.json();
-
-      if (
-        !response.ok ||
-        !Array.isArray(data.points) ||
-        !Number.isFinite(Number(data.price))
-      ) {
-        throw new Error(data.error || "Simulated market unavailable.");
-      }
-
-      if (cancelled) return;
-
-      const points = data.points;
-      const prices = points.map((point: any) => Number(point.price));
-      const times = points.map(
-        (point: any) => new Date(point.time).getTime()
-      );
-
-      const digits = prices.map((value: number) =>
-        Number(Math.abs(value).toFixed(2).replace(".", "").slice(-1))
-      );
-
-      chartPointTimesRef.current = times;
-      realChartPointTimesRef.current = [...times];
-
-      setChartPoints(prices);
-      setRealChartPoints(prices);
-      setDigitChartPoints(digits);
-      setRealDigitChartPoints(digits);
-
-      setPreviousPrice(prices[prices.length - 2] ?? Number(data.price));
-      setPrice(Number(data.price));
-      setRealChartPrice(Number(data.price));
-      setLastUpdated(new Date(data.updatedAt).toLocaleTimeString());
-      setMarketError("");
-      setMarketLoading(false);
-    } catch (error) {
-      if (!cancelled) {
-        setMarketError(
-          error instanceof Error
-            ? error.message
-            : "Simulated market unavailable."
-        );
-      }
-    }
-  }
-
-  loadSimulatedMarket();
-
-  const interval = setInterval(loadSimulatedMarket, 1000);
-
-  return () => {
-    cancelled = true;
-    clearInterval(interval);
-  };
-}, [asset, timeframe]);
 
   const [trades, setTrades] = useState<any[]>([]);
   const [realTrades, setRealTrades] = useState<any[]>([]);
