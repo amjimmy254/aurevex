@@ -2165,7 +2165,7 @@ strokeLinejoin="round"
         : "none"
     }}
   >
-    {value.toFixed(2)}
+  {value.toFixed(priceDigits)}
   </text>
 ))}
                     {Array.from({ length: 8 }, (_, index) => (
