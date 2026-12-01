@@ -67,31 +67,39 @@ async function submitPalplussPayout(input: {
       [input.transactionId, input.userId]
     );
 
-    const payoutRecord = payoutLock.rows[0];
+  const payoutRecord = payoutLock.rows[0];
 
-    if (
-      !payoutRecord ||
-      payoutRecord.status !== "PENDING" ||
-      payoutRecord.payout_id
-    ) {
-      throw new Error("PALPLUSS_PAYOUT_NOT_SAFE_TO_SUBMIT");
-    }
+const safeNewSubmission =
+  payoutRecord?.status === "PENDING" &&
+  !payoutRecord.payout_id &&
+  payoutRecord.idempotency_key === input.idempotencyKey;
 
-    const marked = await guard.query(
-      `UPDATE palpluss_withdrawals
-       SET status = 'PROCESSING',
-           updated_at = NOW()
-       WHERE transaction_id = $1
-         AND user_id = $2
-         AND status = 'PENDING'
-         AND payout_id IS NULL
-       RETURNING id`,
-      [input.transactionId, input.userId]
-    );
+const safeRetry =
+  payoutRecord?.status === "PROCESSING" &&
+  !payoutRecord.payout_id &&
+  payoutRecord.idempotency_key === input.idempotencyKey &&
+  ledger.metadata?.providerSubmissionStarted === true;
 
-    if (marked.rowCount !== 1) {
-      throw new Error("PALPLUSS_PAYOUT_SUBMISSION_LOCK_FAILED");
-    }
+if (!safeNewSubmission && !safeRetry) {
+  throw new Error("PALPLUSS_PAYOUT_NOT_SAFE_TO_SUBMIT");
+}
+
+const marked = await guard.query(
+  `UPDATE palpluss_withdrawals
+   SET status = 'PROCESSING',
+       updated_at = NOW()
+   WHERE transaction_id = $1
+     AND user_id = $2
+     AND idempotency_key = $3
+     AND status IN ('PENDING', 'PROCESSING')
+     AND payout_id IS NULL
+   RETURNING id`,
+  [input.transactionId, input.userId, input.idempotencyKey]
+);
+
+if (marked.rowCount !== 1) {
+  throw new Error("PALPLUSS_PAYOUT_SUBMISSION_LOCK_FAILED");
+}
 
     await guard.query(
       `UPDATE real_funds_transactions
