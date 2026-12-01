@@ -79,7 +79,7 @@ const providerAmountCents = Math.round(
 );
 
 if (
- providerTransaction.id !== deposit.palpluss_transaction_id ||
+providerTransaction.transaction_id !== deposit.palpluss_transaction_id ||
   providerTransaction.type !== "STK" ||
   providerTransaction.external_reference !== deposit.reference ||
   providerTransaction.currency !== "KES" ||
