@@ -59,7 +59,7 @@ async function submitPalplussPayout(input: {
 
     // Lock the PalPluss payout record third.
     const payoutLock = await guard.query(
-      `SELECT id, status, payout_id
+      `SELECT id, status, payout_id, idempotency_key
        FROM palpluss_withdrawals
        WHERE transaction_id = $1
          AND user_id = $2
