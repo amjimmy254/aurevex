@@ -255,6 +255,7 @@ const [palplussLoading, setPalplussLoading] = useState(false);
 const [palplussMessage, setPalplussMessage] = useState("");
 const [palplussRequestKey, setPalplussRequestKey] = useState("");
   const depositStatusPollingRef = useRef(false);
+  const pendingDepositReconcileRef = useRef(false);
 const [scanResults, setScanResults] = useState<Array<{
   asset: string;
   volatility: number;
@@ -671,6 +672,42 @@ async function loadRealWallet() {
     depositStatusPollingRef.current = false;
   }
 }
+  async function reconcilePendingPalplussDeposits() {
+  if (pendingDepositReconcileRef.current) return;
+
+  pendingDepositReconcileRef.current = true;
+
+  try {
+    const response = await fetch(
+      "/api/palpluss/deposits/reconcile-pending",
+      {
+        method: "POST",
+        cache: "no-store"
+      }
+    );
+
+    if (!response.ok) return;
+
+    const data = await response.json();
+
+    const credited = Array.isArray(data.results) &&
+      data.results.some(
+        (item: any) => item.status === "SUCCEEDED"
+      );
+
+    if (credited) {
+      await loadRealWallet();
+      await loadWalletTransactions();
+    }
+  } catch (error) {
+    console.error(
+      "Pending PalPluss reconciliation request failed:",
+      error
+    );
+  } finally {
+    pendingDepositReconcileRef.current = false;
+  }
+}
   async function loadExchangeRate() {
     try {
       const response = await fetch("/api/exchange-rate", {
@@ -1016,6 +1053,15 @@ return matchingTrade.status === "PENDING" ? current : null;
     clearInterval(interval);
   };
 }, [asset, timeframe]);
+  useEffect(() => {
+  void reconcilePendingPalplussDeposits();
+
+  const interval = setInterval(() => {
+    void reconcilePendingPalplussDeposits();
+  }, 60000);
+
+  return () => clearInterval(interval);
+}, []);
  
  useEffect(() => {
   if (accountMode !== "REAL") return;
