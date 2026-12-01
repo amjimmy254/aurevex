@@ -1958,19 +1958,30 @@ let path = `M ${points[0].x},${points[0].y}`;
   </div>
 </div>
                        
-              <div className="chart">
-                <div style={{
-  position: "absolute",
-  top: "10px",
-  right: "10px",
-  zIndex: 10,
-  display: "flex",
-  gap: "5px"
-}}>
-  <button onClick={() => setChartZoom(z => Math.min(z + 0.2, 2.5))}>+</button>
-  <button onClick={() => setChartZoom(z => Math.max(z - 0.2, 1))}>−</button>
-  <button onClick={() => setChartZoom(1)}>Reset</button>
-</div>
+            <div className="chart">
+  <div style={{
+    position: "absolute",
+    top: "6px",
+    left: "6px",
+    zIndex: 10,
+    display: "flex",
+    gap: "3px"
+  }}>
+    <button
+      onClick={() => setChartZoom(z => Math.min(z + 0.2, 2.5))}
+      style={{ padding: "3px 8px", fontSize: "11px", minWidth: "25px" }}
+    >+</button>
+
+    <button
+      onClick={() => setChartZoom(z => Math.max(z - 0.2, 1))}
+      style={{ padding: "3px 8px", fontSize: "11px", minWidth: "25px" }}
+    >−</button>
+
+    <button
+      onClick={() => setChartZoom(1)}
+      style={{ padding: "3px 7px", fontSize: "10px" }}
+    >Reset</button>
+  </div>
                 {displayedChartPoints.length > 1 ? (
                   <svg
   className="chart-svg"
