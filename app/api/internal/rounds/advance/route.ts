@@ -191,40 +191,48 @@ const movementsToInsert = [];
       );
     }
 
-    const countResult = await client.query(
-      `SELECT COUNT(*)::INTEGER AS movement_count
-       FROM public.market_round_movements
-       WHERE round_id = $1`,
-      [round.id]
-    );
+  const countResult = await client.query(
+  `SELECT
+     COUNT(*)::INTEGER AS movement_count,
+     MIN(movement_index)::INTEGER AS first_index,
+     MAX(movement_index)::INTEGER AS last_index
+   FROM public.market_round_movements
+   WHERE round_id = $1`,
+  [round.id]
+);
 
-    const recordedCount = Number(
-      countResult.rows[0].movement_count
-    );
+const movementStats = countResult.rows[0];
+const recordedCount = Number(movementStats.movement_count);
 
-    await client.query(
-      `UPDATE public.market_rounds
-       SET movement_count = $2
-       WHERE id = $1`,
-      [round.id, recordedCount]
-    );
+await client.query(
+  `UPDATE public.market_rounds
+   SET movement_count = $2
+   WHERE id = $1`,
+  [round.id, recordedCount]
+);
 
-    let settled = false;
+const completeSequence =
+  recordedCount === 500 &&
+  Number(movementStats.first_index) === 1 &&
+  Number(movementStats.last_index) === 500;
 
-    if (recordedCount === 500) {
-      await client.query(
-        `UPDATE public.market_rounds
-         SET status = 'SETTLED',
-             revealed_server_seed = $2,
-             revealed_at = NOW()
-         WHERE id = $1
-           AND status = 'ACTIVE'`,
-        [round.id, seed]
-      );
+let settled = false;
 
-      settled = true;
-    }
+if (completeSequence) {
+  const settledResult = await client.query(
+    `UPDATE public.market_rounds
+     SET status = 'SETTLED',
+         revealed_server_seed = $2,
+         revealed_at = NOW()
+     WHERE id = $1
+       AND status = 'ACTIVE'
+       AND movement_count = 500
+     RETURNING id`,
+    [round.id, seed]
+  );
 
+  settled = settledResult.rowCount === 1;
+}
     await client.query("COMMIT");
 
     return NextResponse.json({
