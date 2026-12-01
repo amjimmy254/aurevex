@@ -137,6 +137,42 @@ export async function POST(request: NextRequest) {
     );
 
     const previousCount = Number(round.movement_count);
+    if (
+  !Number.isInteger(previousCount) ||
+  previousCount < 0 ||
+  previousCount > 500
+) {
+  throw new Error("Invalid stored movement count.");
+}
+
+const existingMovementStats = await client.query(
+  `SELECT
+     COUNT(*)::INTEGER AS total,
+     MIN(movement_index)::INTEGER AS first_index,
+     MAX(movement_index)::INTEGER AS last_index
+   FROM public.market_round_movements
+   WHERE round_id = $1`,
+  [round.id]
+);
+
+const existingStats = existingMovementStats.rows[0];
+const existingTotal = Number(existingStats.total);
+
+const existingSequenceIsValid =
+  existingTotal === previousCount &&
+  (
+    previousCount === 0 ||
+    (
+      Number(existingStats.first_index) === 1 &&
+      Number(existingStats.last_index) === previousCount
+    )
+  );
+
+if (!existingSequenceIsValid) {
+  throw new Error(
+    "Stored movement sequence is incomplete or inconsistent."
+  );
+}
 
  const seed = decryptRoundSeed(
   round.encrypted_server_seed
