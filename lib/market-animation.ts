@@ -1,0 +1,106 @@
+const CYCLE_DURATION_MS = 11_000;
+
+const MOVEMENT_OFFSETS_MS = [
+  1_000,
+  2_000,
+  3_000,
+  3_500,
+  4_000,
+  4_500,
+  5_000,
+  5_500,
+  6_000,
+  7_000,
+  8_000,
+  8_500,
+  9_000,
+  9_500,
+  10_000,
+  10_500,
+  11_000
+] as const;
+
+const MOVEMENTS_PER_CYCLE = MOVEMENT_OFFSETS_MS.length;
+
+export function getAnimationTickCount(
+  epochStartedAt: Date | string,
+  currentTime: Date | string = new Date()
+): number {
+  const epoch = new Date(epochStartedAt).getTime();
+  const current = new Date(currentTime).getTime();
+
+  if (!Number.isFinite(epoch) || !Number.isFinite(current)) {
+    throw new Error("Invalid animation clock timestamp.");
+  }
+
+  const elapsed = current - epoch;
+
+  if (elapsed <= 0) {
+    return 0;
+  }
+
+  const completedCycles = Math.floor(
+    elapsed / CYCLE_DURATION_MS
+  );
+
+  const remainingMs = elapsed % CYCLE_DURATION_MS;
+
+  const movementsInCurrentCycle =
+    MOVEMENT_OFFSETS_MS.filter(
+      (offset) => offset <= remainingMs
+    ).length;
+
+  return (
+    completedCycles * MOVEMENTS_PER_CYCLE +
+    movementsInCurrentCycle
+  );
+}
+
+export function getRoundMovementCount(
+  epochStartedAt: Date | string,
+  roundStartedAt: Date | string,
+  currentTime: Date | string = new Date()
+): number {
+  const roundStartTick = getAnimationTickCount(
+    epochStartedAt,
+    roundStartedAt
+  );
+
+  const currentTick = getAnimationTickCount(
+    epochStartedAt,
+    currentTime
+  );
+
+  return Math.max(
+    0,
+    Math.min(500, currentTick - roundStartTick)
+  );
+}
+
+export function getAnimationMovementTimestamp(
+  epochStartedAt: Date | string,
+  tickIndex: number
+): Date {
+  if (!Number.isSafeInteger(tickIndex) || tickIndex < 1) {
+    throw new Error("Invalid animation tick index.");
+  }
+
+  const epoch = new Date(epochStartedAt).getTime();
+
+  if (!Number.isFinite(epoch)) {
+    throw new Error("Invalid animation clock timestamp.");
+  }
+
+  const cycleIndex = Math.floor(
+    (tickIndex - 1) / MOVEMENTS_PER_CYCLE
+  );
+
+  const offsetIndex =
+    (tickIndex - 1) % MOVEMENTS_PER_CYCLE;
+
+  return new Date(
+    epoch +
+    cycleIndex * CYCLE_DURATION_MS +
+    MOVEMENT_OFFSETS_MS[offsetIndex]
+  );
+}
