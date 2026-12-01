@@ -254,6 +254,7 @@ const [palplussPhone, setPalplussPhone] = useState("");
 const [palplussLoading, setPalplussLoading] = useState(false);
 const [palplussMessage, setPalplussMessage] = useState("");
 const [palplussRequestKey, setPalplussRequestKey] = useState("");
+  const depositStatusPollingRef = useRef(false);
 const [scanResults, setScanResults] = useState<Array<{
   asset: string;
   volatility: number;
@@ -603,6 +604,65 @@ async function loadRealWallet() {
     setRealWalletError("");
   } catch (error: any) {
     setRealWalletError(error.message || "Real wallet unavailable");
+  }
+}
+  async function monitorRecentPalplussDeposit() {
+  if (depositStatusPollingRef.current) return;
+
+  depositStatusPollingRef.current = true;
+
+  try {
+    for (let attempt = 0; attempt < 10; attempt++) {
+      try {
+        const response = await fetch(
+          "/api/palpluss/deposits/status",
+          { cache: "no-store" }
+        );
+
+        const data = await response.json();
+
+        if (response.status === 404) return;
+
+        if (response.status === 409) {
+          setPalplussMessage(
+            data.error || "Deposit verification needs attention."
+          );
+          return;
+        }
+
+        if (response.ok && data.providerVerified) {
+          if (
+            data.providerStatus === "SUCCESS" &&
+            data.status === "SUCCEEDED"
+          ) {
+            await loadRealWallet();
+            setPalplussMessage(
+              "Payment verified with PalPluss. Wallet updated."
+            );
+            return;
+          }
+
+          if (
+            ["FAILED", "CANCELLED", "EXPIRED", "REVERSED"].includes(
+              data.providerStatus
+            )
+          ) {
+            setPalplussMessage(
+              `PalPluss reports this payment as ${data.providerStatus}.`
+            );
+            return;
+          }
+        }
+      } catch (error) {
+        console.error("Deposit status check failed:", error);
+      }
+
+      if (attempt < 9) {
+        await new Promise((resolve) => setTimeout(resolve, 30000));
+      }
+    }
+  } finally {
+    depositStatusPollingRef.current = false;
   }
 }
   async function loadExchangeRate() {
