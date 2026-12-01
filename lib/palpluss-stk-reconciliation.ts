@@ -76,7 +76,7 @@ export async function reconcilePalplussStkDeposit(
     }
 
     if (
-      deposit.palpluss_transaction_id !== transaction.transaction_id ||
+    deposit.palpluss_transaction_id !== transaction.id ||
       Number(deposit.amount_cents) !== amountCents ||
       Math.round(Number(deposit.transaction_amount) * 100) !== amountCents ||
       deposit.phone_number !== transaction.phone_number ||
@@ -192,7 +192,7 @@ export async function reconcilePalplussStkDeposit(
         `PALPLUSS_DEPOSIT:${deposit.id}`,
         JSON.stringify({
           provider: "PALPLUSS",
-          providerTransactionId: transaction.transaction_id,
+         providerTransactionId: transaction.id,
           verified: true,
           depositAmount: amountCents / 100,
           appliedToReversal: appliedToReversal / 100,
