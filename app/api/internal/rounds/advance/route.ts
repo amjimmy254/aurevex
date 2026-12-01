@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 
 import { db } from "@/lib/db";
-import { deriveRoundDigit } from "@/lib/provably-fair";
+import {
+  deriveRoundDigit,
+  verifyRoundSeed
+} from "@/lib/provably-fair";
 import { decryptRoundSeed } from "@/lib/round-seed-vault";
 import {
   getAnimationTickCount
@@ -135,11 +138,17 @@ export async function POST(request: NextRequest) {
 
     const previousCount = Number(round.movement_count);
 
-    const seed = decryptRoundSeed(
-      round.encrypted_server_seed
-    );
+ const seed = decryptRoundSeed(
+  round.encrypted_server_seed
+);
 
-    const movementsToInsert = [];
+if (!verifyRoundSeed(seed, round.commitment.trim())) {
+  throw new Error(
+    "Round seed does not match its published commitment."
+  );
+}
+
+const movementsToInsert = [];
 
     for (
       let movementIndex = previousCount + 1;
