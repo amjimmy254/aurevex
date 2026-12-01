@@ -64,89 +64,7 @@ useEffect(() => {
 
   return () => clearInterval(interval);
 }, []);
-  const [glowingTick, setGlowingTick] = useState(0);
-const [animatedTickY, setAnimatedTickY] = useState(205);
-const [animationDuration, setAnimationDuration] = useState(1000);
-const animatedTickYRef = useRef(205);
-
-useEffect(() => {
-  let speedInterval: ReturnType<typeof setInterval> | undefined;
-  let phaseTimeout: ReturnType<typeof setTimeout> | undefined;
-  let cancelled = false;
-  let phaseIndex = 0;
-
-  const phases = [
-    { speed: 1000, duration: 3000 },
-    { speed: 500, duration: 3000 },
-    { speed: 1000, duration: 2000 },
-    { speed: 500, duration: 3000 },
-  ];
-
-  const runNextPhase = () => {
-    if (cancelled) return;
-
-    const phase = phases[phaseIndex];
-    setAnimationDuration(phase.speed);
-
-    speedInterval = setInterval(() => {
-      setGlowingTick((current) => {
-        const next = Math.floor(Math.random() * 7);
-        return next === current ? (current + 1) % 7 : next;
-      });
-    }, phase.speed);
-
-    phaseTimeout = setTimeout(() => {
-      if (speedInterval) clearInterval(speedInterval);
-
-      phaseIndex = (phaseIndex + 1) % phases.length;
-      runNextPhase();
-    }, phase.duration);
-  };
-
-  runNextPhase();
-
-  return () => {
-    cancelled = true;
-    if (speedInterval) clearInterval(speedInterval);
-    if (phaseTimeout) clearTimeout(phaseTimeout);
-  };
-}, []);
-
-useEffect(() => {
-  const startY = animatedTickYRef.current;
-  const targetY = 205 - (glowingTick / 6) * 180;
-  const duration = animationDuration;
-
-  let startTime: number | null = null;
-  let frameId = 0;
-
-  const animate = (timestamp: number) => {
-    if (startTime === null) startTime = timestamp;
-
-    const progress = Math.min(
-      (timestamp - startTime) / duration,
-      1
-    );
-
-    const eased =
-      progress < 0.5
-        ? 2 * progress * progress
-        : 1 - Math.pow(-2 * progress + 2, 2) / 2;
-
-    const nextY = startY + (targetY - startY) * eased;
-
-    animatedTickYRef.current = nextY;
-    setAnimatedTickY(nextY);
-
-    if (progress < 1) {
-      frameId = requestAnimationFrame(animate);
-    }
-  };
-
-  frameId = requestAnimationFrame(animate);
-
-  return () => cancelAnimationFrame(frameId);
-}, [glowingTick, animationDuration]);
+ 
  
   const [price, setPrice] = useState<number | null>(null);
   const [previousPrice, setPreviousPrice] = useState<number | null>(null);
@@ -1756,7 +1674,6 @@ let path = `M ${points[0].x},${points[0].y}`;
   displayedChartPoints,
   chartMin,
   chartRange,
-  animatedTickY,
 ]);
  function goTo(tab: string) {
   if (tab === "WALLET" && accountMode !== "REAL") {
@@ -2092,14 +2009,9 @@ strokeLinejoin="round"
     key={tick}
     x="660"
     y={205 - (tick / 6) * 180 + 4}
-    fill={glowingTick === tick ? "#ffff00" : "#9aabc0"}
-    fontSize={glowingTick === tick ? "13" : "11"}
-    fontWeight={glowingTick === tick ? "700" : "400"}
-    style={{
-      filter: glowingTick === tick
-        ? "drop-shadow(0 0 6px #ffff00)"
-        : "none"
-    }}
+   fill="#9aabc0"
+fontSize="11"
+fontWeight="400"
   >
   {value.toFixed(priceDigits)}
   </text>
