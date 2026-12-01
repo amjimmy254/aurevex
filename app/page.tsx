@@ -1982,17 +1982,29 @@ let path = `M ${points[0].x},${points[0].y}`;
       style={{ padding: "3px 7px", fontSize: "10px" }}
     >Reset</button>
   </div>
-                {displayedChartPoints.length > 1 ? (
-                  <svg
-  className="chart-svg"
-                    style={{
-  transform: `scale(${chartZoom})`,
-  transformOrigin: "center center",
-  transition: "transform 0.2s ease"
-}}
-  viewBox="0 0 700 260"
-                    preserveAspectRatio="none"
-                  >
+               {displayedChartPoints.length > 1 ? (
+  <div style={{
+    position: "absolute",
+    inset: 0,
+    overflowX: "auto",
+    overflowY: "hidden",
+    touchAction: "pan-x",
+    scrollbarWidth: "none"
+  }}>
+    <div style={{
+      width: `${chartZoom * 100}%`,
+      height: "100%"
+    }}>
+      <svg
+        className="chart-svg"
+        style={{
+          display: "block",
+          width: "100%",
+          height: "100%"
+        }}
+        viewBox="0 0 700 260"
+        preserveAspectRatio="none"
+      >
                     <defs>
                       <linearGradient
                         id="chartFill"
