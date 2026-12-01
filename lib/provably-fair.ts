@@ -56,6 +56,34 @@ export function deriveRoundRandom(
   return digest.readUInt32BE(0) / 0x100000000;
 }
 /**
+ * Generates one reproducible digit for a round movement.
+ * Database movement indexes start at 1; the random sequence
+ * uses zero-based indexes.
+ */
+export function deriveRoundDigit(
+  seed: string,
+  roundId: string,
+  asset: string,
+  movementIndex: number
+): number {
+  if (
+    !Number.isInteger(movementIndex) ||
+    movementIndex < 1 ||
+    movementIndex > 500
+  ) {
+    throw new Error("Invalid movement index.");
+  }
+
+  const value = deriveRoundRandom(
+    seed,
+    roundId,
+    asset,
+    movementIndex - 1
+  );
+
+  return Math.min(9, Math.floor(value * 10));
+}
+/**
  * Derives the percentage distribution for digits 0–9
  * from exactly 500 reproducible one-second round movements.
  */
