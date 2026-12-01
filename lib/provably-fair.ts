@@ -55,6 +55,35 @@ export function deriveRoundRandom(
 
   return digest.readUInt32BE(0) / 0x100000000;
 }
+/**
+ * Derives the percentage distribution for digits 0–9
+ * from exactly 500 reproducible one-second round movements.
+ */
+export function deriveRoundDigitPercentages(
+  seed: string,
+  roundId: string,
+  asset: string
+) {
+  const counts = Array(10).fill(0);
+
+  for (let tick = 0; tick < 500; tick++) {
+    const value = deriveRoundRandom(
+      seed,
+      roundId,
+      asset,
+      tick
+    );
+
+    const digit = Math.min(9, Math.floor(value * 10));
+    counts[digit]++;
+  }
+
+  return counts.map((count, digit) => ({
+    digit,
+    count,
+    percentage: Number(((count / 500) * 100).toFixed(1))
+  }));
+}
 
 /**
  * Verifies that a revealed seed matches the commitment
