@@ -1204,8 +1204,7 @@ if (verified.type !== "STK") {
       ]
     );
 
-    const transactionStatus =
-      nextStatus === "SUCCEEDED" ? "SUCCEEDED" : "FAILED";
+  const transactionStatus = "FAILED";
 
     const transactionUpdate = await client.query(
       `UPDATE real_money_transactions
