@@ -897,12 +897,10 @@ function advanceSimulatedMarket() {
    setPreviousPrice(current);
 
 const now = Date.now();
-const cutoff = now - 40000;
 
 const retainedIndexes = chartPointTimesRef.current
   .map((time, index) => ({ time, index }))
- .filter((point) => point.time >= cutoff)
-.slice(-59);
+  .slice(-499);
 chartPointTimesRef.current = [
   ...retainedIndexes.map((point) => point.time),
   now
@@ -937,13 +935,11 @@ function advanceRealSimulatedMarket() {
       (current + (Math.random() - 0.5) * step * 3.4).toFixed(priceDigits)
     );
 
-  const now = Date.now();
-const cutoff = now - 40000;
+const now = Date.now();
 
-const retainedIndexes = realChartPointTimesRef.current
+const retainedIndexes = chartPointTimesRef.current
   .map((time, index) => ({ time, index }))
-  .filter((point) => point.time >= cutoff)
-.slice(-59);
+  .slice(-499);
 
 realChartPointTimesRef.current = [
   ...retainedIndexes.map((point) => point.time),
