@@ -1592,8 +1592,9 @@ const displayedDigitPoints =
     : digitChartPoints;
 
 // Dynamic simulated distribution — ten unique percentages totaling 100%.
+// Dynamic simulated distribution: unique values, 7.5%-13.5%, total 100%.
 const digitSeed =
-  displayedDigitPoints.length * 37 +
+  marketRoundCountRef.current * 37 +
   (displayedDigitPoints[displayedDigitPoints.length - 1] ?? 0) * 101;
 
 const digitOrder = Array.from({ length: 10 }, (_, digit) => ({
@@ -1601,14 +1602,21 @@ const digitOrder = Array.from({ length: 10 }, (_, digit) => ({
   score: Math.abs(Math.sin(digitSeed + digit * 53) * 100000)
 })).sort((a, b) => a.score - b.score);
 
+const percentageLevels = [
+  7.5, 8, 8.5, 9, 9.5,
+  10.5, 11, 11.5, 12, 12.5
+];
+
 const simulatedPercentages = new Map<number, number>();
 
 digitOrder.forEach(({ digit }, index) => {
-  simulatedPercentages.set(
-    digit,
-    Number((((index + 1) / 55) * 100).toFixed(2))
-  );
+  simulatedPercentages.set(digit, percentageLevels[index]);
 });
+
+const digitStats = Array.from({ length: 10 }, (_, digit) => ({
+  digit,
+  percentage: simulatedPercentages.get(digit) ?? 0
+}));
 
 const digitStats = Array.from({ length: 10 }, (_, digit) => ({
   digit,
