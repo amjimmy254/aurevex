@@ -1696,10 +1696,11 @@ const digitStats = Array.from({ length: 10 }, (_, digit) => {
   const count = displayedDigitPoints.filter(
     (value) => value === digit
   ).length;
+
   return {
     digit,
-    percentage: digitChartPoints.length
-      ? (count / digitChartPoints.length) * 100
+    percentage: displayedDigitPoints.length
+      ? (count / displayedDigitPoints.length) * 100
       : 0
   };
 });
