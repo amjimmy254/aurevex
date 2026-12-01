@@ -165,11 +165,22 @@ const [realChartPrice, setRealChartPrice] = useState<number | null>(null);
 
 useEffect(() => {
   let cancelled = false;
+  let initialized = false;
+  let latestPrice: number | null = null;
+
+  chartPointTimesRef.current = [];
+  realChartPointTimesRef.current = [];
+
+  setChartPoints([]);
+  setRealChartPoints([]);
+  setDigitChartPoints([]);
+  setRealDigitChartPoints([]);
+  setMarketLoading(true);
 
   async function loadSimulatedMarket() {
     try {
       const response = await fetch(
-        `/api/market?asset=${encodeURIComponent(asset)}&timeframe=${timeframe}`,
+        `/api/market-price?asset=${encodeURIComponent(asset)}&timeframe=${encodeURIComponent(timeframe)}`,
         { cache: "no-store" }
       );
 
@@ -185,27 +196,89 @@ useEffect(() => {
 
       if (cancelled) return;
 
-      const points = data.points;
-      const prices = points.map((point: any) => Number(point.price));
-      const times = points.map(
-        (point: any) => new Date(point.time).getTime()
-      );
+      const marketPrice = Number(data.price);
+      const now = Date.now();
 
-      const digits = prices.map((value: number) =>
-        Number(Math.abs(value).toFixed(2).replace(".", "").slice(-1))
-      );
+      if (!initialized) {
+        const validPoints = data.points.filter(
+          (point: any) =>
+            Number.isFinite(Number(point.price)) &&
+            Number.isFinite(new Date(point.time).getTime())
+        );
 
-      chartPointTimesRef.current = times;
-      realChartPointTimesRef.current = [...times];
+        const prices = validPoints
+          .map((point: any) => Number(point.price))
+          .slice(-499);
 
-      setChartPoints(prices);
-      setRealChartPoints(prices);
-      setDigitChartPoints(digits);
-      setRealDigitChartPoints(digits);
+        const times = validPoints
+          .map((point: any) => new Date(point.time).getTime())
+          .slice(-499);
 
-      setPreviousPrice(prices[prices.length - 2] ?? Number(data.price));
-      setPrice(Number(data.price));
-      setRealChartPrice(Number(data.price));
+        const digits = prices.map((value: number) =>
+          Number(Math.abs(value).toFixed(priceDigits).slice(-1))
+        );
+
+        chartPointTimesRef.current = [...times, now];
+        realChartPointTimesRef.current = [...times, now];
+
+        const initialPrices = [...prices, marketPrice];
+        const initialDigits = [
+          ...digits,
+          Number(Math.abs(marketPrice).toFixed(priceDigits).slice(-1))
+        ];
+
+        setChartPoints(initialPrices);
+        setRealChartPoints(initialPrices);
+        setDigitChartPoints(initialDigits);
+        setRealDigitChartPoints(initialDigits);
+
+        setPreviousPrice(
+          prices[prices.length - 1] ?? marketPrice
+        );
+
+        initialized = true;
+      } else {
+        const nextDigit = Number(
+          Math.abs(marketPrice).toFixed(priceDigits).slice(-1)
+        );
+
+        chartPointTimesRef.current = [
+          ...chartPointTimesRef.current,
+          now
+        ].slice(-500);
+
+        realChartPointTimesRef.current = [
+          ...realChartPointTimesRef.current,
+          now
+        ].slice(-500);
+
+        setPreviousPrice(latestPrice);
+
+        setChartPoints((points) => [
+          ...points,
+          marketPrice
+        ].slice(-500));
+
+        setRealChartPoints((points) => [
+          ...points,
+          marketPrice
+        ].slice(-500));
+
+        setDigitChartPoints((points) => [
+          ...points,
+          nextDigit
+        ].slice(-500));
+
+        setRealDigitChartPoints((points) => [
+          ...points,
+          nextDigit
+        ].slice(-500));
+      }
+
+      latestPrice = marketPrice;
+
+      setPrice(marketPrice);
+      setRealChartPrice(marketPrice);
       setLastUpdated(new Date(data.updatedAt).toLocaleTimeString());
       setMarketError("");
       setMarketLoading(false);
@@ -216,13 +289,16 @@ useEffect(() => {
             ? error.message
             : "Simulated market unavailable."
         );
+        setMarketLoading(false);
       }
     }
   }
 
-  loadSimulatedMarket();
+  void loadSimulatedMarket();
 
-  const interval = setInterval(loadSimulatedMarket, 1000);
+  const interval = setInterval(() => {
+    void loadSimulatedMarket();
+  }, 1000);
 
   return () => {
     cancelled = true;
