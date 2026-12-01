@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { db } from "@/lib/db";
 import { MARKET_SYMBOLS } from "@/lib/market-data";
-
+import {
+  deriveRoundDigitPercentages,
+  verifyRoundSeed
+} from "@/lib/provably-fair";
+import { decryptRoundSeed } from "@/lib/round-seed-vault";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
