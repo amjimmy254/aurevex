@@ -1739,51 +1739,48 @@ const displayedPreviousPrice =
   accountMode === "REAL"
     ? realChartPoints[realChartPoints.length - 2] ?? null
     : previousPrice;
- const chartMin = 0;
-const chartMax = 9;
-const chartRange = 9;
-const displayedPriceDigit =
-  displayedPrice !== null && Number.isFinite(displayedPrice)
-    ? Number(displayedPrice.toFixed(2).slice(-1))
-    : null;
-const labelAnchorTick = 3;
+const validChartPrices = displayedChartPoints.filter(
+  (value) => Number.isFinite(value)
+);
 
-const tickStep =
-  chartRange / 6 ||
-  Math.abs(displayedPrice ?? 0) * 0.00001 ||
-  0.01;
+const rawMin = validChartPrices.length
+  ? Math.min(...validChartPrices)
+  : displayedPrice ?? 0;
 
-const dynamicChartMin =
-  displayedPrice !== null
-    ? displayedPrice - labelAnchorTick * tickStep
-    : chartMin;
+const rawMax = validChartPrices.length
+  ? Math.max(...validChartPrices)
+  : displayedPrice ?? 1;
+
+const rawRange = rawMax - rawMin;
+
+const chartPadding = rawRange > 0
+  ? rawRange * 0.15
+  : Math.max(Math.abs(rawMax) * 0.0001, 0.01);
+
+const chartMin = rawMin - chartPadding;
+const chartMax = rawMax + chartPadding;
+const chartRange = chartMax - chartMin;
+
+const currentPriceY = displayedPrice !== null
+  ? 205 - ((displayedPrice - chartMin) / chartRange) * 180
+  : 115;
+
+const displayedPriceDigit = currentPriceDigit;
 
 const priceLabelValues = Array.from(
   { length: 7 },
-  (_, tick) => dynamicChartMin + tickStep * tick
+  (_, tick) => chartMin + (chartRange / 6) * tick
 );
-const targetTick =
-  displayedPriceDigit !== null
-    ? Math.round((displayedPriceDigit / 9) * 6)
-    : 3;
 
-const selectedPriceLabel = priceLabelValues[targetTick];
-const selectedPriceLabelText = selectedPriceLabel.toFixed(2);
+const selectedPriceLabelText =
+  displayedPrice?.toFixed(priceDigits) ?? "--";
 
-const animatedTickPosition = (205 - animatedTickY) / 30;
+const animatedPriceLabelText = selectedPriceLabelText;
 
-const animatedPriceLabelText = (
-  dynamicChartMin + tickStep * animatedTickPosition
-).toFixed(2);
-const rightSideIndicatorDigit = Math.max(
-  0,
-  Math.min(9, Math.round((animatedTickPosition / 6) * 9))
-);
-const targetY =
-  targetTick !== null
-    ? 205 - (targetTick / 6) * 180
-    : null;
-const dynamicChartRange = tickStep * 6;
+const rightSideIndicatorDigit = currentPriceDigit ?? 0;
+
+const targetY = currentPriceY;
+const dynamicChartRange = chartRange;
 
 const priceUp =
   displayedPreviousPrice !== null &&
@@ -1799,10 +1796,7 @@ const chartColor =
 const chartCoordinates = useMemo(() => {
   const points = displayedChartPoints.map((point, index) => ({
     x: (index / Math.max(displayedChartPoints.length - 1, 1)) * 650,
-    y:
-      index === displayedChartPoints.length - 1
-        ? animatedTickY
-        : 205 - ((point - chartMin) / chartRange) * 180,
+   y: 205 - ((point - chartMin) / chartRange) * 180,
   }));
 
   if (points.length < 2) return "";
@@ -2125,7 +2119,7 @@ strokeLinejoin="round"
  {displayedChartPoints.length > 0 && (
   <circle
     cx="650"
-   cy={animatedTickY}
+  cy={currentPriceY}
     r="4"
    fill="#ffff00"
     style={{
@@ -2135,7 +2129,7 @@ strokeLinejoin="round"
 )}
                     {displayedChartPoints.length > 0 && (
  <g
-  transform={`translate(565, ${animatedTickY})`}
+ transform={`translate(565, ${currentPriceY})`}
 >
     <rect
       x="0"
