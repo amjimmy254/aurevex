@@ -51,10 +51,51 @@ export async function GET(request: NextRequest) {
     }
 
     const deposit = result.rows[0];
+    if (!deposit.palpluss_transaction_id) {
+  return NextResponse.json(
+    { error: "PalPluss transaction ID is missing." },
+    { status: 409 }
+  );
+}
+
+let providerTransaction;
+
+try {
+  providerTransaction = await getPalplussSdkTransaction(
+    deposit.palpluss_transaction_id
+  );
+} catch (error) {
+  console.error("PalPluss deposit verification failed:", error);
+
+  return NextResponse.json(
+    { error: "Could not verify this payment with PalPluss." },
+    { status: 503 }
+  );
+}
+
+const providerAmountCents = Math.round(
+  Number(providerTransaction.amount) * 100
+);
+
+if (
+  providerTransaction.transaction_id !== deposit.palpluss_transaction_id ||
+  providerTransaction.type !== "STK" ||
+  providerTransaction.external_reference !== deposit.reference ||
+  providerTransaction.currency !== "KES" ||
+  providerAmountCents !== Number(deposit.amount_cents) ||
+  providerTransaction.phone_number !== deposit.phone_number
+) {
+  return NextResponse.json(
+    { error: "PalPluss transaction details do not match this deposit." },
+    { status: 409 }
+  );
+}
 
     return NextResponse.json(
       {
         reference: deposit.reference,
+        providerVerified: true,
+providerStatus: providerTransaction.status,
         amount: Number(deposit.amount_cents) / 100,
         currency: deposit.currency,
         status: deposit.status,
