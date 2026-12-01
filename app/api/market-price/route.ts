@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { getAuthenticatedUserId } from "@/lib/auth";
-import { getMarketSeries, MARKET_SYMBOLS } from "@/lib/market-data";
+import {
+  getMarketSeries,
+  MARKET_SYMBOLS,
+} from "@/lib/market-data";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const ALLOWED_TIMEFRAMES = ["1m", "5m", "15m", "1h"];
 
 export async function GET(request: NextRequest) {
   const userId = await getAuthenticatedUserId(request);
@@ -17,6 +22,8 @@ export async function GET(request: NextRequest) {
   }
 
   const asset = request.nextUrl.searchParams.get("asset") || "";
+  const timeframe =
+    request.nextUrl.searchParams.get("timeframe") || "1m";
 
   if (!Object.prototype.hasOwnProperty.call(MARKET_SYMBOLS, asset)) {
     return NextResponse.json(
@@ -25,13 +32,20 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  if (!ALLOWED_TIMEFRAMES.includes(timeframe)) {
+    return NextResponse.json(
+      { error: "Invalid chart timeframe." },
+      { status: 400 }
+    );
+  }
+
   try {
-    const market = await getMarketSeries(asset, "1m");
+    const market = await getMarketSeries(asset, timeframe);
 
     return NextResponse.json(market, {
       headers: {
-        "Cache-Control": "no-store"
-      }
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+      },
     });
   } catch {
     return NextResponse.json(
