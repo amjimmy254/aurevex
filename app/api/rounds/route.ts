@@ -1,10 +1,21 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+
 import { db } from "@/lib/db";
+import { MARKET_SYMBOLS } from "@/lib/market-data";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const asset = request.nextUrl.searchParams.get("asset")?.trim();
+
+  if (asset && !MARKET_SYMBOLS[asset]) {
+    return NextResponse.json(
+      { error: "Unsupported asset." },
+      { status: 400 }
+    );
+  }
+
   try {
     const result = await db.query(
       `SELECT
@@ -24,8 +35,10 @@ export async function GET() {
          revealed_at
        FROM public.market_rounds
        WHERE status IN ('COMMITTED', 'ACTIVE', 'SETTLED')
+         AND ($1::TEXT IS NULL OR asset = $1)
        ORDER BY starts_at DESC
-       LIMIT 1`
+       LIMIT 1`,
+      [asset || null]
     );
 
     const round = result.rows[0];
@@ -34,11 +47,9 @@ export async function GET() {
       return NextResponse.json(
         {
           round: null,
-          message: "No published round is available yet."
+          message: "No published round is available for this asset yet."
         },
-        {
-          headers: { "Cache-Control": "no-store" }
-        }
+        { headers: { "Cache-Control": "no-store" } }
       );
     }
 
@@ -56,17 +67,13 @@ export async function GET() {
           revealedAt: round.revealed_at
         }
       },
-      {
-        headers: { "Cache-Control": "no-store" }
-      }
+      { headers: { "Cache-Control": "no-store" } }
     );
   } catch (error) {
     console.error("Public round lookup failed:", error);
 
     return NextResponse.json(
-      {
-        error: "Could not retrieve round verification data."
-      },
+      { error: "Could not retrieve round verification data." },
       { status: 500 }
     );
   }
