@@ -56,11 +56,11 @@ export async function POST(request: NextRequest) {
     await client.query("BEGIN");
 
     const result = await client.query(
-      `SELECT id, commitment, encrypted_server_seed,
-              status, ends_at
-       FROM public.market_rounds
-       WHERE id = $1
-       FOR UPDATE`,
+     `SELECT id, commitment, encrypted_server_seed,
+        status, movement_count
+ FROM public.market_rounds
+ WHERE id = $1
+ FOR UPDATE`,
       [roundId]
     );
 
@@ -94,14 +94,33 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (new Date(round.ends_at).getTime() > Date.now()) {
-      await client.query("ROLLBACK");
+  const movementResult = await client.query(
+  `SELECT
+     COUNT(*)::INTEGER AS total,
+     MIN(movement_index)::INTEGER AS first_index,
+     MAX(movement_index)::INTEGER AS last_index
+   FROM public.market_round_movements
+   WHERE round_id = $1`,
+  [roundId]
+);
 
-      return NextResponse.json(
-        { error: "Round has not expired yet." },
-        { status: 409 }
-      );
-    }
+const movementStats = movementResult.rows[0];
+
+const recordedCount = Number(movementStats.total);
+
+if (
+  recordedCount !== 500 ||
+  Number(round.movement_count) !== 500 ||
+  Number(movementStats.first_index) !== 1 ||
+  Number(movementStats.last_index) !== 500
+) {
+  await client.query("ROLLBACK");
+
+  return NextResponse.json(
+    { error: "All 500 round movements must be recorded before settlement." },
+    { status: 409 }
+  );
+}
 
     const seed = decryptRoundSeed(
       round.encrypted_server_seed
@@ -118,9 +137,9 @@ export async function POST(request: NextRequest) {
        SET status = 'SETTLED',
            revealed_server_seed = $2,
            revealed_at = NOW()
-       WHERE id = $1
-         AND status = 'ACTIVE'
-         AND ends_at <= NOW()
+      WHERE id = $1
+  AND status = 'ACTIVE'
+  AND movement_count = 500
        RETURNING id`,
       [roundId, seed]
     );
