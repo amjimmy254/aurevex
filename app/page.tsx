@@ -216,7 +216,7 @@ useEffect(() => {
 
   const interval = setInterval(() => {
     void loadSimulatedMarket();
-  }, 1000);
+  }, 500);
 
   return () => {
     cancelled = true;
