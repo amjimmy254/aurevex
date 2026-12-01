@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { reconcilePalplussStkDeposit } from "@/lib/palpluss-stk-reconciliation";
 import { db } from "@/lib/db";
 import { getAuthenticatedUserId } from "@/lib/auth";
 import { getPalplussSdkTransaction } from "@/lib/palpluss-sdk";
@@ -89,6 +90,36 @@ if (
     { error: "PalPluss transaction details do not match this deposit." },
     { status: 409 }
   );
+}
+    if (providerTransaction.status === "SUCCESS") {
+  try {
+    const reconciliation =
+      await reconcilePalplussStkDeposit(providerTransaction);
+
+    return NextResponse.json(
+      {
+        reference: deposit.reference,
+        providerVerified: true,
+        providerStatus: providerTransaction.status,
+        amount: Number(deposit.amount_cents) / 100,
+        currency: deposit.currency,
+        status: reconciliation.status,
+        walletCredited: reconciliation.walletCredited ?? false,
+        alreadyProcessed: reconciliation.alreadyProcessed ?? false,
+        receipt: deposit.mpesa_receipt
+      },
+      {
+        headers: { "Cache-Control": "no-store" }
+      }
+    );
+  } catch (error) {
+    console.error("PalPluss status reconciliation failed:", error);
+
+    return NextResponse.json(
+      { error: "Verified payment reconciliation failed." },
+      { status: 500 }
+    );
+  }
 }
 
     return NextResponse.json(
