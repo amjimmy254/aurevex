@@ -179,25 +179,24 @@ try {
     return error("Invalid request body.");
   }
 
-  // Genuine-money processing is not yet implemented.
-  // Never allow a genuine request to reach the TEST-wallet code.
-  const fundsMode = String(
-    body.fundsMode || "SIMULATED"
-  ).toUpperCase();
+  // Determine the requested funds mode.
+const fundsMode = String(
+  body.fundsMode || "SIMULATED"
+).toUpperCase();
 
-  if (fundsMode === "GENUINE") {
-    if (!REAL_MONEY_TRADING_ENABLED) {
-      return error(
-        "Genuine-money trading is currently disabled.",
-        403
-      );
-    }
+if (!["SIMULATED", "GENUINE"].includes(fundsMode)) {
+  return error("Invalid funds mode.", 400);
+}
 
-    return error(
-      "Genuine-money trade processing is not implemented yet.",
-      503
-    );
-  }
+if (
+  fundsMode === "GENUINE" &&
+  !REAL_MONEY_TRADING_ENABLED
+) {
+  return error(
+    "Genuine-money trading is disabled in production settings.",
+    403
+  );
+}
 
 /*
    * CASH OUT
