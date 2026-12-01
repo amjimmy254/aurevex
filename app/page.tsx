@@ -158,23 +158,21 @@ digitPointCountRef.current = 0;
         setRealDigitChartPoints(initialDigits);
         digitPointCountRef.current = initialDigits.length;
 
-const initialDigitSeed =
-  initialDigits.length * 37 +
-  (initialDigits[initialDigits.length - 1] ?? 0) * 101;
+const initialLeaderSeed =
+  Math.floor(marketRoundCountRef.current / 200) * 37;
 
 const initialDigitOrder = Array.from(
   { length: 10 },
   (_, digit) => ({
     digit,
     score: Math.abs(
-      Math.sin(initialDigitSeed + digit * 53) * 100000
+      Math.sin(initialLeaderSeed + digit * 53) * 100000
     )
   })
 ).sort((a, b) => a.score - b.score);
 
 setLowestDigit(initialDigitOrder[0].digit);
 setHighestDigit(initialDigitOrder[9].digit);
-
         setPreviousPrice(
           prices[prices.length - 1] ?? marketPrice
         );
@@ -191,16 +189,15 @@ digitPointCountRef.current = Math.min(
 );
 
 if (marketRoundCountRef.current % 200 === 0) {
-  const roundDigitSeed =
-    digitPointCountRef.current * 37 +
-    nextDigit * 101;
+  const roundLeaderSeed =
+    Math.floor(marketRoundCountRef.current / 200) * 37;
 
   const roundDigitOrder = Array.from(
     { length: 10 },
     (_, digit) => ({
       digit,
       score: Math.abs(
-        Math.sin(roundDigitSeed + digit * 53) * 100000
+        Math.sin(roundLeaderSeed + digit * 53) * 100000
       )
     })
   ).sort((a, b) => a.score - b.score);
@@ -1591,33 +1588,40 @@ const displayedDigitPoints =
     ? realDigitChartPoints
     : digitChartPoints;
 
-// Dynamic simulated distribution — ten unique percentages totaling 100%.
-// Dynamic simulated distribution: unique values, 7.5%-13.5%, total 100%.
-const digitSeed =
-  marketRoundCountRef.current * 37 +
-  (displayedDigitPoints[displayedDigitPoints.length - 1] ?? 0) * 101;
+// Unique simulated percentages with a stable ranking for each 200-round block.
+const leaderSeed =
+  Math.floor(marketRoundCountRef.current / 200) * 37;
 
 const digitOrder = Array.from({ length: 10 }, (_, digit) => ({
   digit,
-  score: Math.abs(Math.sin(digitSeed + digit * 53) * 100000)
+  score: Math.abs(Math.sin(leaderSeed + digit * 53) * 100000)
 })).sort((a, b) => a.score - b.score);
 
-const percentageLevels = [
-  7.5, 8, 8.5, 9, 9.5,
-  10.5, 11, 11.5, 12, 12.5
-];
+const baseLevels = Array.from(
+  { length: 10 },
+  (_, index) => 7.6 + index * (4.8 / 9)
+);
+
+const variations = digitOrder.map(({ digit }) =>
+  Math.sin(marketRoundCountRef.current * 0.17 + digit * 53) * 0.025
+);
+
+const averageVariation =
+  variations.reduce((sum, value) => sum + value, 0) / 10;
 
 const simulatedPercentages = new Map<number, number>();
 
 digitOrder.forEach(({ digit }, index) => {
-  simulatedPercentages.set(digit, percentageLevels[index]);
+  simulatedPercentages.set(
+    digit,
+    baseLevels[index] + variations[index] - averageVariation
+  );
 });
 
 const digitStats = Array.from({ length: 10 }, (_, digit) => ({
   digit,
   percentage: simulatedPercentages.get(digit) ?? 0
 }));
-
 
 const priceDigits =
   asset === "USD/JPY"
