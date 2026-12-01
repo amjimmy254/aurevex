@@ -7,7 +7,7 @@ import { MARKET_SYMBOLS } from "@/lib/market-data";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function authorized(request: NextRequest) {
+function authorized(request: NextRequest): boolean {
   const secret = process.env.AUREVEX_SCHEDULER_SECRET;
   const supplied = request.headers
     .get("authorization")
@@ -65,10 +65,16 @@ export async function GET(request: NextRequest) {
 
   if (!creatorSecret || !settlementSecret) {
     return NextResponse.json(
-      { error: "Round scheduler configuration is incomplete." },
+      {
+        error:
+          "Round scheduler configuration is incomplete.",
+      },
       { status: 503 }
     );
   }
+
+  const creatorSecretValue = creatorSecret as string;
+  const settlementSecretValue = settlementSecret as string;
 
   try {
     const activeResult = await db.query(
@@ -79,10 +85,10 @@ export async function GET(request: NextRequest) {
        ORDER BY asset, starts_at DESC`
     );
 
-    const activeRounds = new Map<string, {
-      id: string;
-      status: string;
-    }>();
+    const activeRounds = new Map<
+      string,
+      { id: string; status: string }
+    >();
 
     for (const round of activeResult.rows) {
       activeRounds.set(round.asset, {
@@ -106,12 +112,10 @@ export async function GET(request: NextRequest) {
       const result = await postInternal(
         origin,
         "/api/internal/rounds/create",
-        creatorSecret,
+        creatorSecretValue,
         { asset }
       );
 
-      // A 409 means another scheduler run may
-      // already have created the active round.
       if (!result.ok && result.status !== 409) {
         failures.push({
           asset,
@@ -142,7 +146,7 @@ export async function GET(request: NextRequest) {
       const result = await postInternal(
         origin,
         "/api/internal/rounds/advance",
-        settlementSecret,
+        settlementSecretValue,
         { roundId: active.id }
       );
 
@@ -167,11 +171,11 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Process four assets concurrently to limit
-    // database and function pressure.
     for (let i = 0; i < assets.length; i += 4) {
       const batch = assets.slice(i, i + 4);
-      await Promise.all(batch.map(processAsset));
+      await Promise.all(
+        batch.map((asset) => processAsset(asset))
+      );
     }
 
     if (failures.length > 0) {
