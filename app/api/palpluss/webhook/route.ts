@@ -872,13 +872,11 @@ if (verified.type !== "STK") {
 }
 
   const nextStatus =
-    status === "SUCCESS"
-      ? "SUCCEEDED"
-      : status === "FAILED"
-        ? "FAILED"
-        : status === "CANCELLED"
-          ? "FAILED"
-          : "EXPIRED";
+  status === "FAILED"
+    ? "FAILED"
+    : status === "CANCELLED"
+      ? "FAILED"
+      : "EXPIRED";
 
   const client = await db.connect();
 
