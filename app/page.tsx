@@ -73,29 +73,37 @@ useEffect(() => {
   let speedInterval: ReturnType<typeof setInterval> | undefined;
   let phaseTimeout: ReturnType<typeof setTimeout> | undefined;
   let cancelled = false;
+  let phaseIndex = 0;
 
-  const speeds = [1000, 500, 1000, 400];
+  const phases = [
+    { speed: 1000, duration: 3000 },
+    { speed: 500, duration: 3000 },
+    { speed: 1000, duration: 2000 },
+    { speed: 500, duration: 3000 },
+  ];
 
-  const runNextSpeed = () => {
+  const runNextPhase = () => {
     if (cancelled) return;
 
-    const speed = speeds[Math.floor(Math.random() * speeds.length)];
-    setAnimationDuration(speed);
+    const phase = phases[phaseIndex];
+    setAnimationDuration(phase.speed);
 
     speedInterval = setInterval(() => {
       setGlowingTick((current) => {
         const next = Math.floor(Math.random() * 7);
         return next === current ? (current + 1) % 7 : next;
       });
-    }, speed);
+    }, phase.speed);
 
     phaseTimeout = setTimeout(() => {
       if (speedInterval) clearInterval(speedInterval);
-      runNextSpeed();
-    }, 3000);
+
+      phaseIndex = (phaseIndex + 1) % phases.length;
+      runNextPhase();
+    }, phase.duration);
   };
 
-  runNextSpeed();
+  runNextPhase();
 
   return () => {
     cancelled = true;
