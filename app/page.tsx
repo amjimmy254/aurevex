@@ -1618,11 +1618,6 @@ const digitStats = Array.from({ length: 10 }, (_, digit) => ({
   percentage: simulatedPercentages.get(digit) ?? 0
 }));
 
-const digitStats = Array.from({ length: 10 }, (_, digit) => ({
-  digit,
-  percentage: simulatedPercentages.get(digit) ?? 0
-}));
-
 
 const priceDigits =
   asset === "USD/JPY"
