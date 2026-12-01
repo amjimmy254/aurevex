@@ -539,7 +539,11 @@ try {
       setPalplussRequestKey("");
     }
 
-    await loadRealWallet();
+   await loadRealWallet();
+
+if (action === "DEPOSIT") {
+  void monitorRecentPalplussDeposit();
+}
 } catch (error: any) {
   const errorMessage =
     error instanceof Error ? error.message : String(error);
