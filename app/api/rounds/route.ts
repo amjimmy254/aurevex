@@ -2,11 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { db } from "@/lib/db";
 import { MARKET_SYMBOLS } from "@/lib/market-data";
-import {
-  deriveRoundDigitPercentages,
-  verifyRoundSeed
-} from "@/lib/provably-fair";
+import { verifyRoundSeed } from "@/lib/provably-fair";
 import { decryptRoundSeed } from "@/lib/round-seed-vault";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -26,17 +24,13 @@ export async function GET(request: NextRequest) {
          id,
          asset,
          algorithm_version,
-        commitment,
+         commitment,
          encrypted_server_seed,
          status,
          starts_at,
          ends_at,
-         CASE
-           WHEN status = 'SETTLED'
-             AND revealed_at IS NOT NULL
-           THEN revealed_server_seed
-           ELSE NULL
-         END AS revealed_server_seed,
+         movement_count,
+         revealed_server_seed,
          revealed_at
        FROM public.market_rounds
        WHERE status IN ('COMMITTED', 'ACTIVE', 'SETTLED')
@@ -48,7 +42,7 @@ export async function GET(request: NextRequest) {
 
     const round = result.rows[0];
 
-   if (!round) {
+    if (!round) {
       return NextResponse.json(
         {
           round: null,
@@ -58,19 +52,47 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const privateSeed = decryptRoundSeed(
-      round.encrypted_server_seed
+    const movementResult = await db.query(
+      `SELECT digit, COUNT(*)::INTEGER AS count
+       FROM public.market_round_movements
+       WHERE round_id = $1
+       GROUP BY digit`,
+      [round.id]
     );
 
-    if (!verifyRoundSeed(privateSeed, round.commitment)) {
-      throw new Error("Round seed commitment verification failed.");
+    const counts = Array(10).fill(0);
+
+    for (const row of movementResult.rows) {
+      counts[Number(row.digit)] = Number(row.count);
     }
 
-    const digitPercentages = deriveRoundDigitPercentages(
-      privateSeed,
-      round.id,
-      round.asset
-    );
+    const movementCount = Number(round.movement_count);
+
+    const digitPercentages = counts.map((count, digit) => ({
+      digit,
+      count,
+      percentage: movementCount > 0
+        ? Number(((count / movementCount) * 100).toFixed(1))
+        : 0
+    }));
+
+    let revealedServerSeed: string | null = null;
+
+    if (round.status === "SETTLED" && round.revealed_at) {
+      revealedServerSeed = round.revealed_server_seed;
+
+      const privateSeed = decryptRoundSeed(
+        round.encrypted_server_seed
+      );
+
+      if (
+        !revealedServerSeed ||
+        privateSeed !== revealedServerSeed ||
+        !verifyRoundSeed(privateSeed, round.commitment)
+      ) {
+        throw new Error("Round seed verification failed.");
+      }
+    }
 
     return NextResponse.json(
       {
@@ -78,13 +100,13 @@ export async function GET(request: NextRequest) {
           id: round.id,
           asset: round.asset,
           algorithmVersion: round.algorithm_version,
-         commitment: round.commitment,
+          commitment: round.commitment,
           status: round.status,
           digitPercentages,
-          movementCount: 500,
+          movementCount,
           startsAt: round.starts_at,
           endsAt: round.ends_at,
-          revealedServerSeed: round.revealed_server_seed,
+          revealedServerSeed,
           revealedAt: round.revealed_at
         }
       },
