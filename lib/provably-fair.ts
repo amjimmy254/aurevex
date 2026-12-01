@@ -62,11 +62,19 @@ export function deriveRoundRandom(
 export function deriveRoundDigitPercentages(
   seed: string,
   roundId: string,
-  asset: string
+  asset: string,
+  movementCount = 500
 ) {
+  if (
+    !Number.isInteger(movementCount) ||
+    movementCount < 1 ||
+    movementCount > 500
+  ) {
+    throw new Error("Invalid movement count.");
+  }
   const counts = Array(10).fill(0);
 
-  for (let tick = 0; tick < 500; tick++) {
+ for (let tick = 0; tick < movementCount; tick++) {
     const value = deriveRoundRandom(
       seed,
       roundId,
@@ -81,7 +89,7 @@ export function deriveRoundDigitPercentages(
   return counts.map((count, digit) => ({
     digit,
     count,
-    percentage: Number(((count / 500) * 100).toFixed(1))
+   percentage: Number(((count / movementCount) * 100).toFixed(1))
   }));
 }
 
