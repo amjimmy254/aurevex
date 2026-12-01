@@ -15,9 +15,9 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const reference = request.nextUrl.searchParams.get("reference");
+const reference = request.nextUrl.searchParams.get("reference");
 
-  if (!reference || reference.length > 100) {
+if (reference && reference.length > 100) {
     return NextResponse.json(
       { error: "A valid deposit reference is required." },
       { status: 400 }
@@ -38,9 +38,21 @@ export async function GET(request: NextRequest) {
    mpesa_receipt,
    updated_at
  FROM palpluss_deposits
- WHERE reference = $1
-   AND user_id = $2
- LIMIT 1`,
+WHERE user_id = $2
+  AND reference = COALESCE(
+    $1,
+    (
+      SELECT reference
+      FROM palpluss_deposits
+      WHERE user_id = $2
+        AND status = 'AWAITING_PAYMENT'
+        AND palpluss_transaction_id IS NOT NULL
+        AND created_at >= NOW() - INTERVAL '24 hours'
+      ORDER BY created_at DESC
+      LIMIT 1
+    )
+  )
+LIMIT 1
       [reference, userId]
     );
 
