@@ -542,7 +542,9 @@ try {
    await loadRealWallet();
 
 if (action === "DEPOSIT") {
-  void monitorRecentPalplussDeposit();
+if (typeof data.reference === "string") {
+  void monitorRecentPalplussDeposit(data.reference);
+}
 }
 } catch (error: any) {
   const errorMessage =
@@ -610,7 +612,7 @@ async function loadRealWallet() {
     setRealWalletError(error.message || "Real wallet unavailable");
   }
 }
-  async function monitorRecentPalplussDeposit() {
+  async function monitorRecentPalplussDeposit(reference: string) {
   if (depositStatusPollingRef.current) return;
 
   depositStatusPollingRef.current = true;
@@ -619,7 +621,7 @@ async function loadRealWallet() {
     for (let attempt = 0; attempt < 10; attempt++) {
       try {
         const response = await fetch(
-          "/api/palpluss/deposits/status",
+        `/api/palpluss/deposits/status?reference=${encodeURIComponent(reference)}`,
           { cache: "no-store" }
         );
 
