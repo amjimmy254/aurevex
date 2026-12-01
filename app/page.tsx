@@ -89,7 +89,8 @@ const [realChartPrice, setRealChartPrice] = useState<number | null>(null);
 useEffect(() => {
   let cancelled = false;
   let initialized = false;
-  let latestPrice: number | null = null;
+ let latestPrice: number | null = null;
+let pendingChartPrune = 0;
 
   marketRoundCountRef.current = 0;
 digitPointCountRef.current = 0;
@@ -205,39 +206,39 @@ if (marketRoundCountRef.current % 200 === 0) {
   setLowestDigit(roundDigitOrder[0].digit);
   setHighestDigit(roundDigitOrder[9].digit);
 }
+chartPointTimesRef.current = [
+  ...chartPointTimesRef.current,
+  now
+];
 
-        chartPointTimesRef.current = [
-          ...chartPointTimesRef.current,
-          now
-        ].slice(-500);
-
-        realChartPointTimesRef.current = [
-          ...realChartPointTimesRef.current,
-          now
-        ].slice(-500);
+realChartPointTimesRef.current = [
+  ...realChartPointTimesRef.current,
+  now
+];
 
         setPreviousPrice(latestPrice);
 
-        setChartPoints((points) => [
-          ...points,
-          marketPrice
-        ].slice(-500));
+     setChartPoints((points) => [
+  ...points,
+  marketPrice
+]);
 
-        setRealChartPoints((points) => [
-          ...points,
-          marketPrice
-        ].slice(-500));
+setRealChartPoints((points) => [
+  ...points,
+  marketPrice
+]);
 
-        setDigitChartPoints((points) => [
-          ...points,
-          nextDigit
-        ].slice(-500));
+setDigitChartPoints((points) => [
+  ...points,
+  nextDigit
+]);
 
-        setRealDigitChartPoints((points) => [
-          ...points,
-          nextDigit
-        ].slice(-500));
-      }
+setRealDigitChartPoints((points) => [
+  ...points,
+  nextDigit
+]);
+
+pendingChartPrune += 1;
 
       latestPrice = marketPrice;
 
@@ -263,11 +264,30 @@ if (marketRoundCountRef.current % 200 === 0) {
   const interval = setInterval(() => {
     void loadSimulatedMarket();
   }, 500);
+  const pruneInterval = setInterval(() => {
+  const removeCount = pendingChartPrune;
+  pendingChartPrune = 0;
 
-  return () => {
-    cancelled = true;
-    clearInterval(interval);
-  };
+  if (removeCount <= 0) return;
+
+  chartPointTimesRef.current =
+    chartPointTimesRef.current.slice(removeCount);
+
+  realChartPointTimesRef.current =
+    realChartPointTimesRef.current.slice(removeCount);
+
+  setChartPoints(points => points.slice(removeCount));
+  setRealChartPoints(points => points.slice(removeCount));
+
+  setDigitChartPoints(points => points.slice(removeCount));
+  setRealDigitChartPoints(points => points.slice(removeCount));
+}, 1000);
+
+ return () => {
+  cancelled = true;
+  clearInterval(interval);
+  clearInterval(pruneInterval);
+};
 }, [asset, timeframe]);
 
 
