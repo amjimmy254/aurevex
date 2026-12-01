@@ -494,10 +494,10 @@ const requestKey =
   `aurevex_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
  requestStage = "sending the request to the server";
     setPalplussRequestKey(requestKey);
-   const response = await fetch(  
-      action === "DEPOSIT"
-        ? "/api/palpluss/deposits"
-        : "/api/palpluss/withdrawals",
+   const response = await fetch(
+  action === "DEPOSIT"
+    ? "/api/palpluss/deposits"
+    : "/api/palpluss/payout",
       {
         method: "POST",
         headers: {
@@ -552,7 +552,7 @@ if (typeof data.reference === "string") {
     error instanceof Error ? error.message : String(error);
 
   setPalplussMessage(
-    `Deposit failed while ${requestStage}: ${errorMessage}`
+  `${action === "DEPOSIT" ? "Deposit" : "Withdrawal"} failed while ${requestStage}: ${errorMessage}`
   );
   } finally {
     setPalplussLoading(false);
