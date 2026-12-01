@@ -25,17 +25,21 @@ export async function GET(request: NextRequest) {
 
   try {
     const result = await db.query(
-      `SELECT
-         reference,
-         amount_cents,
-         currency,
-         status,
-         mpesa_receipt,
-         updated_at
-       FROM palpluss_deposits
-       WHERE reference = $1
-         AND user_id = $2
-       LIMIT 1`,
+     `SELECT
+   id,
+   transaction_id,
+   reference,
+   palpluss_transaction_id,
+   phone_number,
+   amount_cents,
+   currency,
+   status,
+   mpesa_receipt,
+   updated_at
+ FROM palpluss_deposits
+ WHERE reference = $1
+   AND user_id = $2
+ LIMIT 1`,
       [reference, userId]
     );
 
