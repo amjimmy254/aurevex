@@ -66,13 +66,13 @@ export async function POST(request: NextRequest) {
       [`aurevex-round:${asset}`]
     );
 
-    const existing = await client.query(
-     SELECT id, commitment, starts_at, ends_at, status
-FROM public.market_rounds
-WHERE asset = $1
-  AND status IN ('COMMITTED', 'ACTIVE')
-ORDER BY starts_at DESC
-LIMIT 1
+ const existing = await client.query(
+      `SELECT id, commitment, starts_at, ends_at, status
+       FROM public.market_rounds
+       WHERE asset = $1
+         AND status IN ('COMMITTED', 'ACTIVE')
+       ORDER BY starts_at DESC
+       LIMIT 1`,
       [asset]
     );
 
