@@ -1542,18 +1542,29 @@ const displayedDigitPoints =
     ? realDigitChartPoints
     : digitChartPoints;
 
-const digitStats = Array.from({ length: 10 }, (_, digit) => {
-  const count = displayedDigitPoints.filter(
-    (value) => value === digit
-  ).length;
+// Dynamic simulated distribution — ten unique percentages totaling 100%.
+const digitSeed =
+  displayedDigitPoints.length * 37 +
+  (displayedDigitPoints[displayedDigitPoints.length - 1] ?? 0) * 101;
 
-  return {
+const digitOrder = Array.from({ length: 10 }, (_, digit) => ({
+  digit,
+  score: Math.abs(Math.sin(digitSeed + digit * 53) * 100000)
+})).sort((a, b) => a.score - b.score);
+
+const simulatedPercentages = new Map<number, number>();
+
+digitOrder.forEach(({ digit }, index) => {
+  simulatedPercentages.set(
     digit,
-    percentage: displayedDigitPoints.length
-      ? (count / displayedDigitPoints.length) * 100
-      : 0
-  };
+    Number((((index + 1) / 55) * 100).toFixed(2))
+  );
 });
+
+const digitStats = Array.from({ length: 10 }, (_, digit) => ({
+  digit,
+  percentage: simulatedPercentages.get(digit) ?? 0
+}));
 
  const highestDigitPercentage = digitStats.length
   ? Math.max(...digitStats.map((item) => item.percentage))
