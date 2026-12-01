@@ -177,7 +177,7 @@ export function getSimulatedPrice(
     throw new Error("Invalid market timestamp.");
   }
 
-  const intervalMs = 5_000;
+  const intervalMs = 1_000;
   const anchorIndex = Math.floor(timestamp / intervalMs);
   const progress = (timestamp % intervalMs) / intervalMs;
 
