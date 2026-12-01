@@ -1687,11 +1687,15 @@ const evenRatio = digitHistory.length
   ? evenCount / digitHistory.length
   : 0;
 
+const displayedDigitPoints =
+  accountMode === "REAL"
+    ? realDigitChartPoints
+    : digitChartPoints;
+
 const digitStats = Array.from({ length: 10 }, (_, digit) => {
-  const count = digitChartPoints.filter(
+  const count = displayedDigitPoints.filter(
     (value) => value === digit
   ).length;
-
   return {
     digit,
     percentage: digitChartPoints.length
@@ -1726,9 +1730,8 @@ const priceDigits =
 );
   const previousPriceDigit = getLastPriceDigit(previousPrice);
 
-  const displayedChartPoints =
-  accountMode === "REAL" ? realDigitChartPoints : digitChartPoints;
-
+ const displayedChartPoints =
+  accountMode === "REAL" ? realChartPoints : chartPoints;
 const displayedPrice =
   accountMode === "REAL" ? realChartPrice : price;
 
