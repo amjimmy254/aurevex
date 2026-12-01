@@ -75,6 +75,11 @@ const realChartPointTimesRef = useRef<number[]>([]);
 
 const [digitChartPoints, setDigitChartPoints] = useState<number[]>([]);
 const [realDigitChartPoints, setRealDigitChartPoints] = useState<number[]>([]);
+  const [highestDigit, setHighestDigit] = useState<number | null>(null);
+const [lowestDigit, setLowestDigit] = useState<number | null>(null);
+
+const marketRoundCountRef = useRef(0);
+const digitPointCountRef = useRef(0);
 const [realChartPrice, setRealChartPrice] = useState<number | null>(null);
   const [lastUpdated, setLastUpdated] = useState("");
   const [marketError, setMarketError] = useState("");
@@ -86,6 +91,8 @@ useEffect(() => {
   let initialized = false;
   let latestPrice: number | null = null;
 
+  marketRoundCountRef.current = 0;
+digitPointCountRef.current = 0;
   chartPointTimesRef.current = [];
   realChartPointTimesRef.current = [];
 
@@ -149,6 +156,24 @@ useEffect(() => {
         setRealChartPoints(initialPrices);
         setDigitChartPoints(initialDigits);
         setRealDigitChartPoints(initialDigits);
+        digitPointCountRef.current = initialDigits.length;
+
+const initialDigitSeed =
+  initialDigits.length * 37 +
+  (initialDigits[initialDigits.length - 1] ?? 0) * 101;
+
+const initialDigitOrder = Array.from(
+  { length: 10 },
+  (_, digit) => ({
+    digit,
+    score: Math.abs(
+      Math.sin(initialDigitSeed + digit * 53) * 100000
+    )
+  })
+).sort((a, b) => a.score - b.score);
+
+setLowestDigit(initialDigitOrder[0].digit);
+setHighestDigit(initialDigitOrder[9].digit);
 
         setPreviousPrice(
           prices[prices.length - 1] ?? marketPrice
@@ -159,6 +184,30 @@ useEffect(() => {
         const nextDigit = Number(
           Math.abs(marketPrice).toFixed(priceDigits).slice(-1)
         );
+        marketRoundCountRef.current += 1;
+digitPointCountRef.current = Math.min(
+  500,
+  digitPointCountRef.current + 1
+);
+
+if (marketRoundCountRef.current % 200 === 0) {
+  const roundDigitSeed =
+    digitPointCountRef.current * 37 +
+    nextDigit * 101;
+
+  const roundDigitOrder = Array.from(
+    { length: 10 },
+    (_, digit) => ({
+      digit,
+      score: Math.abs(
+        Math.sin(roundDigitSeed + digit * 53) * 100000
+      )
+    })
+  ).sort((a, b) => a.score - b.score);
+
+  setLowestDigit(roundDigitOrder[0].digit);
+  setHighestDigit(roundDigitOrder[9].digit);
+}
 
         chartPointTimesRef.current = [
           ...chartPointTimesRef.current,
@@ -1566,13 +1615,7 @@ const digitStats = Array.from({ length: 10 }, (_, digit) => ({
   percentage: simulatedPercentages.get(digit) ?? 0
 }));
 
- const highestDigitPercentage = digitStats.length
-  ? Math.max(...digitStats.map((item) => item.percentage))
-  : 0;
 
-const lowestDigitPercentage = digitStats.length
-  ? Math.min(...digitStats.map((item) => item.percentage))
-  : 0;
 const priceDigits =
   asset === "USD/JPY"
     ? 3
