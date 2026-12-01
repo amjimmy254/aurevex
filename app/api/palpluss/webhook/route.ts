@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { reconcilePalplussStkDeposit } from "@/lib/palpluss-stk-reconciliation";
 import { db } from "@/lib/db";
 import { getPalplussSdkTransaction } from "@/lib/palpluss-sdk";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -836,6 +837,27 @@ if (verified.type !== "STK") {
   }
 
   const status = verified.status;
+   if (status === "SUCCESS") {
+  try {
+    const reconciliation =
+      await reconcilePalplussStkDeposit(verified);
+
+    return NextResponse.json({
+      received: true,
+      ...reconciliation
+    });
+  } catch (error) {
+    console.error(
+      "PalPluss STK deposit reconciliation failed:",
+      error
+    );
+
+    return NextResponse.json(
+      { error: "Deposit reconciliation failed." },
+      { status: 500 }
+    );
+  }
+}
 
   if (
   !["SUCCESS", "FAILED", "CANCELLED", "EXPIRED", "REVERSED"].includes(
