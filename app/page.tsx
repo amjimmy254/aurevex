@@ -2135,8 +2135,10 @@ fontWeight="400"
    
   </text>
 </g>
-                  </svg>
-                ) : (
+                </svg>
+    </div>
+  </div>
+) : (
                   <div className="chart-loading">
                     <div className="loader" />
                     {marketLoading
