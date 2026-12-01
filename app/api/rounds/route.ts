@@ -15,7 +15,12 @@ export async function GET() {
          status,
          starts_at,
          ends_at,
-         revealed_server_seed,
+         CASE
+           WHEN status = 'SETTLED'
+             AND revealed_at IS NOT NULL
+           THEN revealed_server_seed
+           ELSE NULL
+         END AS revealed_server_seed,
          revealed_at
        FROM public.market_rounds
        WHERE status IN ('COMMITTED', 'ACTIVE', 'SETTLED')
@@ -27,7 +32,10 @@ export async function GET() {
 
     if (!round) {
       return NextResponse.json(
-        { round: null, message: "No published round is available yet." },
+        {
+          round: null,
+          message: "No published round is available yet."
+        },
         {
           headers: { "Cache-Control": "no-store" }
         }
@@ -56,7 +64,9 @@ export async function GET() {
     console.error("Public round lookup failed:", error);
 
     return NextResponse.json(
-      { error: "Could not retrieve round verification data." },
+      {
+        error: "Could not retrieve round verification data."
+      },
       { status: 500 }
     );
   }
