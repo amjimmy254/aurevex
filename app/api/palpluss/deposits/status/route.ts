@@ -52,7 +52,7 @@ WHERE user_id = $2
       LIMIT 1
     )
   )
-LIMIT 1
+LIMIT 1`,
       [reference, userId]
     );
 
