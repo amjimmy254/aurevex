@@ -76,7 +76,8 @@ export async function reconcilePalplussStkDeposit(
     }
 
     if (
-  deposit.palpluss_transaction_id !== transaction.transaction_id ||
+(deposit.palpluss_transaction_id &&
+        deposit.palpluss_transaction_id !== transaction.transaction_id) ||
       Number(deposit.amount_cents) !== amountCents ||
       Math.round(Number(deposit.transaction_amount) * 100) !== amountCents ||
       deposit.phone_number !== transaction.phone_number ||
@@ -86,6 +87,21 @@ export async function reconcilePalplussStkDeposit(
     ) {
       throw new Error("DEPOSIT_DETAILS_DO_NOT_MATCH");
     }
+    if (!deposit.palpluss_transaction_id) {
+  const linked = await client.query(
+    `UPDATE palpluss_deposits
+     SET palpluss_transaction_id = $1,
+         updated_at = NOW()
+     WHERE id = $2
+       AND palpluss_transaction_id IS NULL
+     RETURNING id`,
+    [transaction.transaction_id, deposit.id]
+  );
+
+  if (linked.rowCount !== 1) {
+    throw new Error("DEPOSIT_PROVIDER_ID_LINK_FAILED");
+  }
+}
 
     if (
       deposit.status === "SUCCEEDED" &&
