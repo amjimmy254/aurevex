@@ -239,6 +239,7 @@ setRealDigitChartPoints((points) => [
 ]);
 
 pendingChartPrune += 1;
+      }
 
       latestPrice = marketPrice;
 
