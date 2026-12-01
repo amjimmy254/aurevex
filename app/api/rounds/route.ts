@@ -26,7 +26,8 @@ export async function GET(request: NextRequest) {
          id,
          asset,
          algorithm_version,
-         commitment,
+        commitment,
+         encrypted_server_seed,
          status,
          starts_at,
          ends_at,
@@ -47,7 +48,7 @@ export async function GET(request: NextRequest) {
 
     const round = result.rows[0];
 
-    if (!round) {
+   if (!round) {
       return NextResponse.json(
         {
           round: null,
@@ -56,6 +57,20 @@ export async function GET(request: NextRequest) {
         { headers: { "Cache-Control": "no-store" } }
       );
     }
+
+    const privateSeed = decryptRoundSeed(
+      round.encrypted_server_seed
+    );
+
+    if (!verifyRoundSeed(privateSeed, round.commitment)) {
+      throw new Error("Round seed commitment verification failed.");
+    }
+
+    const digitPercentages = deriveRoundDigitPercentages(
+      privateSeed,
+      round.id,
+      round.asset
+    );
 
     return NextResponse.json(
       {
