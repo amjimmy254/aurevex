@@ -1284,7 +1284,7 @@ async function placeTrade(
     const isReal = accountMode === "REAL";
 
     const response = await fetch(
-      isReal ? "/api/real-trades" : "/api/trades",
+     isReal ? "/api/genuine-trades" : "/api/trades",
       {
         method: "POST",
         headers: {
@@ -1292,15 +1292,14 @@ async function placeTrade(
         },
        body: JSON.stringify(
 isReal
-  ? {
-      fundsMode: "GENUINE",
+ ? {
       action: "OPEN",
       asset,
       contractType: selectedContract,
       prediction: selectedPrediction,
       amount: stake,
-      stopLossUsd: Number(stopLoss),
-      profitTargetUsd: Number(profitTarget),
+      expirySeconds: Number(expiry),
+      idempotencyKey: crypto.randomUUID(),
       selectedDigit:
         selectedContract === "OVER_UNDER"
           ? Number(selectedDigit)
