@@ -278,7 +278,7 @@ if (
        FROM public.market_round_movements
        WHERE round_id = $1
          AND movement_index = $2`,
-      [round.id, MovementIndex]
+     [round.id, entryMovementIndex]
     );
 
     if (!entryResult.rows[0]) {
@@ -389,8 +389,8 @@ metadata
         idempotencyKey,
         usdPerKes,
         round.id,
-        MovementIndex,
-        indexes.expiryMovementIndex,
+       entryMovementIndex,
+null,
       selectedDigit,
 stopLossUSD,
 profitTargetUSD,
