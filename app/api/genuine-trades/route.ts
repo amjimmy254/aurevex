@@ -377,7 +377,7 @@ metadata
          id, asset, contract_type, direction, amount, currency,
          expiry_seconds, multiplier, entry_digit, status,
          round_id, entry_movement_index, expiry_movement_index,
-        selected_digit, stop_loss_usd, profit_target_usd, created_at
+     selected_digit, stop_loss_usd, profit_target_usd, created_at`,
       [
         tradeId,
         userId,
