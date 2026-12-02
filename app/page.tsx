@@ -72,6 +72,7 @@ const [chartPoints, setChartPoints] = useState<number[]>([]);
   const [marketHistories, setMarketHistories] = useState<
   Record<string, number[]>
 >({});
+  const marketHistoriesRef = useRef<Record<string, number[]>>({});
 const [realChartPoints, setRealChartPoints] = useState<number[]>([]);
 const chartPointTimesRef = useRef<number[]>([]);
 const realChartPointTimesRef = useRef<number[]>([]);
