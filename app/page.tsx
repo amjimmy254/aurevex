@@ -69,6 +69,9 @@ useEffect(() => {
   const [price, setPrice] = useState<number | null>(null);
   const [previousPrice, setPreviousPrice] = useState<number | null>(null);
 const [chartPoints, setChartPoints] = useState<number[]>([]);
+  const [marketHistories, setMarketHistories] = useState<
+  Record<string, number[]>
+>({});
 const [realChartPoints, setRealChartPoints] = useState<number[]>([]);
 const chartPointTimesRef = useRef<number[]>([]);
 const realChartPointTimesRef = useRef<number[]>([]);
