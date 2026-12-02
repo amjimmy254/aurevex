@@ -1,4 +1,4 @@
-name: Advance AUREVEX market rounds
+name: AUREVEX Round Scheduler
 
 on:
   schedule:
@@ -6,31 +6,27 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: aurevex-market-scheduler
+  group: aurevex-round-scheduler
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  advance:
+  advance-rounds:
     runs-on: ubuntu-latest
     timeout-minutes: 3
-
     steps:
-      - name: Advance active market rounds
+      - name: Call protected round scheduler
         env:
-          AUREVEX_CRON_SECRET: ${{ secrets.AUREVEX_CRON_SECRET }}
+          SCHEDULER_SECRET: ${{ secrets.AUREVEX_CRON_SECRET }}
         run: |
-          if [ -z "$AUREVEX_CRON_SECRET" ]; then
-            echo "Missing AUREVEX_CRON_SECRET repository secret."
+          if [ -z "$SCHEDULER_SECRET" ]; then
+            echo "Missing AUREVEX_CRON_SECRET repository secret"
             exit 1
           fi
 
-          curl --fail --show-error --silent \
-            --retry 2 \
-            --retry-delay 5 \
-            --retry-all-errors \
+          curl --fail --silent --show-error \
             --max-time 120 \
-            -H "Authorization: Bearer ${AUREVEX_CRON_SECRET}" \
+            -H "Authorization: Bearer $SCHEDULER_SECRET" \
             "https://aurevex.co.ke/api/internal/rounds/scheduler"
