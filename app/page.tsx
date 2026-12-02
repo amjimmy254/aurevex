@@ -196,21 +196,7 @@ digitPointCountRef.current = 0;
         setRealDigitChartPoints(initialDigits);
         digitPointCountRef.current = initialDigits.length;
 
-const initialLeaderSeed =
-  Math.floor(marketRoundCountRef.current / 200) * 37;
 
-const initialDigitOrder = Array.from(
-  { length: 10 },
-  (_, digit) => ({
-    digit,
-    score: Math.abs(
-      Math.sin(initialLeaderSeed + digit * 53) * 100000
-    )
-  })
-).sort((a, b) => a.score - b.score);
-
-setLowestDigit(initialDigitOrder[0].digit);
-setHighestDigit(initialDigitOrder[9].digit);
         setPreviousPrice(
           prices[prices.length - 1] ?? marketPrice
         );
@@ -226,23 +212,7 @@ digitPointCountRef.current = Math.min(
   digitPointCountRef.current + 1
 );
 
-if (marketRoundCountRef.current % 200 === 0) {
-  const roundLeaderSeed =
-    Math.floor(marketRoundCountRef.current / 200) * 37;
 
-  const roundDigitOrder = Array.from(
-    { length: 10 },
-    (_, digit) => ({
-      digit,
-      score: Math.abs(
-        Math.sin(roundLeaderSeed + digit * 53) * 100000
-      )
-    })
-  ).sort((a, b) => a.score - b.score);
-
-  setLowestDigit(roundDigitOrder[0].digit);
-  setHighestDigit(roundDigitOrder[9].digit);
-}
 chartPointTimesRef.current = [
   ...chartPointTimesRef.current,
   now
