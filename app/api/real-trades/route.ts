@@ -348,15 +348,15 @@ const netResult = quote.netResult;
         [wallet.id, cashOutAmount.toFixed(2)]
       );
 
-      await client.query(
-        `INSERT INTO real_money_transactions (
+    await client.query(
+        `INSERT INTO real_mode_simulated_transactions (
            wallet_id, user_id, transaction_type, status,
            amount, currency, provider, idempotency_key,
            note, metadata
          )
          VALUES (
            $1, $2, 'TRADE_PAYOUT', 'SUCCEEDED',
-           $3, 'KES', 'AUREVEX_TEST', $4, $5, $6::jsonb
+           $3, 'KES', 'AUREVEX_SIMULATION', $4, $5, $6::jsonb
          )`,
         [
           wallet.id,
@@ -609,15 +609,15 @@ const netResult = quote.netResult;
       throw new Error("TEST wallet deduction failed.");
     }
 
-    await client.query(
-      `INSERT INTO real_money_transactions (
+ await client.query(
+      `INSERT INTO real_mode_simulated_transactions (
          wallet_id, user_id, transaction_type, status,
          amount, currency, provider, idempotency_key,
          note, metadata
        )
        VALUES (
          $1, $2, 'TRADE_STAKE', 'SUCCEEDED',
-         $3, 'KES', 'AUREVEX_TEST', $4, $5, $6::jsonb
+         $3, 'KES', 'AUREVEX_SIMULATION', $4, $5, $6::jsonb
        )`,
       [
         wallet.id,
