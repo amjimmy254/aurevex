@@ -15,8 +15,8 @@ export const dynamic = "force-dynamic";
 const ASSETS = Object.keys(MARKET_SYMBOLS);
 const DURATIONS = [1, 5, 10, 15, 30, 60, 86400];
 
-// Genuine-money trading stays disabled unless explicitly enabled
-// after the complete genuine-wallet flow has been tested.
+// This endpoint handles simulated REAL-mode positions only.
+// Genuine-money execution must use a separate, verified implementation.
 const REAL_MONEY_TRADING_ENABLED =
   process.env.AUREVEX_REAL_MONEY_TRADING_ENABLED === "true";
 type ContractType =
@@ -188,12 +188,9 @@ if (!["SIMULATED", "GENUINE"].includes(fundsMode)) {
   return error("Invalid funds mode.", 400);
 }
 
-if (
-  fundsMode === "GENUINE" &&
-  !REAL_MONEY_TRADING_ENABLED
-) {
+if (fundsMode === "GENUINE") {
   return error(
-    "Genuine-money trading is disabled in production settings.",
+    "Genuine-money trading is not available through this simulated endpoint.",
     403
   );
 }
