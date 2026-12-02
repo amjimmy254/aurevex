@@ -1584,13 +1584,11 @@ if (currentStake > currentBalance) {
     (trade) => trade.status === "PENDING"
   );
   const activeCashOutTrade =
-  accountMode === "DEMO"
-    ? pending[0] ?? null
-    : realTrades.find(
-        (trade: any) =>
-          trade.status === "OPEN" &&
-          trade.simulation_only === true
-      ) ?? null;
+    accountMode === "DEMO"
+      ? pending[0] ?? null
+      : realTrades.find(
+          (trade: any) => trade.status === "OPEN"
+        ) ?? null;
   useEffect(() => {
   if (!activeCashOutTrade) {
     setLiveTradeQuote(null);
