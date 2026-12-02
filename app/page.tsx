@@ -1790,7 +1790,7 @@ let path = `M ${points[0].x},${points[0].y}`;
             onClick={() => goTo("WALLET")}
           >
             <small>
-  {accountMode === "DEMO" ? "DEMO BALANCE" : "REAL WALLET"}
+  {accountMode === "DEMO" ? "DEMO BALANCE" : "REAL WALLET + DISPLAY ONLY"}
 </small>
 
 <strong>
@@ -1804,7 +1804,7 @@ let path = `M ${points[0].x},${points[0].y}`;
         : "Loading..."
       : usdPerKes === null
         ? "USD RATE UNAVAILABLE"
-      : `$${(realWalletBalance * usdPerKes).toFixed(2)}`
+     : `$${((realWalletBalance * usdPerKes) + realWalletDisplayOffset).toFixed(2)}`
   }
 </strong>
           </button>
