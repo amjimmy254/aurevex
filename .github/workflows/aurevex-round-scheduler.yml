@@ -1,0 +1,30 @@
+name: AUREVEX Round Scheduler
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: aurevex-round-scheduler
+  cancel-in-progress: false
+
+jobs:
+  advance-rounds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Call protected round scheduler
+        env:
+          SCHEDULER_SECRET: ${{ secrets.AUREVEX_SCHEDULER_SECRET }}
+        run: |
+          if [ -z "$SCHEDULER_SECRET" ]; then
+            echo "Missing AUREVEX_SCHEDULER_SECRET repository secret"
+            exit 1
+          fi
+
+          curl --fail --silent --show-error \
+            --max-time 540 \
+            -H "Authorization: Bearer $SCHEDULER_SECRET" \
+            "https://aurevex.co.ke/api/internal/rounds/scheduler"
