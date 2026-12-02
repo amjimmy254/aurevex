@@ -562,6 +562,7 @@ t.transaction_type
          w.status,
          t.status AS ledger_status,
          t.amount AS ledger_amount,
+         t.wallet_id,
          t.currency,
          t.transaction_type
        FROM palpluss_withdrawals w
