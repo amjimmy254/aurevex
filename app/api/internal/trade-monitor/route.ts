@@ -74,15 +74,15 @@ export async function POST(request: NextRequest) {
     await client.query("BEGIN");
 
     const result = await client.query(
-      `SELECT id, user_id, asset, amount,
-              contract_type, contract_prediction,
-              direction, entry_price, entry_digit,
-              auto_mode, stop_loss, profit_target
-       FROM demo_trades
-       WHERE id = $1
-         AND status = 'PENDING'
-         AND auto_mode = TRUE
-       FOR UPDATE`,
+      `SELECT id, user_id, asset, amount, expiry_seconds,
+        created_at, contract_type, contract_prediction,
+        direction, entry_price, entry_digit,
+        auto_mode, stop_loss, profit_target
+ FROM demo_trades
+ WHERE id = $1
+   AND status = 'PENDING'
+   AND auto_mode = TRUE
+ FOR UPDATE`,
       [tradeId]
     );
 
@@ -170,15 +170,29 @@ export async function POST(request: NextRequest) {
         throw new Error("Unsupported contract type.");
     }
 
-    const quote = getTradeCashOutQuote({
-      stake: Number(trade.amount),
-      contractType: trade.contract_type,
-      direction: prediction,
-      asset: trade.asset,
-      entryPrice: Number(trade.entry_price),
-      currentPrice,
-      winningNow
-    });
+  const now = Date.now();
+
+const elapsedSeconds =
+  (now - new Date(trade.created_at).getTime()) / 1000;
+
+const remainingSeconds = Math.max(
+  0,
+  Number(trade.expiry_seconds) - elapsedSeconds
+);
+
+const quote = getTradeCashOutQuote({
+  stake: Number(trade.amount),
+  contractType: trade.contract_type,
+  direction: prediction,
+  asset: trade.asset,
+  entryPrice: Number(trade.entry_price),
+  currentPrice,
+  winningNow,
+  entryDigit:
+    trade.entry_digit == null ? null : Number(trade.entry_digit),
+  currentDigit,
+  remainingSeconds,
+});
 
     const stopReached = quote.netResult <= -stopLoss;
     const targetReached = quote.netResult >= profitTarget;
