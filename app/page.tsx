@@ -188,7 +188,12 @@ digitPointCountRef.current = 0;
         chartPointTimesRef.current = [...times, now];
         realChartPointTimesRef.current = [...times, now];
 
-        const initialPrices = [...prices, marketPrice];
+       const historyKey = `${asset}:${timeframe}`;
+const savedPrices = marketHistoriesRef.current[historyKey] || [];
+
+const initialPrices = savedPrices.length > 0
+  ? [...savedPrices.slice(-499), marketPrice]
+  : [...prices, marketPrice];
         const initialDigits = [
           ...digits,
           Number(Math.abs(marketPrice).toFixed(priceDigits).slice(-1))
