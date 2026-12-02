@@ -286,9 +286,10 @@ if (verified.type === "B2C") {
          w.amount_cents,
          w.status,
          t.status AS ledger_status,
-         t.amount AS ledger_amount,
-         t.currency,
-         t.transaction_type
+        t.amount AS ledger_amount,
+t.wallet_id,
+t.currency,
+t.transaction_type
        FROM palpluss_withdrawals w
        JOIN real_funds_transactions t
          ON t.id = w.transaction_id
