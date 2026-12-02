@@ -2961,14 +2961,13 @@ liveTradeQuote?.tradeId === activeCashOutTrade.id
     <div className="wallet-balance-card">
       <small>AVAILABLE BALANCE</small>
 
-     <strong>
-  : `$${((realWalletBalance * usdPerKes) + realWalletDisplayOffset).toLocaleString("en-US", {
+  <strong>
+  {realWalletBalance === null || usdPerKes === null
     ? realWalletError || "Loading..."
     : `$${(realWalletBalance * usdPerKes).toLocaleString("en-US", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
-      })}`
-  }
+      })}`}
 </strong>
 
 {realWalletDisplayOffset > 0 && (
