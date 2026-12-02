@@ -97,6 +97,19 @@ export async function POST(request: NextRequest) {
 
   const selectedDigit =
     body.selectedDigit == null ? null : Number(body.selectedDigit);
+  const stopLossUSD = Number(body.stopLossUsd);
+const profitTargetUSD = Number(body.profitTargetUsd);
+
+if (
+  !Number.isFinite(stopLossUSD) ||
+  stopLossUSD <= 0 ||
+  Math.round(stopLossUSD * 100) !== stopLossUSD * 100 ||
+  !Number.isFinite(profitTargetUSD) ||
+  profitTargetUSD <= 0 ||
+  Math.round(profitTargetUSD * 100) !== profitTargetUSD * 100
+) {
+  return error("Enter valid Stop Loss and Target Profit amounts.");
+}
 
   if (!MARKET_SYMBOLS[asset]) {
     return error("Invalid trading asset.");
@@ -349,20 +362,22 @@ export async function POST(request: NextRequest) {
          usd_per_kes,
          round_id,
          entry_movement_index,
-         expiry_movement_index,
-         selected_digit,
-         metadata
+        expiry_movement_index,
+selected_digit,
+stop_loss_usd,
+profit_target_usd,
+metadata
        )
        VALUES (
          $1, $2, $3, $4, $4, $5, $6, $6,
          $7, 'KES', $8, 1.95, $9, 'OPEN',
-         $10, $11, $12, $13, $14, $15, $16::jsonb
+        $10, $11, $12, $13, $14, $15, $16, $17, $18::jsonb
        )
        RETURNING
          id, asset, contract_type, direction, amount, currency,
          expiry_seconds, multiplier, entry_digit, status,
          round_id, entry_movement_index, expiry_movement_index,
-         selected_digit, created_at`,
+        selected_digit, stop_loss_usd, profit_target_usd, created_at
       [
         tradeId,
         userId,
@@ -378,8 +393,10 @@ export async function POST(request: NextRequest) {
         round.id,
         indexes.entryMovementIndex,
         indexes.expiryMovementIndex,
-        selectedDigit,
-        JSON.stringify({
+      selectedDigit,
+stopLossUSD,
+profitTargetUSD,
+JSON.stringify({
           fundsMode: "GENUINE",
           amountUSD,
           amountKES,
