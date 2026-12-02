@@ -124,15 +124,27 @@ function getDemoCashOutQuote(
       break;
   }
 
-  const quote = getTradeCashOutQuote({
-    stake,
-    contractType: trade.contract_type,
-    direction: prediction,
-    asset: trade.asset,
-    entryPrice: Number(trade.entry_price),
-    currentPrice,
-    winningNow,
-  });
+  const elapsedSeconds =
+  (now - new Date(trade.created_at).getTime()) / 1000;
+
+const remainingSeconds = Math.max(
+  0,
+  Number(trade.expiry_seconds) - elapsedSeconds
+);
+
+const quote = getTradeCashOutQuote({
+  stake,
+  contractType: trade.contract_type,
+  direction: prediction,
+  asset: trade.asset,
+  entryPrice: Number(trade.entry_price),
+  currentPrice,
+  winningNow,
+  entryDigit:
+    trade.entry_digit == null ? null : Number(trade.entry_digit),
+  currentDigit,
+  remainingSeconds,
+});
 
   return {
     currentPrice,
