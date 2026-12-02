@@ -309,41 +309,44 @@ export async function POST(request: NextRequest) {
       throw new Error("PALPLUSS_WITHDRAWAL_STATUS_UPDATE_FAILED");
     }
     const releaseInsert = await client.query(
-      `INSERT INTO real_funds_transactions (
-         user_id,
-         transaction_type,
-         status,
-         amount,
-         currency,
-         source_reference,
-         idempotency_key,
-         metadata
-       )
-       VALUES (
-         $1,
-         'WITHDRAWAL_RELEASE',
-         'SUCCEEDED',
-         $2,
-         'KES',
-         $3,
-         $4,
-         $5::jsonb
-       )
-       RETURNING id`,
-      [
-        withdrawal.user_id,
-        amount,
-        `PALPLUSS_WITHDRAWAL_RELEASE:${withdrawalId}`,
-        `palwd_release_${withdrawalId}`,
-        JSON.stringify({
-          provider: "PALPLUSS",
-          originalWithdrawalId: withdrawalId,
-          rejectedBy: admin.id,
-          rejectionReason,
-          payoutSent: false
-        })
-      ]
-    );
+  `INSERT INTO real_funds_transactions (
+     user_id,
+     wallet_id,
+     transaction_type,
+     status,
+     amount,
+     currency,
+     source_reference,
+     idempotency_key,
+     metadata
+   )
+   VALUES (
+     $1,
+     $2,
+     'WITHDRAWAL_RELEASE',
+     'SUCCEEDED',
+     $3,
+     'KES',
+     $4,
+     $5,
+     $6::jsonb
+   )
+   RETURNING id`,
+  [
+    withdrawal.user_id,
+    withdrawal.wallet_id,
+    amount,
+    `PALPLUSS_WITHDRAWAL_RELEASE:${withdrawalId}`,
+    `palwd_release_${withdrawalId}`,
+    JSON.stringify({
+      provider: "PALPLUSS",
+      originalWithdrawalId: withdrawalId,
+      rejectedBy: admin.id,
+      rejectionReason,
+      payoutSent: false
+    })
+  ]
+);
 
     if (releaseInsert.rowCount !== 1) {
       throw new Error("WITHDRAWAL_RELEASE_LEDGER_FAILED");
