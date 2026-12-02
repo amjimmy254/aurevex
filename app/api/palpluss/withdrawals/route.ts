@@ -515,33 +515,34 @@ if (
     }
 
     const ledgerResult = await client.query(
-      `INSERT INTO real_funds_transactions (
-         user_id,
-         transaction_type,
-         status,
-         amount,
-         currency,
-         source_reference,
-         idempotency_key,
-         metadata
-       )
-       VALUES ($1, 'WITHDRAWAL', 'PENDING', $2, 'KES', $3, $4, $5::jsonb)
-       RETURNING id`,
-      [
-        userId,
-        amountKES,
-        sourceReference,
-        idempotencyKey,
-        JSON.stringify({
-          provider: "PALPLUSS",
-          phone,
-          amountCents: amount,
-          mode: "palpluss_b2c",
-          payoutSent: false
-        })
-      ]
-    );
-
+  `INSERT INTO real_funds_transactions (
+     user_id,
+     wallet_id,
+     transaction_type,
+     status,
+     amount,
+     currency,
+     source_reference,
+     idempotency_key,
+     metadata
+   )
+   VALUES ($1, $2, 'WITHDRAWAL', 'PENDING', $3, 'KES', $4, $5, $6::jsonb)
+   RETURNING id`,
+  [
+    userId,
+    wallet.id,
+    amountKES,
+    sourceReference,
+    idempotencyKey,
+    JSON.stringify({
+      provider: "PALPLUSS",
+      phone,
+      amountCents: amount,
+      mode: "palpluss_b2c",
+      payoutSent: false
+    })
+  ]
+);
     if (ledgerResult.rowCount !== 1) {
       throw new Error("GENUINE_FUNDS_WITHDRAWAL_LEDGER_FAILED");
     }
