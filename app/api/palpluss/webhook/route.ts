@@ -1111,44 +1111,46 @@ if (verified.type !== "STK") {
     throw new Error("Genuine-funds reversal debit failed.");
   }
 
-  const ledger = await client.query(
-    `INSERT INTO real_funds_transactions (
-       user_id,
-       transaction_type,
-       status,
-       amount,
-       currency,
-       source_reference,
-       idempotency_key,
-       metadata
-     )
-     VALUES (
-       $1,
-       'DEPOSIT_REVERSAL',
-       $2,
-       $3,
-       'KES',
-       $4,
-       $4,
-       $5::jsonb
-     )
-     RETURNING id`,
-    [
-      deposit.user_id,
-      outstanding === 0 ? "SUCCEEDED" : "PENDING",
-      reversalAmount,
-      `PALPLUSS_REVERSAL:${deposit.id}`,
-      JSON.stringify({
-        provider: "PALPLUSS",
-        providerTransactionId: transaction.id,
-        verified: true,
-        recoveredAmount: recovered,
-        outstandingAmount: outstanding,
-        currency: "KES"
-      })
-    ]
-  );
-
+ const ledger = await client.query(
+  `INSERT INTO real_funds_transactions (
+     user_id,
+     wallet_id,
+     transaction_type,
+     status,
+     amount,
+     currency,
+     source_reference,
+     idempotency_key,
+     metadata
+   )
+   VALUES (
+     $1,
+     $2,
+     'DEPOSIT_REVERSAL',
+     $3,
+     $4,
+     'KES',
+     $5,
+     $5,
+     $6::jsonb
+   )
+   RETURNING id`,
+  [
+    deposit.user_id,
+    walletResult.rows[0].id,
+    outstanding === 0 ? "SUCCEEDED" : "PENDING",
+    reversalAmount,
+    `PALPLUSS_REVERSAL:${deposit.id}`,
+    JSON.stringify({
+      provider: "PALPLUSS",
+      providerTransactionId: transaction.id,
+      verified: true,
+      recoveredAmount: recovered,
+      outstandingAmount: outstanding,
+      currency: "KES"
+    })
+  ]
+);
   if (ledger.rowCount !== 1) {
     throw new Error("Genuine-funds reversal ledger entry failed.");
   }
