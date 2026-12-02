@@ -477,7 +477,7 @@ const autoTradingRef = useRef(false);
 
   const [stopLoss, setStopLoss] = useState("999");
   const [profitTarget, setProfitTarget] = useState("100");
-  const [multiplier, setMultiplier] = useState("2");
+ const [multiplier, setMultiplier] = useState("1.95");
   const [walletModal, setWalletModal] = useState(false);
   
   const [profileName, setProfileName] = useState("real Trader");
@@ -1442,9 +1442,9 @@ if (
   !Number.isFinite(baseStake) ||
   baseStake < 1 ||
   baseStake > 100 ||
-  !Number.isInteger(multiplierValue) ||
-  multiplierValue < 1 ||
-  multiplierValue > 10 ||
+ !Number.isFinite(multiplierValue) ||
+multiplierValue < 1 ||
+multiplierValue > 10 ||
   !Number.isFinite(validatedStopLoss) ||
   validatedStopLoss <= 0 ||
   !Number.isFinite(validatedProfitTarget) ||
@@ -2420,19 +2420,16 @@ boxShadow: digit === highestDigit
     </div>
 
     {accountMode === "DEMO" && (
-      <div className="multiplier-control">
-        <label>Multiplier</label>
-        <input
-          type="number"
-          min="1"
-          max="10"
-          step="1"
-          value={multiplier}
-          onChange={(e) => setMultiplier(e.target.value)}
-          placeholder="Multiplier"
-          disabled={autoTrading}
-        />
-      </div>
+     <input
+  type="number"
+  min="1"
+  max="10"
+  step="0.01"
+  value={multiplier}
+  onChange={(e) => setMultiplier(e.target.value)}
+  placeholder="Multiplier"
+  disabled={autoTrading}
+/>
     )}
   </div>
 )}
