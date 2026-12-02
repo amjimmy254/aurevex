@@ -246,6 +246,15 @@ await client.query(
    WHERE id = $1`,
   [round.id, recordedCount]
 );
+    const tradeSettlementResult = await client.query(
+  `SELECT public.aurevex_settle_due_real_trades($1::uuid)
+     AS settled_count`,
+  [round.id]
+);
+
+const settledTradeCount = Number(
+  tradeSettlementResult.rows[0]?.settled_count || 0
+);
 
 const completeSequence =
   recordedCount === 500 &&
@@ -272,12 +281,13 @@ if (completeSequence) {
     await client.query("COMMIT");
 
     return NextResponse.json({
-      success: true,
-      roundId: round.id,
-      movementCount: recordedCount,
-      newMovements: movementsToInsert.length,
-      settled
-    });
+  success: true,
+  roundId: round.id,
+  movementCount: recordedCount,
+  newMovements: movementsToInsert.length,
+  settled,
+  settledTradeCount
+});
   } catch (error) {
     await client.query("ROLLBACK");
     console.error("Round movement advancement failed:", error);
