@@ -85,9 +85,102 @@ const action = String(body.action || "").toUpperCase();
   if (!["OPEN", "CASH_OUT"].includes(action)) {
     return error("Unsupported genuine trade action.");
   }
+  
 
   if (action === "OPEN" && !ENABLED) {
     return error("Genuine-money trading is currently disabled.", 503);
+  }
+  if (action === "CASH_OUT") {
+    const tradeId = String(body.tradeId || "").trim();
+
+    if (!isUuid(tradeId)) {
+      return error("A valid trade ID is required.");
+    }
+
+    const client = await db.connect();
+
+    try {
+      await client.query("BEGIN");
+
+      const tradeResult = await client.query(
+        `SELECT id, asset, amount, currency, usd_per_kes
+         FROM public.real_trades
+         WHERE id = $1
+           AND user_id = $2
+           AND status = 'OPEN'
+         LIMIT 1`,
+        [tradeId, userId]
+      );
+
+      const trade = tradeResult.rows[0];
+
+      if (!trade) {
+        await client.query("ROLLBACK");
+        return error("No open genuine trade was found.", 404);
+      }
+
+      const roundResult = await client.query(
+        `SELECT id, movement_count
+         FROM public.market_rounds
+         WHERE asset = $1
+           AND status = 'ACTIVE'
+           AND movement_count >= 1
+         ORDER BY starts_at DESC
+         LIMIT 1`,
+        [trade.asset]
+      );
+
+      const round = roundResult.rows[0];
+
+      if (!round) {
+        await client.query("ROLLBACK");
+        return error("No active market movement is available. Retry shortly.", 409);
+      }
+
+      const settlementResult = await client.query(
+        `SELECT *
+         FROM public.aurevex_close_real_trade(
+           $1::uuid,
+           $2::uuid,
+           $3::integer,
+           'MANUAL_CASH_OUT'
+         )`,
+        [tradeId, round.id, Number(round.movement_count)]
+      );
+
+      const settlement = settlementResult.rows[0];
+
+      if (!settlement) {
+        throw new Error("Trade settlement returned no result.");
+      }
+
+      await client.query("COMMIT");
+
+      const payoutKES = Number(settlement.payout_amount);
+      const usdPerKes = Number(trade.usd_per_kes);
+
+      return NextResponse.json({
+        success: true,
+        genuine: true,
+        tradeId: settlement.trade_id,
+        status: settlement.trade_status,
+        payoutKES,
+        payoutUSD:
+          Number.isFinite(usdPerKes) && usdPerKes > 0
+            ? Number((payoutKES * usdPerKes).toFixed(2))
+            : null,
+        netProfitKES: Number(settlement.net_profit)
+      });
+    } catch (err) {
+      await client.query("ROLLBACK");
+      console.error("Genuine trade cash-out error:", err);
+      return error(
+        "Cash-out could not be completed. Refresh the trade and try again.",
+        409
+      );
+    } finally {
+      client.release();
+    }
   }
   const asset = String(body.asset || "").trim();
   const contractType = String(body.contractType || "");
