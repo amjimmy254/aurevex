@@ -324,7 +324,17 @@ const interval = setInterval(() => {
   clearInterval(pruneInterval);
 };
 }, [asset, timeframe]);
-  useEffect(() => {
+ useEffect(() => {
+  setPublishedDigitStats(
+    Array.from({ length: 10 }, (_, digit) => ({
+      digit,
+      count: 0,
+      percentage: 0
+    }))
+  );
+  setHighestDigit(null);
+  setLowestDigit(null);
+
   let cancelled = false;
 
   async function loadPublishedDigitStats() {
