@@ -49,8 +49,8 @@ export async function GET(request: NextRequest) {
       mode === "DEMO" ? "PENDING" : "OPEN";
 
     const result = await db.query(
-   `SELECT id, asset, amount, contract_type,
-        contract_prediction, direction,
+  `SELECT id, asset, amount, expiry_seconds, created_at,
+        contract_type, contract_prediction, direction,
         entry_price, entry_digit
        FROM ${table}
        WHERE id::text = $1
@@ -140,25 +140,38 @@ if (!Number.isFinite(stake) || stake <= 0) {
         throw new Error("Unsupported trade type.");
     }
 
-    const quote = getTradeCashOutQuote({
+   const elapsedSeconds =
+  (now - new Date(trade.created_at).getTime()) / 1000;
+
+const remainingSeconds = Math.max(
+  0,
+  Number(trade.expiry_seconds) - elapsedSeconds
+);
+
+const quote = getTradeCashOutQuote({
   stake,
   contractType: trade.contract_type,
   direction: prediction,
   asset: trade.asset,
   entryPrice,
   currentPrice,
-  winningNow
+  winningNow,
+  entryDigit,
+  currentDigit,
+  remainingSeconds,
 });
 
 const netResult = quote.netResult;
     return NextResponse.json(
-      {
-        tradeId: trade.id,
-        netResult,
-        currentDigit,
-        winningNow,
-        simulationOnly: mode === "REAL"
-      },
+     {
+  tradeId: trade.id,
+  cashOutAmount: quote.cashOutAmount,
+  netResult,
+  currentDigit,
+  remainingSeconds,
+  winningNow,
+  simulationOnly: mode === "REAL"
+},
       {
         headers: {
           "Cache-Control": "no-store"
