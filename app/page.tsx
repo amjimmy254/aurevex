@@ -1189,20 +1189,7 @@ return matchingTrade.status === "PENDING" ? current : null;
     (trade: any) => trade.status === "OPEN"
   );
 
-  // Pressing the same button cashes out the position.
-  if (
-    activeTrade &&
-    (
-      accountMode === "DEMO"
-        ? activeTrade.contract_type === selectedContract &&
-          activeTrade.contract_prediction === selectedPrediction
-        : activeTrade.contract_type === selectedContract &&
-          activeTrade.direction === selectedPrediction
-    )
-  ) {
-    void cashOutTrade(String(activeTrade.id));
-    return;
-  }
+ 
 
   // Do not open another position while one is active.
   if (activeTrade) {
