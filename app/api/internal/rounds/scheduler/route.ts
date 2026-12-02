@@ -8,20 +8,25 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function authorized(request: NextRequest): boolean {
-  const secret = process.env.AUREVEX_SCHEDULER_SECRET;
   const supplied = request.headers
     .get("authorization")
     ?.replace(/^Bearer\s+/i, "");
-
-  if (!secret || !supplied) return false;
-
-  const expected = Buffer.from(secret);
-  const actual = Buffer.from(supplied);
-
-  return (
-    expected.length === actual.length &&
-    timingSafeEqual(expected, actual)
+  if (!supplied) return false;
+  const secrets = [
+    process.env.CRON_SECRET,
+    process.env.AUREVEX_SCHEDULER_SECRET,
+  ].filter(
+    (secret): secret is string =>
+      typeof secret === "string" && secret.length > 0
   );
+  return secrets.some((secret) => {
+    const expected = Buffer.from(secret);
+    const actual = Buffer.from(supplied);
+    return (
+      expected.length === actual.length &&
+      timingSafeEqual(expected, actual)
+    );
+  });
 }
 
 async function postInternal(
