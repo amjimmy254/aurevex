@@ -196,6 +196,7 @@ digitPointCountRef.current = 0;
 
         setChartPoints(initialPrices);
         setRealChartPoints(initialPrices);
+        marketHistoriesRef.current[`${asset}:${timeframe}`] = initialPrices;
         setMarketHistories(previous => ({
   ...previous,
   [`${asset}:${timeframe}`]: initialPrices
@@ -232,7 +233,18 @@ realChartPointTimesRef.current = [
 ];
 
         setPreviousPrice(latestPrice);
+const historyKey = `${asset}:${timeframe}`;
+const nextHistory = [
+  ...(marketHistoriesRef.current[historyKey] || []),
+  marketPrice
+].slice(-500);
 
+marketHistoriesRef.current[historyKey] = nextHistory;
+
+setMarketHistories(previous => ({
+  ...previous,
+  [historyKey]: nextHistory
+}));
      setChartPoints((points) => [
   ...points,
   marketPrice
