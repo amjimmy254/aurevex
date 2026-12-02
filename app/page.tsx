@@ -1759,41 +1759,7 @@ const displayedDigitPoints =
   accountMode === "REAL"
     ? realDigitChartPoints
     : digitChartPoints;
-
-// Unique simulated percentages with a stable ranking for each 200-round block.
-const leaderSeed =
-  Math.floor(marketRoundCountRef.current / 200) * 37;
-
-const digitOrder = Array.from({ length: 10 }, (_, digit) => ({
-  digit,
-  score: Math.abs(Math.sin(leaderSeed + digit * 53) * 100000)
-})).sort((a, b) => a.score - b.score);
-
-const baseLevels = Array.from(
-  { length: 10 },
-  (_, index) => 7.6 + index * (4.8 / 9)
-);
-
-const variations = digitOrder.map(({ digit }) =>
-  Math.sin(marketRoundCountRef.current * 0.17 + digit * 53) * 0.025
-);
-
-const averageVariation =
-  variations.reduce((sum, value) => sum + value, 0) / 10;
-
-const simulatedPercentages = new Map<number, number>();
-
-digitOrder.forEach(({ digit }, index) => {
-  simulatedPercentages.set(
-    digit,
-    baseLevels[index] + variations[index] - averageVariation
-  );
-});
-
-const digitStats = Array.from({ length: 10 }, (_, digit) => ({
-  digit,
-  percentage: simulatedPercentages.get(digit) ?? 0
-}));
+const digitStats = publishedDigitStats;
 
 const priceDigits =
   asset === "USD/JPY"
