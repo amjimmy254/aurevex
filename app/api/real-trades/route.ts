@@ -276,6 +276,14 @@ if (!["SIMULATED", "GENUINE"].includes(fundsMode)) {
   currentDigit
 );
 
+const elapsedSeconds =
+  (now - new Date(trade.created_at).getTime()) / 1000;
+
+const remainingSeconds = Math.max(
+  0,
+  Number(trade.expiry_seconds) - elapsedSeconds
+);
+
 const quote = getTradeCashOutQuote({
   stake,
   contractType: trade.contract_type,
@@ -283,7 +291,11 @@ const quote = getTradeCashOutQuote({
   asset: trade.asset,
   entryPrice,
   currentPrice,
-  winningNow
+  winningNow,
+  entryDigit:
+    trade.entry_digit == null ? null : Number(trade.entry_digit),
+  currentDigit,
+  remainingSeconds,
 });
 
 const cashOutAmount = quote.cashOutAmount;
