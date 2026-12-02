@@ -4,8 +4,7 @@ import { randomUUID } from "node:crypto";
 import { getAuthenticatedUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { MARKET_SYMBOLS } from "@/lib/market-data";
-import { getTimedTradeMovementIndexes } from "@/lib/market-animation";
-
+import { getRoundMovementCount } from "@/lib/market-animation";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -256,31 +255,30 @@ if (
       return error("No active market round is available for this asset.", 409);
     }
 
-    const indexes = getTimedTradeMovementIndexes(
-      clockResult.rows[0].epoch_started_at,
-      round.starts_at,
-      now,
-      expirySeconds
-    );
+   const entryMovementIndex = getRoundMovementCount(
+  clockResult.rows[0].epoch_started_at,
+  round.starts_at,
+  now
+);
 
-    if (
-      indexes.entryMovementIndex < 1 ||
-      indexes.expiryMovementIndex > 500 ||
-      Number(round.movement_count) < indexes.entryMovementIndex
-    ) {
-      await client.query("ROLLBACK");
-      return error(
-        "Market movements are not up to date for this trade. Please retry shortly.",
-        409
-      );
-    }
+if (
+  entryMovementIndex < 1 ||
+  entryMovementIndex > 500 ||
+  Number(round.movement_count) < entryMovementIndex
+) {
+  await client.query("ROLLBACK");
+  return error(
+    "Market movements are not up to date. Please retry shortly.",
+    409
+  );
+}
 
     const entryResult = await client.query(
       `SELECT digit
        FROM public.market_round_movements
        WHERE round_id = $1
          AND movement_index = $2`,
-      [round.id, indexes.entryMovementIndex]
+      [round.id, MovementIndex]
     );
 
     if (!entryResult.rows[0]) {
@@ -391,7 +389,7 @@ metadata
         idempotencyKey,
         usdPerKes,
         round.id,
-        indexes.entryMovementIndex,
+        MovementIndex,
         indexes.expiryMovementIndex,
       selectedDigit,
 stopLossUSD,
