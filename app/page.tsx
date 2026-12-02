@@ -953,45 +953,90 @@ return matchingTrade.status === "PENDING" ? current : null;
     loadExchangeRate();
   }, []);
 
-  useEffect(() => {
-  loadTrades();
-  loadWallet();
-  loadRealWallet();
-  loadWalletTransactions();
-
-  const interval = setInterval(() => {
-    loadTrades();
-    loadWallet();
-    loadRealWallet();
-    loadWalletTransactions();
-  }, 2300);
-
-  return () => {
-    clearInterval(interval);
-  };
-}, [asset, timeframe]);
-  useEffect(() => {
-  void reconcilePendingPalplussDeposits();
-
-  const interval = setInterval(() => {
-    void reconcilePendingPalplussDeposits();
-  }, 60000);
-
-  return () => clearInterval(interval);
-}, []);
- 
  useEffect(() => {
-  if (accountMode !== "REAL") return;
+    let refreshing = false;
 
-  void loadRealTrades();
+    const refreshTrades = async () => {
+      if (refreshing) return;
+      refreshing = true;
 
-  const realTradesInterval = setInterval(() => {
-    void loadRealTrades();
-  }, 2000);
+      try {
+        await loadTrades();
+      } finally {
+        refreshing = false;
+      }
+    };
 
-  return () => clearInterval(realTradesInterval);
-}, [accountMode]);
+    void refreshTrades();
 
+    const interval = setInterval(() => {
+      void refreshTrades();
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, [asset, timeframe]);
+
+  useEffect(() => {
+    let refreshing = false;
+
+    const refreshWalletData = async () => {
+      if (refreshing) return;
+      refreshing = true;
+
+      try {
+        await Promise.all([
+          loadWallet(),
+          loadRealWallet(),
+          loadWalletTransactions()
+        ]);
+      } finally {
+        refreshing = false;
+      }
+    };
+
+    void refreshWalletData();
+
+    const interval = setInterval(() => {
+      void refreshWalletData();
+    }, 15000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    void reconcilePendingPalplussDeposits();
+
+    const interval = setInterval(() => {
+      void reconcilePendingPalplussDeposits();
+    }, 60000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    if (accountMode !== "REAL") return;
+
+    let refreshing = false;
+
+    const refreshRealTrades = async () => {
+      if (refreshing) return;
+      refreshing = true;
+
+      try {
+        await loadRealTrades();
+      } finally {
+        refreshing = false;
+      }
+    };
+
+    void refreshRealTrades();
+
+    const realTradesInterval = setInterval(() => {
+      void refreshRealTrades();
+    }, 5000);
+
+    return () => clearInterval(realTradesInterval);
+  }, [accountMode]);
   useEffect(() => {
     setPrediction(
       contract === "DIRECTIONAL"
