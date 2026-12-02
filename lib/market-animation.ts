@@ -76,6 +76,51 @@ export function getRoundMovementCount(
     Math.min(500, currentTick - roundStartTick)
   );
 }
+export function getTimedTradeMovementIndexes(
+  epochStartedAt: Date | string,
+  roundStartedAt: Date | string,
+  entryTime: Date | string,
+  durationSeconds: number
+): { entryMovementIndex: number; expiryMovementIndex: number } {
+  if (
+    !Number.isSafeInteger(durationSeconds) ||
+    durationSeconds <= 0
+  ) {
+    throw new Error("Invalid trade duration.");
+  }
+
+  const entryMs = new Date(entryTime).getTime();
+
+  if (!Number.isFinite(entryMs)) {
+    throw new Error("Invalid trade entry time.");
+  }
+
+  const expiryTime = new Date(
+    entryMs + durationSeconds * 1000
+  );
+
+  const entryMovementIndex = getRoundMovementCount(
+    epochStartedAt,
+    roundStartedAt,
+    new Date(entryMs)
+  );
+
+  const expiryMovementIndex = getRoundMovementCount(
+    epochStartedAt,
+    roundStartedAt,
+    expiryTime
+  );
+
+  if (
+    entryMovementIndex < 1 ||
+    expiryMovementIndex <= entryMovementIndex ||
+    expiryMovementIndex > 500
+  ) {
+    throw new Error("Trade duration exceeds the available round movements.");
+  }
+
+  return { entryMovementIndex, expiryMovementIndex };
+}
 
 export function getAnimationMovementTimestamp(
   epochStartedAt: Date | string,
