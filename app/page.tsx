@@ -1186,10 +1186,8 @@ return matchingTrade.status === "PENDING" ? current : null;
             trade.status === "PENDING"
         )
       : realTrades.find(
-          (trade: any) =>
-            trade.status === "OPEN" &&
-            trade.simulation_only === true
-        );
+    (trade: any) => trade.status === "OPEN"
+  );
 
   // Pressing the same button cashes out the position.
   if (
