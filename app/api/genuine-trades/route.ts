@@ -21,6 +21,49 @@ function error(message: string, status = 400) {
 function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
+export async function GET(request: NextRequest) {
+  const userId = await getAuthenticatedUserId(request);
+
+  if (!userId) {
+    return error("Please log in again.", 401);
+  }
+
+  try {
+    const result = await db.query(
+      `SELECT
+         id,
+         asset,
+         contract_type,
+         direction,
+         contract_prediction,
+         amount,
+         currency,
+         expiry_seconds,
+         multiplier,
+         entry_digit,
+         expiry_digit,
+         selected_digit,
+         status,
+         payout,
+         profit,
+         round_id,
+         entry_movement_index,
+         expiry_movement_index,
+         created_at,
+         settled_at
+       FROM public.real_trades
+       WHERE user_id = $1
+       ORDER BY created_at DESC
+       LIMIT 100`,
+      [userId]
+    );
+
+    return NextResponse.json({ trades: result.rows });
+  } catch (err) {
+    console.error("Genuine trade history error:", err);
+    return error("Unable to load genuine trade history.", 500);
+  }
+}
 
 export async function POST(request: NextRequest) {
   if (!ENABLED) {
