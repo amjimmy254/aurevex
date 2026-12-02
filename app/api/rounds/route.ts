@@ -52,13 +52,26 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const movementResult = await db.query(
-      `SELECT digit, COUNT(*)::INTEGER AS count
-       FROM public.market_round_movements
-       WHERE round_id = $1
-       GROUP BY digit`,
-      [round.id]
-    );
+    const [movementResult, historyResult] = await Promise.all([
+      db.query(
+        `SELECT digit, COUNT(*)::INTEGER AS count
+         FROM public.market_round_movements
+         WHERE round_id = $1
+         GROUP BY digit`,
+        [round.id]
+      ),
+      db.query(
+        `SELECT
+           movement_index,
+           digit,
+           recorded_at
+         FROM public.market_round_movements
+         WHERE round_id = $1
+         ORDER BY movement_index DESC
+         LIMIT 500`,
+        [round.id]
+      )
+    ]);
 
     const counts = Array(10).fill(0);
 
@@ -75,6 +88,14 @@ export async function GET(request: NextRequest) {
         ? Number(((count / movementCount) * 100).toFixed(1))
         : 0
     }));
+
+    const movements = historyResult.rows
+      .reverse()
+      .map((row) => ({
+        movementIndex: Number(row.movement_index),
+        digit: Number(row.digit),
+        recordedAt: row.recorded_at
+      }));
 
     let revealedServerSeed: string | null = null;
 
@@ -104,6 +125,7 @@ export async function GET(request: NextRequest) {
           status: round.status,
           digitPercentages,
           movementCount,
+          movements,
           startsAt: round.starts_at,
           endsAt: round.ends_at,
           revealedServerSeed,
