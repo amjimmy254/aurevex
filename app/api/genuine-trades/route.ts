@@ -1,0 +1,412 @@
+import { NextRequest, NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
+
+import { getAuthenticatedUserId } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { MARKET_SYMBOLS } from "@/lib/market-data";
+import { getTimedTradeMovementIndexes } from "@/lib/market-animation";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const ENABLED =
+  process.env.AUREVEX_REAL_MONEY_TRADING_ENABLED === "true";
+
+const DURATIONS = [1, 5, 10, 15, 30, 60, 86400];
+
+function error(message: string, status = 400) {
+  return NextResponse.json({ error: message }, { status });
+}
+
+function isUuid(value: string) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+export async function POST(request: NextRequest) {
+  if (!ENABLED) {
+    return error("Genuine-money trading is currently disabled.", 503);
+  }
+
+  const userId = await getAuthenticatedUserId(request);
+
+  if (!userId) {
+    return error("Please log in again.", 401);
+  }
+
+  let body: any;
+
+  try {
+    body = await request.json();
+  } catch {
+    return error("Invalid request body.");
+  }
+
+  if (body.action !== "OPEN") {
+    return error("Only genuine trade opening is supported by this endpoint.");
+  }
+
+  const asset = String(body.asset || "").trim();
+  const contractType = String(body.contractType || "");
+  const prediction = String(body.prediction || "");
+  const amountUSD = Number(body.amount);
+  const expirySeconds = Number(body.expirySeconds);
+  const idempotencyKey = String(body.idempotencyKey || "").trim();
+
+  const selectedDigit =
+    body.selectedDigit == null ? null : Number(body.selectedDigit);
+
+  if (!MARKET_SYMBOLS[asset]) {
+    return error("Invalid trading asset.");
+  }
+
+  if (!["EVEN_ODD", "OVER_UNDER"].includes(contractType)) {
+    return error("Unsupported genuine contract type.");
+  }
+
+  const validPredictions: Record<string, string[]> = {
+    EVEN_ODD: ["EVEN", "ODD"],
+    OVER_UNDER: ["OVER", "UNDER"]
+  };
+
+  if (!validPredictions[contractType]?.includes(prediction)) {
+    return error("Invalid trade prediction.");
+  }
+
+  if (
+    !Number.isFinite(amountUSD) ||
+    amountUSD < 1 ||
+    amountUSD > 100 ||
+    Math.round(amountUSD * 100) !== amountUSD * 100
+  ) {
+    return error("Stake must be between $1 and $100 USD.");
+  }
+
+  if (!DURATIONS.includes(expirySeconds)) {
+    return error("Invalid trade duration.");
+  }
+
+  if (!isUuid(idempotencyKey)) {
+    return error("A valid idempotency key is required.");
+  }
+
+  if (
+    contractType === "OVER_UNDER" &&
+    (
+      !Number.isInteger(selectedDigit) ||
+      selectedDigit === null ||
+      selectedDigit < 0 ||
+      selectedDigit > 9
+    )
+  ) {
+    return error("Select a digit from 0 to 9.");
+  }
+
+  if (contractType === "EVEN_ODD" && selectedDigit !== null) {
+    return error("A selected digit is not valid for EVEN/ODD.");
+  }
+
+  let usdPerKes: number;
+
+  try {
+    const response = await fetch(
+      "https://open.er-api.com/v6/latest/KES",
+      { cache: "no-store" }
+    );
+
+    const data = await response.json();
+    usdPerKes = Number(data?.rates?.USD);
+
+    if (
+      !response.ok ||
+      data?.result !== "success" ||
+      !Number.isFinite(usdPerKes) ||
+      usdPerKes <= 0
+    ) {
+      throw new Error("Exchange rate unavailable.");
+    }
+  } catch {
+    return error("Exchange rate unavailable. Please try again.", 503);
+  }
+
+  const amountKES =
+    Math.round((amountUSD / usdPerKes) * 100) / 100;
+
+  if (!Number.isFinite(amountKES) || amountKES <= 0) {
+    return error("Invalid converted stake.");
+  }
+
+  const client = await db.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtext($1))",
+      [userId]
+    );
+
+    const previous = await client.query(
+      `SELECT id, user_id, asset, contract_type, direction,
+              amount, currency, expiry_seconds, status, created_at
+       FROM public.real_trades
+       WHERE idempotency_key = $1
+       LIMIT 1`,
+      [idempotencyKey]
+    );
+
+    if (previous.rows[0]) {
+      if (previous.rows[0].user_id !== userId) {
+        await client.query("ROLLBACK");
+        return error("Idempotency key already used.", 409);
+      }
+
+      await client.query("COMMIT");
+
+      return NextResponse.json({
+        trade: previous.rows[0],
+        alreadyCreated: true
+      });
+    }
+
+    const clockResult = await client.query(
+      `SELECT epoch_started_at
+       FROM public.market_animation_clock
+       WHERE clock_id = 1`
+    );
+
+    if (!clockResult.rows[0]) {
+      throw new Error("Market animation clock is unavailable.");
+    }
+
+    const now = new Date();
+
+    const roundResult = await client.query(
+      `SELECT id, asset, status, starts_at, ends_at, movement_count
+       FROM public.market_rounds
+       WHERE asset = $1
+         AND status = 'ACTIVE'
+         AND starts_at <= $2
+         AND ends_at > $2
+       ORDER BY starts_at DESC
+       LIMIT 1
+       FOR UPDATE`,
+      [asset, now]
+    );
+
+    const round = roundResult.rows[0];
+
+    if (!round) {
+      await client.query("ROLLBACK");
+      return error("No active market round is available for this asset.", 409);
+    }
+
+    const indexes = getTimedTradeMovementIndexes(
+      clockResult.rows[0].epoch_started_at,
+      round.starts_at,
+      now,
+      expirySeconds
+    );
+
+    if (
+      indexes.entryMovementIndex < 1 ||
+      indexes.expiryMovementIndex > 500 ||
+      Number(round.movement_count) < indexes.entryMovementIndex
+    ) {
+      await client.query("ROLLBACK");
+      return error(
+        "Market movements are not up to date for this trade. Please retry shortly.",
+        409
+      );
+    }
+
+    const entryResult = await client.query(
+      `SELECT digit
+       FROM public.market_round_movements
+       WHERE round_id = $1
+         AND movement_index = $2`,
+      [round.id, indexes.entryMovementIndex]
+    );
+
+    if (!entryResult.rows[0]) {
+      await client.query("ROLLBACK");
+      return error("The entry market movement is not available yet.", 409);
+    }
+
+    const entryDigit = Number(entryResult.rows[0].digit);
+
+    await client.query(
+      `INSERT INTO public.real_funds_wallets (user_id)
+       VALUES ($1)
+       ON CONFLICT (user_id) DO NOTHING`,
+      [userId]
+    );
+
+    const walletResult = await client.query(
+      `SELECT id, currency, available_balance, reserved_balance,
+              is_frozen, reversal_due
+       FROM public.real_funds_wallets
+       WHERE user_id = $1
+       FOR UPDATE`,
+      [userId]
+    );
+
+    const wallet = walletResult.rows[0];
+
+    if (!wallet || wallet.currency !== "KES") {
+      throw new Error("Genuine wallet is unavailable.");
+    }
+
+    if (wallet.is_frozen || Number(wallet.reversal_due) > 0) {
+      await client.query("ROLLBACK");
+      return error("Your genuine wallet is restricted. Contact support.", 403);
+    }
+
+    if (Number(wallet.available_balance) < amountKES) {
+      await client.query("ROLLBACK");
+      return error("Insufficient genuine wallet balance.", 409);
+    }
+
+    const tradeId = randomUUID();
+    const stakeReference = `aurevex-genuine-trade-stake:${tradeId}`;
+
+    const walletUpdate = await client.query(
+      `UPDATE public.real_funds_wallets
+       SET available_balance = available_balance - $2,
+           reserved_balance = reserved_balance + $2,
+           updated_at = NOW()
+       WHERE id = $1
+         AND available_balance >= $2
+         AND is_frozen = FALSE
+         AND reversal_due = 0
+       RETURNING id`,
+      [wallet.id, amountKES.toFixed(2)]
+    );
+
+    if (!walletUpdate.rows[0]) {
+      throw new Error("Could not reserve genuine wallet funds.");
+    }
+
+    const tradeResult = await client.query(
+      `INSERT INTO public.real_trades (
+         id,
+         user_id,
+         wallet_id,
+         asset,
+         provider_symbol,
+         contract_type,
+         direction,
+         contract_prediction,
+         amount,
+         currency,
+         expiry_seconds,
+         multiplier,
+         entry_digit,
+         status,
+         idempotency_key,
+         usd_per_kes,
+         round_id,
+         entry_movement_index,
+         expiry_movement_index,
+         selected_digit,
+         metadata
+       )
+       VALUES (
+         $1, $2, $3, $4, $4, $5, $6, $6,
+         $7, 'KES', $8, 1.95, $9, 'OPEN',
+         $10, $11, $12, $13, $14, $15, $16::jsonb
+       )
+       RETURNING
+         id, asset, contract_type, direction, amount, currency,
+         expiry_seconds, multiplier, entry_digit, status,
+         round_id, entry_movement_index, expiry_movement_index,
+         selected_digit, created_at`,
+      [
+        tradeId,
+        userId,
+        wallet.id,
+        asset,
+        contractType,
+        prediction,
+        amountKES.toFixed(2),
+        expirySeconds,
+        entryDigit,
+        idempotencyKey,
+        usdPerKes,
+        round.id,
+        indexes.entryMovementIndex,
+        indexes.expiryMovementIndex,
+        selectedDigit,
+        JSON.stringify({
+          fundsMode: "GENUINE",
+          amountUSD,
+          amountKES,
+          usdPerKes,
+          exchangeRateSource: "open.er-api.com",
+          entryDigit,
+          selectedDigit,
+          expirySeconds
+        })
+      ]
+    );
+
+    await client.query(
+      `INSERT INTO public.real_funds_transactions (
+         user_id,
+         wallet_id,
+         transaction_type,
+         status,
+         amount,
+         currency,
+         source_reference,
+         idempotency_key,
+         metadata
+       )
+       VALUES (
+         $1, $2, 'TRADE_STAKE', 'SUCCEEDED',
+         $3, 'KES', $4, $4, $5::jsonb
+       )`,
+      [
+        userId,
+        wallet.id,
+        amountKES.toFixed(2),
+        stakeReference,
+        JSON.stringify({
+          tradeId,
+          asset,
+          contractType,
+          prediction,
+          expirySeconds,
+          roundId: round.id
+        })
+      ]
+    );
+
+    await client.query("COMMIT");
+
+    return NextResponse.json(
+      {
+        trade: tradeResult.rows[0],
+        amountUSD,
+        amountKES,
+        usdPerKes,
+        genuine: true
+      },
+      { status: 201 }
+    );
+  } catch (err: any) {
+    await client.query("ROLLBACK");
+
+    if (err?.code === "23505") {
+      return error(
+        "A trade is already active or this request was already processed.",
+        409
+      );
+    }
+
+    console.error("Genuine trade opening error:", err);
+
+    return error("Could not open the genuine trade.", 500);
+  } finally {
+    client.release();
+  }
+}
