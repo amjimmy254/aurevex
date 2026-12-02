@@ -1612,10 +1612,9 @@ const isPendingOption = (
   contractType: string,
   prediction: string
 ) => {
-  if (accountMode === "REAL") {
+if (accountMode === "REAL") {
     return realTrades.some(
       (trade: any) =>
-        trade.simulation_only === true &&
         trade.status === "OPEN" &&
         trade.contract_type === contractType &&
         trade.direction === prediction
