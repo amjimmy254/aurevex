@@ -232,7 +232,7 @@ async function settleAutoTrades(userId: string) {
       await client.query(
         `UPDATE demo_trades
         SET status = CASE
-  WHEN $2 >= 0 THEN 'WON'
+WHEN $2::numeric >= 0 THEN 'WON'
   ELSE 'LOST'
 END,
              simulated_result = $2,
