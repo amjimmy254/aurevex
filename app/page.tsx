@@ -1390,17 +1390,16 @@ async function cashOutTrade(tradeId: string) {
     const isReal = accountMode === "REAL";
 
     const response = await fetch(
-      isReal ? "/api/real-trades" : "/api/trades",
+      isReal ? "/api/genuine-trades" : "/api/trades",
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
         },
-       body: JSON.stringify({
-  action: "CASH_OUT",
-  ...(isReal ? { fundsMode: "GENUINE" } : {}),
-  tradeId
-})
+        body: JSON.stringify({
+          action: "CASH_OUT",
+          tradeId
+        })
       }
     );
 
@@ -1412,17 +1411,12 @@ async function cashOutTrade(tradeId: string) {
 
     if (isReal) {
       await loadRealTrades();
-
-      setMessage(
-        data.message ||
-        "Simulated position closed."
-      );
+      setMessage("Genuine trade cashed out successfully.");
     } else {
       await loadTrades();
       await loadWallet();
       await loadWalletTransactions();
-
-     setMessage("");
+      setMessage("");
     }
   } catch (error: any) {
     setMessage(error.message || "Cash out failed.");
