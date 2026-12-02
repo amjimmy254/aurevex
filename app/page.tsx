@@ -264,7 +264,7 @@ pendingChartPrune += 1;
 
   const interval = setInterval(() => {
     void loadSimulatedMarket();
-  }, 500);
+  }, 1000);
   const pruneInterval = setInterval(() => {
   const removeCount = pendingChartPrune;
   pendingChartPrune = 0;
