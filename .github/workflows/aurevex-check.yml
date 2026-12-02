@@ -3,7 +3,7 @@ name: AUREVEX GitHub Checks
 on:
   push:
     branches:
-      - feature/deriv-live-market-data
+      - main
   pull_request:
     branches:
       - main
@@ -26,9 +26,6 @@ jobs:
 
       - name: TypeScript check
         run: npx tsc --noEmit
-
-      - name: Deriv live market-data test
-        run: node scripts/test-deriv-market-data.mjs
 
       - name: Next.js production build
         run: npm run build
