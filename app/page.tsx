@@ -1804,7 +1804,7 @@ let path = `M ${points[0].x},${points[0].y}`;
         : "Loading..."
       : usdPerKes === null
         ? "USD RATE UNAVAILABLE"
-        : `$${((realWalletBalance * usdPerKes) + realWalletDisplayOffset).toFixed(2)}`
+      : `$${(realWalletBalance * usdPerKes).toFixed(2)}`
   }
 </strong>
           </button>
@@ -2964,12 +2964,19 @@ liveTradeQuote?.tradeId === activeCashOutTrade.id
      <strong>
   {realWalletBalance === null || usdPerKes === null
     ? realWalletError || "Loading..."
-    : `$${((realWalletBalance * usdPerKes) + realWalletDisplayOffset).toLocaleString("en-US", {
+    : `$${(realWalletBalance * usdPerKes).toLocaleString("en-US", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
       })}`
   }
 </strong>
+
+{realWalletDisplayOffset > 0 && (
+  <small style={{ display: "block", marginTop: "8px", color: "#d6a93a" }}>
+    Display-only amount (not real funds): $
+    {realWalletDisplayOffset.toFixed(2)}
+  </small>
+)}
    
     </div>
 
