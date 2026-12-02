@@ -1115,6 +1115,20 @@ async function placeTrade(
    setMessage("Stake must be between $1 and $1000 USD.");
     return null;
   }
+  if (accountMode === "REAL") {
+  const target = Number(profitTarget);
+  const stop = Number(stopLoss);
+
+  if (
+    !Number.isFinite(target) ||
+    target <= 0 ||
+    !Number.isFinite(stop) ||
+    stop <= 0
+  ) {
+    setMessage("Enter a valid positive profit target and stop loss.");
+    return null;
+  }
+}
 
   if (accountMode === "DEMO") {
     if (price === null) {
@@ -1142,23 +1156,21 @@ async function placeTrade(
           "Content-Type": "application/json"
         },
        body: JSON.stringify(
-  isReal
-    ? {
-        fundsMode: "GENUINE",
-        action: "OPEN",
-        asset,
-        contractType: selectedContract,
-        prediction: selectedPrediction,
-        amount: stake,
-        expirySeconds: holdOpen
-          ? 86400
-          : Number(expiry),
-        selectedDigit:
-          selectedContract === "OVER_UNDER" ||
-          selectedContract === "MATCHES_DIFFERS"
-            ? Number(selectedDigit)
-            : null
-      }
+isReal
+  ? {
+      fundsMode: "GENUINE",
+      action: "OPEN",
+      asset,
+      contractType: selectedContract,
+      prediction: selectedPrediction,
+      amount: stake,
+      stopLossUsd: Number(stopLoss),
+      profitTargetUsd: Number(profitTarget),
+      selectedDigit:
+        selectedContract === "OVER_UNDER"
+          ? Number(selectedDigit)
+          : null
+    }
            : {
     asset,
     contractType: selectedContract,
@@ -2284,24 +2296,27 @@ boxShadow: digit === highestDigit
   </button>
 </div>
         
-             {tradeMode === "AUTO" && (
+           {(tradeMode === "AUTO" || accountMode === "REAL") && (
   <div
     className="auto-controls"
     style={{
       display: "grid",
-      gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+      gridTemplateColumns:
+        accountMode === "REAL"
+          ? "repeat(2, minmax(0, 1fr))"
+          : "repeat(3, minmax(0, 1fr))",
       gap: "8px",
       margin: "12px 0"
     }}
   >
-     <div className="target-profit-control">
+    <div className="target-profit-control">
       <label>Target Profit ($)</label>
       <input
         type="number"
         min="1"
         value={profitTarget}
         onChange={(e) => setProfitTarget(e.target.value)}
-        placeholder="Target"
+        placeholder="100"
         disabled={autoTrading}
       />
     </div>
@@ -2313,24 +2328,26 @@ boxShadow: digit === highestDigit
         min="1"
         value={stopLoss}
         onChange={(e) => setStopLoss(e.target.value)}
-        placeholder="Stop"
+        placeholder="999"
         disabled={autoTrading}
       />
     </div>
 
-     <div className="multiplier-control">
-      <label>Multiplier</label>
-      <input
-        type="number"
-        min="1"
-        max="10"
-        step="1"
-        value={multiplier}
-        onChange={(e) => setMultiplier(e.target.value)}
-        placeholder="Multiplier"
-        disabled={autoTrading}
-      />
-    </div>
+    {accountMode === "DEMO" && (
+      <div className="multiplier-control">
+        <label>Multiplier</label>
+        <input
+          type="number"
+          min="1"
+          max="10"
+          step="1"
+          value={multiplier}
+          onChange={(e) => setMultiplier(e.target.value)}
+          placeholder="Multiplier"
+          disabled={autoTrading}
+        />
+      </div>
+    )}
   </div>
 )}
                 
