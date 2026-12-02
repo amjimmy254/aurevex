@@ -180,44 +180,46 @@ export async function reconcilePalplussStkDeposit(
     const availableCredit = amountCents - appliedToReversal;
     const remainingReversal = reversalDueCents - appliedToReversal;
 
-    const ledger = await client.query(
-      `INSERT INTO real_funds_transactions (
-         user_id,
-         transaction_type,
-         status,
-         amount,
-         currency,
-         source_reference,
-         idempotency_key,
-         metadata
-       )
-       VALUES (
-         $1,
-         'DEPOSIT',
-         'SUCCEEDED',
-         $2,
-         'KES',
-         $3,
-         $3,
-         $4::jsonb
-       )
-       RETURNING id`,
-      [
-        deposit.user_id,
-        amountCents / 100,
-        `PALPLUSS_DEPOSIT:${deposit.id}`,
-        JSON.stringify({
-          provider: "PALPLUSS",
-        providerTransactionId: transaction.transaction_id,
-          verified: true,
-          depositAmount: amountCents / 100,
-          appliedToReversal: appliedToReversal / 100,
-          availableCredit: availableCredit / 100,
-          remainingReversalDue: remainingReversal / 100
-        })
-      ]
-    );
-
+   const ledger = await client.query(
+  `INSERT INTO real_funds_transactions (
+     user_id,
+     wallet_id,
+     transaction_type,
+     status,
+     amount,
+     currency,
+     source_reference,
+     idempotency_key,
+     metadata
+   )
+   VALUES (
+     $1,
+     $2,
+     'DEPOSIT',
+     'SUCCEEDED',
+     $3,
+     'KES',
+     $4,
+     $4,
+     $5::jsonb
+   )
+   RETURNING id`,
+  [
+    deposit.user_id,
+    wallet.id,
+    amountCents / 100,
+    `PALPLUSS_DEPOSIT:${deposit.id}`,
+    JSON.stringify({
+      provider: "PALPLUSS",
+      providerTransactionId: transaction.transaction_id,
+      verified: true,
+      depositAmount: amountCents / 100,
+      appliedToReversal: appliedToReversal / 100,
+      availableCredit: availableCredit / 100,
+      remainingReversalDue: remainingReversal / 100
+    })
+  ]
+);
     if (ledger.rowCount !== 1) {
       throw new Error("DEPOSIT_LEDGER_INSERT_FAILED");
     }
