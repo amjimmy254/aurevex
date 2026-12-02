@@ -8,11 +8,13 @@ import {
   commitRoundSeed
 } from "@/lib/provably-fair";
 import { encryptRoundSeed } from "@/lib/round-seed-vault";
+import {
+  getAnimationTickCount,
+  getAnimationMovementTimestamp
+} from "@/lib/market-animation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const ROUND_DURATION_SECONDS = 500;
 
 function authorized(request: NextRequest) {
   const secret = process.env.AUREVEX_ROUND_CREATOR_SECRET;
@@ -66,7 +68,7 @@ export async function POST(request: NextRequest) {
       [`aurevex-round:${asset}`]
     );
 
- const existing = await client.query(
+    const existing = await client.query(
       `SELECT id, commitment, starts_at, ends_at, status
        FROM public.market_rounds
        WHERE asset = $1
@@ -88,6 +90,33 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const clockResult = await client.query(
+      `SELECT epoch_started_at, NOW() AS starts_at
+       FROM public.market_animation_clock
+       WHERE clock_id = 1`
+    );
+
+    if (!clockResult.rows[0]) {
+      throw new Error("Animation clock is missing.");
+    }
+
+    const epochStartedAt =
+      clockResult.rows[0].epoch_started_at;
+
+    const startsAt = new Date(
+      clockResult.rows[0].starts_at
+    );
+
+    const roundStartTick = getAnimationTickCount(
+      epochStartedAt,
+      startsAt
+    );
+
+    const endsAt = getAnimationMovementTimestamp(
+      epochStartedAt,
+      roundStartTick + 500
+    );
+
     const seed = createRoundSeed();
     const commitment = commitRoundSeed(seed);
     const encryptedSeed = encryptRoundSeed(seed);
@@ -107,8 +136,7 @@ export async function POST(request: NextRequest) {
        VALUES (
          $1, $2, 'AUREVEX-HMAC-SHA256-V1',
          $3, $4, 'ACTIVE',
-         NOW(),
-         NOW() + ($5 * INTERVAL '1 second')
+         $5, $6
        )
        RETURNING id, asset, commitment, status,
                  starts_at, ends_at`,
@@ -117,7 +145,8 @@ export async function POST(request: NextRequest) {
         asset,
         commitment,
         encryptedSeed,
-        ROUND_DURATION_SECONDS
+        startsAt,
+        endsAt
       ]
     );
 
