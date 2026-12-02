@@ -1299,6 +1299,8 @@ isReal
       prediction: selectedPrediction,
       amount: stake,
       expirySeconds: Number(expiry),
+   stopLossUsd: Number(stopLoss),
+profitTargetUsd: Number(profitTarget),
       idempotencyKey: crypto.randomUUID(),
       selectedDigit:
         selectedContract === "OVER_UNDER"
