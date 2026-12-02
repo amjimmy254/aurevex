@@ -188,12 +188,7 @@ if (!["SIMULATED", "GENUINE"].includes(fundsMode)) {
   return error("Invalid funds mode.", 400);
 }
 
-if (fundsMode === "GENUINE") {
-  return error(
-    "Genuine-money trading is not available through this simulated endpoint.",
-    403
-  );
-}
+
 
 /*
    * CASH OUT
