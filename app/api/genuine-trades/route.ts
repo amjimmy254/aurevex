@@ -65,9 +65,6 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!ENABLED) {
-    return error("Genuine-money trading is currently disabled.", 503);
-  }
 
   const userId = await getAuthenticatedUserId(request);
 
@@ -83,10 +80,15 @@ export async function POST(request: NextRequest) {
     return error("Invalid request body.");
   }
 
-  if (body.action !== "OPEN") {
-    return error("Only genuine trade opening is supported by this endpoint.");
+const action = String(body.action || "").toUpperCase();
+
+  if (!["OPEN", "CASH_OUT"].includes(action)) {
+    return error("Unsupported genuine trade action.");
   }
 
+  if (action === "OPEN" && !ENABLED) {
+    return error("Genuine-money trading is currently disabled.", 503);
+  }
   const asset = String(body.asset || "").trim();
   const contractType = String(body.contractType || "");
   const prediction = String(body.prediction || "");
