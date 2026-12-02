@@ -77,6 +77,13 @@ const [digitChartPoints, setDigitChartPoints] = useState<number[]>([]);
 const [realDigitChartPoints, setRealDigitChartPoints] = useState<number[]>([]);
   const [highestDigit, setHighestDigit] = useState<number | null>(null);
 const [lowestDigit, setLowestDigit] = useState<number | null>(null);
+  const [publishedDigitStats, setPublishedDigitStats] = useState(
+  Array.from({ length: 10 }, (_, digit) => ({
+    digit,
+    count: 0,
+    percentage: 0
+  }))
+);
 
 const marketRoundCountRef = useRef(0);
 const digitPointCountRef = useRef(0);
@@ -322,6 +329,61 @@ const interval = setInterval(() => {
   clearInterval(pruneInterval);
 };
 }, [asset, timeframe]);
+  useEffect(() => {
+  let cancelled = false;
+
+  async function loadPublishedDigitStats() {
+    try {
+      const response = await fetch(
+        `/api/rounds?asset=${encodeURIComponent(asset)}`,
+        { cache: "no-store" }
+      );
+
+      if (!response.ok) return;
+
+      const data = await response.json();
+
+      if (cancelled || !Array.isArray(data.digitPercentages)) return;
+
+      const stats = Array.from({ length: 10 }, (_, digit) => {
+        const item = data.digitPercentages.find(
+          (entry: any) => Number(entry.digit) === digit
+        );
+
+        return {
+          digit,
+          count: Number(item?.count ?? 0),
+          percentage: Number(item?.percentage ?? 0)
+        };
+      });
+
+      setPublishedDigitStats(stats);
+
+      const recorded = stats.filter(item => item.count > 0);
+
+      if (recorded.length > 0) {
+        setHighestDigit(
+          recorded.reduce((a, b) => b.count > a.count ? b : a).digit
+        );
+
+        setLowestDigit(
+          recorded.reduce((a, b) => b.count < a.count ? b : a).digit
+        );
+      }
+    } catch (error) {
+      console.error("Published digit statistics error:", error);
+    }
+  }
+
+  void loadPublishedDigitStats();
+
+  const interval = setInterval(loadPublishedDigitStats, 2000);
+
+  return () => {
+    cancelled = true;
+    clearInterval(interval);
+  };
+}, [asset]);
 
 
   const [trades, setTrades] = useState<any[]>([]);
