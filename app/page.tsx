@@ -195,6 +195,10 @@ digitPointCountRef.current = 0;
 
         setChartPoints(initialPrices);
         setRealChartPoints(initialPrices);
+        setMarketHistories(previous => ({
+  ...previous,
+  [`${asset}:${timeframe}`]: initialPrices
+}));
         setDigitChartPoints(initialDigits);
         setRealDigitChartPoints(initialDigits);
         digitPointCountRef.current = initialDigits.length;
