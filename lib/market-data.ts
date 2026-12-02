@@ -70,6 +70,9 @@ export function getTradeCashOutQuote({
   entryPrice,
   currentPrice,
   winningNow,
+  entryDigit,
+  currentDigit,
+  remainingSeconds = 0,
 }: {
   stake: number;
   contractType: string;
@@ -78,51 +81,82 @@ export function getTradeCashOutQuote({
   entryPrice: number;
   currentPrice: number;
   winningNow: boolean;
+  entryDigit?: number | null;
+  currentDigit?: number | null;
+  remainingSeconds?: number;
 }) {
   if (!Number.isFinite(stake) || stake <= 0) {
     throw new Error("Invalid trade stake.");
   }
 
-  let cashOutAmount: number;
-
-  if (contractType === "DIRECTIONAL") {
-    const volatility = getAssetVolatility(asset);
-
-    if (
-      !Number.isFinite(entryPrice) ||
-      !Number.isFinite(currentPrice) ||
-      !["CALL", "PUT"].includes(direction)
-    ) {
-      throw new Error("Invalid directional trade quote.");
-    }
-
-    const directionSign = direction === "CALL" ? 1 : -1;
-
-    const signedMove =
-      ((currentPrice - entryPrice) * directionSign) /
-      volatility;
-
-    const multiplier = Math.max(
-      0.01 / stake,
-      Math.min(1.95, 1 + signedMove * 0.95)
-    );
-
-    cashOutAmount = stake * multiplier;
-  } else {
-    cashOutAmount = winningNow
-      ? stake * 1.95
-      : 0.01;
+  if (!Number.isFinite(remainingSeconds) || remainingSeconds < 0) {
+    throw new Error("Invalid remaining trade time.");
   }
 
-  cashOutAmount = Math.max(
+  const timeFactor = Math.sqrt(1 + remainingSeconds / 5);
+  let score = 0;
+
+  switch (contractType) {
+    case "DIRECTIONAL": {
+      const volatility = getAssetVolatility(asset);
+      if (!Number.isFinite(entryPrice) || !Number.isFinite(currentPrice) ||
+          !["CALL", "PUT"].includes(direction)) {
+        throw new Error("Invalid directional trade quote.");
+      }
+      const sign = direction === "CALL" ? 1 : -1;
+      score = (((currentPrice - entryPrice) * sign) / volatility * 1.25) / timeFactor;
+      break;
+    }
+
+    case "EVEN_ODD": {
+      if (!["EVEN", "ODD"].includes(direction)) {
+        throw new Error("Invalid EVEN/ODD prediction.");
+      }
+      const matches = currentDigit == null
+        ? winningNow
+        : direction === "EVEN"
+          ? currentDigit % 2 === 0
+          : currentDigit % 2 !== 0;
+      score = (matches ? 0.85 : -0.85) / timeFactor;
+      break;
+    }
+
+    case "OVER_UNDER": {
+      if (!["OVER", "UNDER"].includes(direction) ||
+          entryDigit == null || currentDigit == null) {
+        throw new Error("Invalid OVER/UNDER quote.");
+      }
+      const difference = currentDigit - entryDigit;
+      score = ((direction === "OVER" ? difference : -difference) * 0.55 - 0.2) / timeFactor;
+      break;
+    }
+
+    case "MATCHES_DIFFERS": {
+      if (!["MATCHES", "DIFFERS"].includes(direction)) {
+        throw new Error("Invalid MATCHES/DIFFERS prediction.");
+      }
+      const matches = currentDigit != null && entryDigit != null
+        ? currentDigit === entryDigit
+        : winningNow;
+      const predictionMatches = direction === "MATCHES" ? matches : !matches;
+      score = (predictionMatches ? 0.85 : -0.85) / timeFactor;
+      break;
+    }
+
+    default:
+      throw new Error("Unsupported trade type.");
+  }
+
+  const probability = 1 / (1 + Math.exp(-score));
+  const maximumCashOut = stake * 1.95;
+  const cashOutAmount = Math.max(
     0.01,
-    Math.round(cashOutAmount * 100) / 100
+    Math.min(maximumCashOut, Math.round(maximumCashOut * probability * 100) / 100)
   );
 
   return {
     cashOutAmount,
-    netResult:
-      Math.round((cashOutAmount - stake) * 100) / 100,
+    netResult: Math.round((cashOutAmount - stake) * 100) / 100,
     winningNow,
   };
 }
