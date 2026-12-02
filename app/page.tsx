@@ -1188,13 +1188,19 @@ return matchingTrade.status === "PENDING" ? current : null;
       : realTrades.find(
     (trade: any) => trade.status === "OPEN"
   );
-
+// Genuine trades settle automatically; cash-out is not supported.
+  if (activeTrade && accountMode === "REAL") {
+    setMessage(
+      "Your genuine trade is active and settles automatically at expiry. Cash-out is not available."
+    );
+    return;
+  }
  
 
   // Do not open another position while one is active.
   if (activeTrade) {
     setMessage(
-      "You already have an active trade. Press its yellow button to cash out."
+     "You already have an active trade. Wait for it to settle before opening another."
     );
     return;
   }
