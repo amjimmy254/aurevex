@@ -1014,7 +1014,7 @@ return matchingTrade.status === "PENDING" ? current : null;
   }
   async function loadRealTrades() {
   try {
-    const response = await fetch("/api/real-trades", {
+   const response = await fetch("/api/genuine-trades", {
       cache: "no-store"
     });
 
