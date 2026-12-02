@@ -148,6 +148,7 @@ export async function POST(request: NextRequest) {
       `SELECT
          id,
          user_id,
+         wallet_id,
          transaction_type,
          status,
          amount,
