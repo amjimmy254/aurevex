@@ -1790,7 +1790,7 @@ let path = `M ${points[0].x},${points[0].y}`;
             onClick={() => goTo("WALLET")}
           >
             <small>
-  {accountMode === "DEMO" ? "DEMO BALANCE" : "REAL WALLET + DISPLAY ONLY"}
+  {accountMode === "DEMO" ? "DEMO BALANCE" : "REAL WALLET"}
 </small>
 
 <strong>
@@ -2962,7 +2962,7 @@ liveTradeQuote?.tradeId === activeCashOutTrade.id
       <small>AVAILABLE BALANCE</small>
 
      <strong>
-  {realWalletBalance === null || usdPerKes === null
+  : `$${((realWalletBalance * usdPerKes) + realWalletDisplayOffset).toLocaleString("en-US", {
     ? realWalletError || "Loading..."
     : `$${(realWalletBalance * usdPerKes).toLocaleString("en-US", {
         minimumFractionDigits: 2,
