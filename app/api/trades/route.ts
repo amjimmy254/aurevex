@@ -269,8 +269,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-   // Automatically close AUTO Demo trades when their individual limits are reached
-await settleAutoTrades(userId);
+ 
     const result = await db.query(
       `SELECT id, asset, direction, amount,
        expiry_seconds, status, simulated_result,
