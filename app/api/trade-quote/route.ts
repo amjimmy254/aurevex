@@ -39,12 +39,132 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  try {
-    const table =
-      mode === "DEMO"
-        ? "demo_trades"
-        : "real_mode_simulated_trades";
+try {
+    if (mode === "REAL") {
+      const tradeResult = await db.query(
+        `SELECT
+           id,
+           asset,
+           contract_type,
+           direction,
+           contract_prediction,
+           amount,
+           multiplier,
+           usd_per_kes,
+           selected_digit
+         FROM public.real_trades
+         WHERE id = $1
+           AND user_id = $2
+           AND status = 'OPEN'
+         LIMIT 1`,
+        [tradeId, userId]
+      );
 
+      const trade = tradeResult.rows[0];
+
+      if (!trade) {
+        return NextResponse.json(
+          { error: "No active genuine trade found." },
+          { status: 404 }
+        );
+      }
+
+      const movementResult = await db.query(
+        `SELECT
+           r.id AS round_id,
+           r.movement_count,
+           m.digit
+         FROM public.market_rounds r
+         JOIN public.market_round_movements m
+           ON m.round_id = r.id
+          AND m.movement_index = r.movement_count
+         WHERE r.asset = $1
+           AND r.status = 'ACTIVE'
+           AND r.movement_count >= 1
+         ORDER BY r.starts_at DESC
+         LIMIT 1`,
+        [trade.asset]
+      );
+
+      const movement = movementResult.rows[0];
+
+      if (!movement) {
+        return NextResponse.json(
+          { error: "No current market movement is available." },
+          { status: 409 }
+        );
+      }
+
+      const currentDigit = Number(movement.digit);
+      const selectedDigit = Number(trade.selected_digit);
+      const prediction =
+        trade.contract_prediction || trade.direction;
+
+      let winningNow = false;
+
+      if (trade.contract_type === "EVEN_ODD") {
+        winningNow =
+          prediction === "EVEN"
+            ? currentDigit % 2 === 0
+            : prediction === "ODD"
+              ? currentDigit % 2 !== 0
+              : false;
+      } else if (trade.contract_type === "OVER_UNDER") {
+        winningNow =
+          prediction === "OVER"
+            ? currentDigit > selectedDigit
+            : prediction === "UNDER"
+              ? currentDigit < selectedDigit
+              : false;
+      } else {
+        return NextResponse.json(
+          { error: "Unsupported genuine trade contract." },
+          { status: 400 }
+        );
+      }
+
+      const stakeKES = Number(trade.amount);
+      const usdPerKes = Number(trade.usd_per_kes);
+      const multiplier = Number(trade.multiplier);
+
+      if (
+        !Number.isFinite(stakeKES) ||
+        stakeKES <= 0 ||
+        !Number.isFinite(usdPerKes) ||
+        usdPerKes <= 0 ||
+        !Number.isFinite(multiplier) ||
+        multiplier <= 0
+      ) {
+        throw new Error("Invalid genuine trade quote values.");
+      }
+
+      const cashOutKES = winningNow
+        ? stakeKES * multiplier
+        : 0;
+
+      const cashOutUSD = cashOutKES * usdPerKes;
+      const stakeUSD = stakeKES * usdPerKes;
+
+      return NextResponse.json(
+        {
+          tradeId: trade.id,
+          cashOutAmount: Number(cashOutUSD.toFixed(2)),
+          netResult: Number((cashOutUSD - stakeUSD).toFixed(2)),
+          currentDigit,
+          winningNow,
+          simulationOnly: false,
+          quoteType: "INDICATIVE"
+        },
+        {
+          headers: {
+            "Cache-Control": "no-store"
+          }
+        }
+      );
+    }
+
+    const table =
+      "demo_trades";
     const activeStatus =
       mode === "DEMO" ? "PENDING" : "OPEN";
 
