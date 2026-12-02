@@ -91,6 +91,36 @@ useEffect(() => {
   let initialized = false;
  let latestPrice: number | null = null;
 let pendingChartPrune = 0;
+  let roundSyncInFlight = false;
+
+async function syncPublishedRound() {
+  if (roundSyncInFlight || cancelled) return;
+
+  roundSyncInFlight = true;
+
+  try {
+    const response = await fetch("/api/rounds/sync", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ asset }),
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      const result = await response.json().catch(() => ({}));
+      console.error(
+        "Published round synchronisation failed:",
+        result.error || response.status
+      );
+    }
+  } catch (error) {
+    console.error("Published round synchronisation error:", error);
+  } finally {
+    roundSyncInFlight = false;
+  }
+}
 
   marketRoundCountRef.current = 0;
 digitPointCountRef.current = 0;
@@ -260,11 +290,13 @@ pendingChartPrune += 1;
     }
   }
 
-  void loadSimulatedMarket();
+void loadSimulatedMarket();
+void syncPublishedRound();
 
-  const interval = setInterval(() => {
-    void loadSimulatedMarket();
-  }, 1000);
+const interval = setInterval(() => {
+  void loadSimulatedMarket();
+  void syncPublishedRound();
+}, 1000);
   const pruneInterval = setInterval(() => {
   const removeCount = pendingChartPrune;
   pendingChartPrune = 0;
