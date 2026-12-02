@@ -2475,10 +2475,7 @@ boxShadow: digit === highestDigit
 >
 {activeCashOutTrade &&
 liveTradeQuote?.tradeId === activeCashOutTrade.id
-  ? `$${(
-      Number(activeCashOutTrade.amount) +
-      Number(liveTradeQuote.netResult)
-    ).toFixed(2)}`
+  ? `$${Number(liveTradeQuote.cashOutAmount).toFixed(2)}`
   : activeCashOutTrade
     ? "CALCULATING..."
     : latestTradeResult
