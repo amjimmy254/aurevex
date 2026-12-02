@@ -757,43 +757,45 @@ t.transaction_type
         ]
       );
 
-      const release = await client.query(
-        `INSERT INTO real_funds_transactions (
-           user_id,
-           transaction_type,
-           status,
-           amount,
-           currency,
-           source_reference,
-           idempotency_key,
-           metadata
-         )
-         VALUES (
-           $1,
-           'WITHDRAWAL_RELEASE',
-           'SUCCEEDED',
-           $2,
-           'KES',
-           $3,
-           $4,
-           $5::jsonb
-         )
-         RETURNING id`,
-        [
-          withdrawal.user_id,
-          amountKES,
-          `PALPLUSS_WITHDRAWAL_RELEASE:${withdrawal.transaction_id}`,
-          `palwd_release_${withdrawal.transaction_id}`,
-          JSON.stringify({
-            provider: "PALPLUSS",
-            originalWithdrawalId: withdrawal.transaction_id,
-            providerTransactionId: transaction.id,
-            verified: true,
-            failureReason: verified.result_desc ?? providerStatus
-          })
-        ]
-      );
-
+     const release = await client.query(
+  `INSERT INTO real_funds_transactions (
+     user_id,
+     wallet_id,
+     transaction_type,
+     status,
+     amount,
+     currency,
+     source_reference,
+     idempotency_key,
+     metadata
+   )
+   VALUES (
+     $1,
+     $2,
+     'WITHDRAWAL_RELEASE',
+     'SUCCEEDED',
+     $3,
+     'KES',
+     $4,
+     $5,
+     $6::jsonb
+   )
+   RETURNING id`,
+  [
+    withdrawal.user_id,
+    withdrawal.wallet_id,
+    amountKES,
+    `PALPLUSS_WITHDRAWAL_RELEASE:${withdrawal.transaction_id}`,
+    `palwd_release_${withdrawal.transaction_id}`,
+    JSON.stringify({
+      provider: "PALPLUSS",
+      originalWithdrawalId: withdrawal.transaction_id,
+      providerTransactionId: transaction.id,
+      verified: true,
+      failureReason: verified.result_desc ?? providerStatus
+    })
+  ]
+);
       if (release.rowCount !== 1) {
         throw new Error("B2C_WITHDRAWAL_RELEASE_LEDGER_FAILED");
       }
