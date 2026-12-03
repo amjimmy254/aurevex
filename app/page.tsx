@@ -1408,10 +1408,12 @@ isReal
    stopLossUsd: Number(stopLoss),
 profitTargetUsd: Number(profitTarget),
       idempotencyKey: crypto.randomUUID(),
-      selectedDigit:
-        selectedContract === "OVER_UNDER"
-          ? Number(selectedDigit)
-          : null
+     selectedDigit:
+  selectedContract === "OVER_UNDER"
+    ? selectedPrediction === "OVER"
+      ? 4
+      : 5
+    : null
     }
            : {
     asset,
@@ -1425,11 +1427,14 @@ profitTargetUsd: Number(profitTarget),
     stopLoss: autoSettings?.stopLoss,
     profitTarget: autoSettings?.profitTarget,
     targetPrice: null,
-                selectedDigit:
-                  selectedContract === "OVER_UNDER" ||
-                  selectedContract === "MATCHES_DIFFERS"
-                    ? Number(selectedDigit)
-                    : null
+              selectedDigit:
+  selectedContract === "OVER_UNDER"
+    ? selectedPrediction === "OVER"
+      ? 4
+      : 5
+    : selectedContract === "MATCHES_DIFFERS"
+      ? Number(selectedDigit)
+      : null
               }
         )
       }
@@ -2778,8 +2783,8 @@ boxShadow: digit === highestDigit
   onClick={() => handleTradeButtonClick("OVER_UNDER", "OVER")}
   disabled={loading && !autoTrading}
 >
-  OVER
-  <small>Above selected digit</small>
+ OVER 4
+<small>5, 6, 7, 8, 9 win</small>
 </button>
       <button
   className={
@@ -2792,27 +2797,16 @@ boxShadow: digit === highestDigit
   onClick={() => handleTradeButtonClick("OVER_UNDER", "UNDER")}
   disabled={loading && !autoTrading}
 >
-  UNDER
-  <small>Below selected digit</small>
+ UNDER 5
+<small>0, 1, 2, 3, 4 win</small>
 </button>
     </div>
 
     <div className="ou-settings-grid">
       <div>
        <div>
-  <label>Choose digit (0–9)</label>
-  <div className="digit-grid">
-    {[0,1,2,3,4,5,6,7,8,9].map((digit) => (
-      <button
-        key={digit}
-        type="button"
-        className={selectedDigit === String(digit) ? "digit active" : "digit"}
-        onClick={() => setSelectedDigit(String(digit))}
-      >
-        {digit}
-      </button>
-    ))}
-  </div>
+ 
+
 </div>
       </div>
 
