@@ -670,7 +670,7 @@ const netResult = quote.netResult;
         contractType,
         prediction,
         amount.toFixed(2),
-        expiry,
+        expirySeconds,
         entryPrice,
         selectedDigit ?? entryDigit,
         idempotencyKey
