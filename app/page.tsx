@@ -3168,54 +3168,7 @@ boxShadow: digit === highestDigit
     </button>
   </div>
 ))}
-            <h2 className="history-title">Trade History</h2>
-
-           {filteredSettled.length === 0 && (
-  <p className="empty-state">No matching completed demo trades.</p>
-)}
-          {filteredSettled.map((trade) => (
-  <div className="trade-row" key={trade.id}>
-    <div>
-      <strong>{trade.asset}</strong>
-      <small>{trade.contract_type} · {trade.direction}</small>
-
-      {trade.contract_type === "OVER_UNDER" && (
-        <small>
-          Selected: {trade.entry_digit ?? "—"} ·
-          Expiry: {trade.expiry_digit ?? "—"}
-        </small>
-      )}
-    </div>
-
-    <div>
-      <strong>
-       {trade.status === "WON"
-  ? `+$${trade.simulated_result}`
-  : trade.status === "LOST"
-    ? `-$${trade.amount}`
-    : trade.status === "CASHED_OUT"
-      ? `${Number(trade.simulated_result) >= 0 ? "+" : "-"}$${Math.abs(Number(trade.simulated_result)).toFixed(2)} cash out`
-      : "Refund"}
-      </strong>
-    </div>
-
-   <span className={
-  trade.status === "WON"
-    ? "won"
-    : trade.status === "LOST"
-      ? "lost"
-      : trade.status === "CASHED_OUT"
-        ? Number(trade.simulated_result) > 0
-          ? "won"
-          : Number(trade.simulated_result) < 0
-            ? "lost"
-            : "pending"
-        : "pending"
-}>
-  {trade.status}
-</span>
-  </div>
-))}
+           
     </>
 )}
                
