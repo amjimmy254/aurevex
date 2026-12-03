@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 const ENABLED =
   process.env.AUREVEX_REAL_MONEY_TRADING_ENABLED === "true";
 
-const DURATIONS = [1, 5, 10, 15, 30, 60, 86400];
+
 
 function error(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status });
@@ -186,7 +186,7 @@ const action = String(body.action || "").toUpperCase();
   const contractType = String(body.contractType || "");
   const prediction = String(body.prediction || "");
   const amountUSD = Number(body.amount);
-  const expirySeconds = Number(body.expirySeconds);
+const expirySeconds = null;
   const idempotencyKey = String(body.idempotencyKey || "").trim();
 
   const selectedDigit =
@@ -231,9 +231,7 @@ if (
     return error("Stake must be between $1 and $100 USD.");
   }
 
-  if (!DURATIONS.includes(expirySeconds)) {
-    return error("Invalid trade duration.");
-  }
+ 
 
   if (!isUuid(idempotencyKey)) {
     return error("A valid idempotency key is required.");
