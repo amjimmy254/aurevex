@@ -166,13 +166,13 @@ const movementUpdates = movements.slice(1).map((movement: any) => ({
   movementUpdates,
   latestMovementIndex: Number(latestMovement.movement_index),
   simulationOnly: false,
-  quoteType: "INDICATIVE"
+quoteType: "INDICATIVE"
+},
+{
+  headers: {
+    "Cache-Control": "no-store"
+  }
 }
-        {
-          headers: {
-            "Cache-Control": "no-store"
-          }
-        }
       );
     }
 
