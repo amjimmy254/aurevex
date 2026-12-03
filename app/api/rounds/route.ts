@@ -79,7 +79,10 @@ export async function GET(request: NextRequest) {
       counts[Number(row.digit)] = Number(row.count);
     }
 
-    const movementCount = Number(round.movement_count);
+  const movementCount = counts.reduce(
+  (total, count) => total + count,
+  0
+);
 
     const digitPercentages = counts.map((count, digit) => ({
       digit,
