@@ -2450,7 +2450,7 @@ fontWeight="400"
           borderRadius: "50%",
           padding: "2px",
           margin: "0 auto 5px",
-         background: `conic-gradient(${digit === highestDigit ? "#22c55e" : digit === lowestDigit ? "#ef4444" : digit % 2 === 0 ? "#a78bfa" : "#38bdf8"} ${percentage}%, rgba(148,163,184,.18) 0)`,
+         background: `conic-gradient(${digit === highestDigit ? "#22c55e" : digit === lowestDigit ? "#ef4444" : digit % 2 === 0 ? "#a78bfa" : "#38bdf8"} ${balancedPercentage}%, rgba(148,163,184,.18) 0)`,
 boxShadow: digit === highestDigit
   ? "0 0 8px rgba(34,197,94,.9), 0 0 18px rgba(34,197,94,.75), 0 0 30px rgba(34,197,94,.5)"
   : digit === lowestDigit
@@ -2490,13 +2490,22 @@ boxShadow: digit === highestDigit
     }}
   />
 )}
-          <span style={{
+        <span style={{
   fontSize: "8px",
   fontWeight: 700,
   color: "#cbd5e1",
   lineHeight: 1
 }}>
-  {percentage.toFixed(1)}%
+  {balancedPercentage.toFixed(1)}%
+</span>
+
+<span style={{
+  fontSize: "6px",
+  color: "#94a3b8",
+  lineHeight: 1,
+  marginTop: "2px"
+}}>
+  ACT {actualPercentage.toFixed(1)}%
 </span>
 
  
