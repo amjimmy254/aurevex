@@ -1538,9 +1538,49 @@ async function runAutoTrading(
   selectedPrediction: string = prediction
 ) {
   if (accountMode === "REAL") {
-  setAutoMessage("");
-  return;
-}
+    const activeSession = realTrades.find(
+      (trade: any) => trade.status === "OPEN"
+    );
+
+    if (activeSession) {
+      setAutoMessage("You already have an active REAL session.");
+      return;
+    }
+
+    const baseStake = Number(amount);
+    const validatedStopLoss = Number(stopLoss);
+    const validatedProfitTarget = Number(profitTarget);
+
+    if (
+      !Number.isFinite(baseStake) ||
+      baseStake < 1 ||
+      baseStake > 100 ||
+      !Number.isFinite(validatedStopLoss) ||
+      validatedStopLoss <= 0 ||
+      !Number.isFinite(validatedProfitTarget) ||
+      validatedProfitTarget <= 0
+    ) {
+      setAutoMessage("Check your stake, Stop Loss and Target Profit.");
+      return;
+    }
+
+    setAutoMessage("Opening your REAL AUTO session...");
+
+    const tradeId = await placeTrade(
+      selectedContract,
+      selectedPrediction,
+      baseStake,
+      true
+    );
+
+    if (tradeId) {
+      setAutoMessage(
+        "REAL AUTO session active. It continues until a closing condition is reached or you cash out."
+      );
+    }
+
+    return;
+  }
  
   if (autoTradingRef.current) return;
 
