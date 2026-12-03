@@ -2597,37 +2597,53 @@ boxShadow: digit === highestDigit
   </span>
 </div>
 
-    <div
+ <div
   style={{
     flexShrink: 0,
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "flex-end",
+    gap: "3px",
     fontSize: "10px",
-    lineHeight: 1,
+    lineHeight: 1.1,
     fontWeight: 900,
     color:
       activeCashOutTrade &&
-      liveTradeQuote?.tradeId === activeCashOutTrade.id
-        ? Number(liveTradeQuote.netResult) > 0
+      liveTradeQuote?.tradeId === String(activeCashOutTrade.id)
+        ? liveTradeQuote.winningNow === true
           ? "#34d9a3"
-          : Number(liveTradeQuote.netResult) < 0
+          : liveTradeQuote.winningNow === false
             ? "#fb668b"
-            : "#ffffff"
-       : latestTradeOutcome === "WON"
-  ? "#34d9a3"
-  : latestTradeOutcome === "LOST"
-    ? "#fb668b"
-    : "#fbbf24"
+            : "#fbbf24"
+        : "#fbbf24"
   }}
 >
-{activeCashOutTrade &&
-liveTradeQuote?.tradeId === activeCashOutTrade.id
-  ? `$${Number(liveTradeQuote.cashOutAmount).toFixed(2)}`
-  : activeCashOutTrade
-    ? "CALCULATING..."
-    : latestTradeResult
-      ? `$${latestResultAmount.toFixed(2)}`
-      : Number(amount) > 0
+  {activeCashOutTrade &&
+  liveTradeQuote?.tradeId === String(activeCashOutTrade.id) ? (
+    <>
+      <span>
+        {liveTradeQuote.winningNow === true
+          ? "WINNING"
+          : liveTradeQuote.winningNow === false
+            ? "LOSING"
+            : "CHECKING..."}
+      </span>
+      <span>
+        CASH OUT: $
+        {Number(liveTradeQuote.cashOutAmount).toFixed(2)}
+      </span>
+    </>
+  ) : activeCashOutTrade ? (
+    <span>CHECKING TRADE...</span>
+  ) : latestTradeResult ? (
+    <span>${latestResultAmount.toFixed(2)}</span>
+  ) : (
+    <span>
+      {Number(amount) > 0
         ? `$${(Number(amount) * 1.952).toFixed(2)}`
         : ""}
+    </span>
+  )}
 </div>
   </div>
 )}
