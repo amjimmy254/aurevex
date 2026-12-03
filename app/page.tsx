@@ -1291,7 +1291,7 @@ isReal
       contractType: selectedContract,
       prediction: selectedPrediction,
       amount: stake,
-      expirySeconds: Number(expiry),
+    
    stopLossUsd: Number(stopLoss),
 profitTargetUsd: Number(profitTarget),
       idempotencyKey: crypto.randomUUID(),
@@ -2827,7 +2827,7 @@ liveTradeQuote?.tradeId === activeCashOutTrade.id
     ? "Loading rate..."
     : `$${(Number(trade.amount) * usdPerKes).toFixed(2)}`}
 </strong>
-            <small>{trade.expiry_seconds} seconds</small>
+           <small>OPEN-ENDED · No expiry</small>
           </div>
          <button
   className="direction even pending"
