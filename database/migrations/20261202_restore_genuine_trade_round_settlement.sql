@@ -54,6 +54,7 @@ DECLARE
   v_round public.market_rounds%ROWTYPE;
   v_wallet public.real_funds_wallets%ROWTYPE;
   v_digit SMALLINT;
+v_recorded_at TIMESTAMPTZ;
   v_winning BOOLEAN;
   v_payout NUMERIC(18,2);
   v_profit NUMERIC(18,2);
@@ -115,14 +116,15 @@ BEGIN
     RAISE EXCEPTION 'Cash Out requires a movement after entry';
   END IF;
 
-  SELECT digit
-  INTO v_digit
+ SELECT digit, recorded_at
+  INTO v_digit, v_recorded_at
   FROM public.market_round_movements
   WHERE round_id = p_exit_round_id
     AND movement_index = p_exit_movement_index;
 
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Exit movement is unavailable';
+  IF NOT FOUND
+     OR v_recorded_at <= v_trade.created_at THEN
+    RAISE EXCEPTION 'Exit movement is unavailable or predates trade entry';
   END IF;
 
   IF v_trade.contract_type = 'OVER_UNDER' THEN
