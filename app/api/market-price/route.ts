@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { getAuthenticatedUserId } from "@/lib/auth";
+import { db } from "@/lib/db";
 import {
   getMarketSeries,
   MARKET_SYMBOLS,
@@ -40,14 +41,51 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const market = await getMarketSeries(asset, timeframe);
+    const [market, movementResult] = await Promise.all([
+      getMarketSeries(asset, timeframe),
+      db.query(
+        `SELECT
+           m.digit,
+           m.movement_index,
+           r.id AS round_id
+         FROM public.market_rounds r
+         JOIN LATERAL (
+           SELECT digit, movement_index
+           FROM public.market_round_movements
+           WHERE round_id = r.id
+           ORDER BY movement_index DESC
+           LIMIT 1
+         ) m ON TRUE
+         WHERE r.asset = $1
+           AND r.status = 'ACTIVE'
+         ORDER BY r.starts_at DESC
+         LIMIT 1`,
+        [asset]
+      )
+    ]);
 
-    return NextResponse.json(market, {
-      headers: {
-        "Cache-Control": "no-store, no-cache, must-revalidate",
+    const latestMovement = movementResult.rows[0] ?? null;
+
+    return NextResponse.json(
+      {
+        ...market,
+        latestRecordedDigit: latestMovement
+          ? Number(latestMovement.digit)
+          : null,
+        latestMovementIndex: latestMovement
+          ? Number(latestMovement.movement_index)
+          : null,
+        latestRoundId: latestMovement?.round_id ?? null
       },
-    });
-  } catch {
+      {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate",
+        },
+      }
+    );
+  } catch (error) {
+    console.error("Market price API error:", error);
+
     return NextResponse.json(
       { error: "Market price unavailable." },
       { status: 503 }
