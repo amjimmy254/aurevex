@@ -1853,7 +1853,34 @@ const displayedDigitPoints =
   accountMode === "REAL"
     ? realDigitChartPoints
     : digitChartPoints;
-const digitStats = publishedDigitStats;
+const actualTotal = publishedDigitStats.reduce(
+  (total, item) => total + item.percentage,
+  0
+);
+
+const actualDigitStats = publishedDigitStats.map(item => ({
+  ...item,
+  actualPercentage: actualTotal > 0
+    ? (item.percentage / actualTotal) * 100
+    : 0
+}));
+
+const maxDeviation = Math.max(
+  ...actualDigitStats.map(item =>
+    Math.abs(item.actualPercentage - 10)
+  )
+);
+
+const balanceScale = maxDeviation > 0
+  ? Math.min(1, 3 / maxDeviation)
+  : 0;
+
+const digitStats = actualDigitStats.map(item => ({
+  ...item,
+  balancedPercentage: Number((
+    10 + (item.actualPercentage - 10) * balanceScale
+  ).toFixed(1))
+}));
 
 const priceDigits =
   asset === "USD/JPY"
@@ -2401,10 +2428,15 @@ fontWeight="400"
     alignItems: "start"
   }}
 >
-  {digitStats.map(({ digit, percentage }) => (
+ {digitStats.map(({
+  digit,
+  count,
+  actualPercentage,
+  balancedPercentage
+}) => (
     <div
       key={digit}
-      title={`${digit}: ${percentage.toFixed(1)}%`}
+     title={`${digit}: Balanced ${balancedPercentage.toFixed(1)}%, Actual ${actualPercentage.toFixed(1)}%, Count ${count}`}
       style={{
         minWidth: 0,
         textAlign: "center"
