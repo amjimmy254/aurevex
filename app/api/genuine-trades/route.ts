@@ -162,14 +162,36 @@ const action = String(body.action || "").toUpperCase();
         throw new Error("Trade settlement returned no result.");
       }
 
+      const finalTradeResult = await client.query(
+        `SELECT
+           session_net_profit_usd,
+           consecutive_loss_usd,
+           processed_movement_count,
+           close_reason
+         FROM public.real_trades
+         WHERE id = $1
+           AND user_id = $2`,
+        [tradeId, userId]
+      );
+
+      const finalTrade = finalTradeResult.rows[0];
+
+      if (!finalTrade) {
+        throw new Error("Final session details could not be loaded.");
+      }
+
       await client.query("COMMIT");
 
       const payoutKES = Number(settlement.payout_amount);
       const usdPerKes = Number(trade.usd_per_kes);
 
-      return NextResponse.json({
+        return NextResponse.json({
         success: true,
         genuine: true,
+          sessionNetProfitUSD: Number(finalTrade.session_net_profit_usd),
+        consecutiveLossUSD: Number(finalTrade.consecutive_loss_usd),
+        processedMovementCount: Number(finalTrade.processed_movement_count),
+        closeReason: finalTrade.close_reason,
         tradeId: settlement.trade_id,
         status: settlement.trade_status,
         payoutKES,
