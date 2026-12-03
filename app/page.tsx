@@ -1702,9 +1702,9 @@ if (currentStake > currentBalance) {
 
   void refreshLiveTradeQuote(mode, tradeId);
 
-  const quoteInterval = setInterval(() => {
-    void refreshLiveTradeQuote(mode, tradeId);
-  }, 1000);
+ const quoteInterval = setInterval(() => {
+  void refreshLiveTradeQuote(mode, tradeId);
+}, 250);
 
   return () => clearInterval(quoteInterval);
 }, [accountMode, activeCashOutTrade?.id]);
