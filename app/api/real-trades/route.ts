@@ -13,7 +13,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const ASSETS = Object.keys(MARKET_SYMBOLS);
-const DURATIONS = [1, 5, 10, 15, 30, 60, 86400];
+
 
 // This endpoint handles simulated REAL-mode positions only.
 // Genuine-money execution must use a separate, verified implementation.
@@ -414,8 +414,7 @@ const netResult = quote.netResult;
     String(body.contractType || "") as ContractType;
   const prediction = String(body.prediction || "");
   const amountUSD = Number(body.amount);
-  const expiry = Number(body.expirySeconds);
-
+  const expirySeconds = null;
   const selectedDigit =
     body.selectedDigit == null
       ? null
@@ -475,9 +474,7 @@ const netResult = quote.netResult;
   if (!Number.isFinite(amount) || amount <= 0) {
     return error("Invalid converted stake.");
   }
-  if (!DURATIONS.includes(expiry)) {
-    return error("Invalid trade duration.");
-  }
+ 
 
   const validPredictions: Record<string, string[]> = {
     DIRECTIONAL: ["CALL", "PUT"],
