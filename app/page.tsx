@@ -1862,7 +1862,7 @@ const actualDigitStats = publishedDigitStats.map(item => ({
   ...item,
   actualPercentage: actualTotal > 0
     ? (item.percentage / actualTotal) * 100
-    : 0
+    : 10
 }));
 
 const maxDeviation = Math.max(
