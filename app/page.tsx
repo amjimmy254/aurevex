@@ -2952,31 +2952,76 @@ liveTradeQuote?.tradeId === activeCashOutTrade.id
   <p className="empty-state">No matching REAL test trades.</p>
 )}
 
-{filteredRealTrades.map((trade) => (
-        <div className="trade-row" key={trade.id}>
-          <div>
-            <strong>{trade.asset}</strong>
-            <small>{trade.contract_type} · {trade.direction}</small>
-          </div>
-          <div>
-            <strong>
-  {usdPerKes === null
-    ? "Loading rate..."
-    : `$${(Number(trade.amount) * usdPerKes).toFixed(2)}`}
-</strong>
-            <small>
-  {trade.status === "CASHED_OUT"
-  ? usdPerKes === null
-    ? "Loading rate..."
-    : `Cash out: $${(Number(trade.cash_out_amount ?? 0) * usdPerKes).toFixed(2)} · Net: $${(Number(trade.net_result ?? 0) * usdPerKes).toFixed(2)}`
-  : "Simulated record — no real payout"}
-</small>
-          </div>
-          <span className={trade.status === "WON" ? "won" : trade.status === "LOST" ? "lost" : "pending"}>
-            {trade.status}
-          </span>
-        </div>
-      ))}
+{filteredRealTrades.map((trade: any) => {
+  const stakeKES = Number(trade.amount ?? 0);
+  const payoutKES = Number(trade.payout ?? 0);
+  const profitKES = Number(trade.profit ?? 0);
+
+  const stakeUSD =
+    usdPerKes !== null ? stakeKES * usdPerKes : null;
+
+  const payoutUSD =
+    usdPerKes !== null ? payoutKES * usdPerKes : null;
+
+  const profitUSD =
+    usdPerKes !== null ? profitKES * usdPerKes : null;
+
+  const outcome =
+    profitKES > 0
+      ? "WON"
+      : profitKES < 0
+        ? "LOST"
+        : "CLOSED";
+
+  const displayStatus =
+    trade.status === "CASHED_OUT"
+      ? `CASHED OUT · ${outcome}`
+      : trade.status;
+
+  const statusClass =
+    trade.status === "WON" ||
+    (trade.status === "CASHED_OUT" && profitKES > 0)
+      ? "won"
+      : trade.status === "LOST" ||
+          (trade.status === "CASHED_OUT" && profitKES < 0)
+        ? "lost"
+        : "pending";
+
+  return (
+    <div className="trade-row" key={trade.id}>
+      <div>
+        <strong>{trade.asset}</strong>
+        <small>
+          {trade.contract_type} · {trade.direction}
+        </small>
+        <small>
+          Entry digit: {trade.entry_digit ?? "—"} ·
+          Final digit: {trade.expiry_digit ?? "—"}
+        </small>
+      </div>
+
+      <div>
+        <strong>
+          {stakeUSD === null
+            ? "Loading rate..."
+            : `Stake: $${stakeUSD.toFixed(2)}`}
+        </strong>
+
+        <small>
+          {payoutUSD === null || profitUSD === null
+            ? "Loading exchange rate..."
+            : `Payout: $${payoutUSD.toFixed(2)} · Net: ${
+                profitUSD >= 0 ? "+" : ""
+              }$${profitUSD.toFixed(2)}`}
+        </small>
+      </div>
+
+      <span className={statusClass}>
+        {displayStatus}
+      </span>
+    </div>
+  );
+})}
   </>
 )}
 
