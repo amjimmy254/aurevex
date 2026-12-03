@@ -29,7 +29,7 @@ export function commitRoundSeed(seed: string): string {
 
 /**
  * Derives a reproducible random value for a particular
- * round, asset and one-second movement index.
+ * round, asset and movement index.
  */
 export function deriveRoundRandom(
   seed: string,
@@ -49,16 +49,24 @@ export function deriveRoundRandom(
     throw new Error("Invalid round tick.");
   }
 
-  const digest = createHmac("sha256", Buffer.from(seed, "hex"))
+  const digest = createHmac(
+    "sha256",
+    Buffer.from(seed, "hex")
+  )
     .update(`${roundId}:${asset}:${tick}`, "utf8")
     .digest();
 
   return digest.readUInt32BE(0) / 0x100000000;
 }
+
 /**
- * Generates one reproducible digit for a round movement.
- * Database movement indexes start at 1; the random sequence
- * uses zero-based indexes.
+ * Generates one unbiased digit from 0 to 9.
+ *
+ * Each digit has exactly equal probability.
+ * Rejection sampling removes the small modulo bias
+ * that would otherwise occur when dividing 2^32 by 10.
+ *
+ * Movement indexes start at 1.
  */
 export function deriveRoundDigit(
   seed: string,
@@ -66,6 +74,14 @@ export function deriveRoundDigit(
   asset: string,
   movementIndex: number
 ): number {
+  if (!/^[0-9a-f]{64}$/i.test(seed)) {
+    throw new Error("Invalid round seed.");
+  }
+
+  if (!roundId || !asset) {
+    throw new Error("Round ID and asset are required.");
+  }
+
   if (
     !Number.isInteger(movementIndex) ||
     movementIndex < 1 ||
@@ -74,18 +90,34 @@ export function deriveRoundDigit(
     throw new Error("Invalid movement index.");
   }
 
-  const value = deriveRoundRandom(
-    seed,
-    roundId,
-    asset,
-    movementIndex - 1
-  );
+  const limit =
+    Math.floor(0x100000000 / 10) * 10;
 
-  return Math.min(9, Math.floor(value * 10));
+  for (let attempt = 0; ; attempt++) {
+    const digest = createHmac(
+      "sha256",
+      Buffer.from(seed, "hex")
+    )
+      .update(
+        `${roundId}:${asset}:${movementIndex - 1}:${attempt}`,
+        "utf8"
+      )
+      .digest();
+
+    const value = digest.readUInt32BE(0);
+
+    if (value < limit) {
+      return value % 10;
+    }
+  }
 }
+
 /**
  * Derives the percentage distribution for digits 0–9
- * from exactly 500 reproducible one-second round movements.
+ * from reproducible round movements.
+ *
+ * These are observed percentages, not guaranteed
+ * to be exactly 10% each in every finite round.
  */
 export function deriveRoundDigitPercentages(
   seed: string,
@@ -100,24 +132,26 @@ export function deriveRoundDigitPercentages(
   ) {
     throw new Error("Invalid movement count.");
   }
+
   const counts = Array(10).fill(0);
 
- for (let tick = 0; tick < movementCount; tick++) {
-    const value = deriveRoundRandom(
+  for (let tick = 0; tick < movementCount; tick++) {
+    const digit = deriveRoundDigit(
       seed,
       roundId,
       asset,
-      tick
+      tick + 1
     );
 
-    const digit = Math.min(9, Math.floor(value * 10));
     counts[digit]++;
   }
 
   return counts.map((count, digit) => ({
     digit,
     count,
-   percentage: Number(((count / movementCount) * 100).toFixed(1))
+    percentage: Number(
+      ((count / movementCount) * 100).toFixed(1)
+    )
   }));
 }
 
@@ -136,8 +170,15 @@ export function verifyRoundSeed(
     return false;
   }
 
-  const expected = Buffer.from(commitRoundSeed(seed), "hex");
-  const supplied = Buffer.from(commitment, "hex");
+  const expected = Buffer.from(
+    commitRoundSeed(seed),
+    "hex"
+  );
+
+  const supplied = Buffer.from(
+    commitment,
+    "hex"
+  );
 
   return timingSafeEqual(expected, supplied);
 }
