@@ -157,15 +157,17 @@ const movementUpdates = movements.slice(1).map((movement: any) => ({
       const stakeUSD = stakeKES * usdPerKes;
 
       return NextResponse.json(
-        {
-          tradeId: trade.id,
-          cashOutAmount: Number(cashOutUSD.toFixed(2)),
-          netResult: Number((cashOutUSD - stakeUSD).toFixed(2)),
-          currentDigit,
-          winningNow,
-          simulationOnly: false,
-          quoteType: "INDICATIVE"
-        },
+       {
+  tradeId: trade.id,
+  cashOutAmount: Number(cashOutUSD.toFixed(2)),
+  netResult: Number((cashOutUSD - stakeUSD).toFixed(2)),
+  currentDigit,
+  winningNow,
+  movementUpdates,
+  latestMovementIndex: Number(latestMovement.movement_index),
+  simulationOnly: false,
+  quoteType: "INDICATIVE"
+}
         {
           headers: {
             "Cache-Control": "no-store"
