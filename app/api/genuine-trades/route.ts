@@ -383,6 +383,28 @@ if (previous.rows[0]) {
     alreadyCreated: true
   });
 }
+    // Enforce one active trade across Demo and Real accounts.
+    const activeTrades = await client.query(
+      `SELECT
+         (SELECT COUNT(*) FROM demo_trades
+          WHERE user_id = $1 AND status = 'PENDING')
+         +
+         (SELECT COUNT(*) FROM real_trades
+          WHERE user_id = $1 AND status = 'OPEN')
+         +
+         (SELECT COUNT(*) FROM real_mode_simulated_trades
+          WHERE user_id = $1 AND status = 'OPEN')
+         AS active_count`,
+      [userId]
+    );
+
+    if (Number(activeTrades.rows[0]?.active_count || 0) > 0) {
+      await client.query("ROLLBACK");
+      return error(
+        "You already have an active trade. Close it before opening another.",
+        409
+      );
+    }
 
     const clockResult = await client.query(
       `SELECT epoch_started_at
