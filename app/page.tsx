@@ -3028,10 +3028,22 @@ boxShadow: digit === highestDigit
   .filter((trade) => trade.status === "OPEN")
   .map((trade) => (
         <div className="trade-row" key={trade.id}>
-          <div>
-            <strong>{trade.asset}</strong>
-            <small>{trade.contract_type} · {trade.direction}</small>
-          </div>
+         <div>
+  <strong>{trade.asset}</strong>
+  <small>{trade.contract_type} · {trade.direction}</small>
+  <small>
+    Consecutive Loss: $
+    {Number(trade.consecutive_loss_usd ?? 0).toFixed(2)}
+  </small>
+  <small>
+    Session Net: 
+    {Number(trade.session_net_profit_usd ?? 0) >= 0 ? "+" : "-"}$
+    {Math.abs(Number(trade.session_net_profit_usd ?? 0)).toFixed(2)}
+  </small>
+  <small>
+    Movements: {Number(trade.processed_movement_count ?? 0)}
+  </small>
+</div>
           <div>
            <strong>
   {usdPerKes === null
