@@ -17,6 +17,8 @@ export async function GET(request: NextRequest) {
   try {
     const result = await db.query(`
       SELECT
+        current_user AS database_role,
+        current_database() AS database_name,
         to_regclass('public.palpluss_withdrawals') IS NOT NULL
           AS withdrawals_table_ready,
         to_regclass('public.real_funds_wallets') IS NOT NULL
@@ -25,10 +27,13 @@ export async function GET(request: NextRequest) {
 
     const ready =
       result.rows[0]?.withdrawals_table_ready === true &&
-     result.rows[0]?.real_funds_wallets_table_ready === true;
+      result.rows[0]?.real_funds_wallets_table_ready === true;
+
     return NextResponse.json(
       {
         databaseConnected: true,
+        databaseRole: result.rows[0]?.database_role,
+        databaseName: result.rows[0]?.database_name,
         withdrawalsTableReady:
           result.rows[0]?.withdrawals_table_ready,
         realFundsWalletsTableReady:
