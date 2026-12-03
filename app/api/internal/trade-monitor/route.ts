@@ -75,14 +75,13 @@ export async function POST(request: NextRequest) {
 
     const result = await client.query(
       `SELECT id, user_id, asset, amount, expiry_seconds,
-        created_at, contract_type, contract_prediction,
-        direction, entry_price, entry_digit,
-        auto_mode, stop_loss, profit_target
- FROM demo_trades
- WHERE id = $1
-   AND status = 'PENDING'
-   AND auto_mode = TRUE
- FOR UPDATE`,
+              created_at, contract_type, contract_prediction,
+              direction, entry_price, entry_digit,
+              auto_mode, stop_loss, profit_target
+       FROM demo_trades
+       WHERE id = $1
+         AND status = 'PENDING'
+       FOR UPDATE`,
       [tradeId]
     );
 
@@ -97,21 +96,28 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const stopLoss = Number(trade.stop_loss);
-    const profitTarget = Number(trade.profit_target);
+    const now = Date.now();
+    const createdAt = new Date(trade.created_at).getTime();
+    const expirySeconds = Number(trade.expiry_seconds);
 
     if (
-      !Number.isFinite(stopLoss) ||
-      stopLoss <= 0 ||
-      !Number.isFinite(profitTarget) ||
-      profitTarget <= 0
+      !Number.isFinite(createdAt) ||
+      !Number.isFinite(expirySeconds) ||
+      expirySeconds <= 0
     ) {
-      throw new Error("Invalid AUTO trade limits.");
+      throw new Error("Invalid trade timing data.");
     }
+
+    const elapsedSeconds = (now - createdAt) / 1000;
+
+    const remainingSeconds = Math.max(
+      0,
+      expirySeconds - elapsedSeconds
+    );
 
     const currentPrice = getSimulatedPrice(
       trade.asset,
-      Date.now()
+      now
     );
 
     const currentDigit = getPriceDigit(
@@ -170,44 +176,62 @@ export async function POST(request: NextRequest) {
         throw new Error("Unsupported contract type.");
     }
 
-  const now = Date.now();
+    const quote = getTradeCashOutQuote({
+      stake: Number(trade.amount),
+      contractType: trade.contract_type,
+      direction: prediction,
+      asset: trade.asset,
+      entryPrice: Number(trade.entry_price),
+      currentPrice,
+      winningNow,
+      entryDigit:
+        trade.entry_digit == null
+          ? null
+          : Number(trade.entry_digit),
+      currentDigit,
+      remainingSeconds
+    });
 
-const elapsedSeconds =
-  (now - new Date(trade.created_at).getTime()) / 1000;
+    const expiryReached =
+      elapsedSeconds >= expirySeconds;
 
-const remainingSeconds = Math.max(
-  0,
-  Number(trade.expiry_seconds) - elapsedSeconds
-);
+    let stopReached = false;
+    let targetReached = false;
 
-const quote = getTradeCashOutQuote({
-  stake: Number(trade.amount),
-  contractType: trade.contract_type,
-  direction: prediction,
-  asset: trade.asset,
-  entryPrice: Number(trade.entry_price),
-  currentPrice,
-  winningNow,
-  entryDigit:
-    trade.entry_digit == null ? null : Number(trade.entry_digit),
-  currentDigit,
-  remainingSeconds,
-});
+    if (trade.auto_mode) {
+      const stopLoss = Number(trade.stop_loss);
+      const profitTarget = Number(trade.profit_target);
 
-    const stopReached = quote.netResult <= -stopLoss;
-    const targetReached = quote.netResult >= profitTarget;
+      if (
+        !Number.isFinite(stopLoss) ||
+        stopLoss <= 0 ||
+        !Number.isFinite(profitTarget) ||
+        profitTarget <= 0
+      ) {
+        throw new Error("Invalid AUTO trade limits.");
+      }
 
-    if (!stopReached && !targetReached) {
+      stopReached = quote.netResult <= -stopLoss;
+      targetReached = quote.netResult >= profitTarget;
+    }
+
+    if (!expiryReached && !stopReached && !targetReached) {
       await client.query("COMMIT");
 
       return NextResponse.json({ active: true });
     }
 
+    const closeReason = stopReached
+      ? "STOP_LOSS"
+      : targetReached
+        ? "PROFIT_TARGET"
+        : "EXPIRY";
+
     const updated = await client.query(
       `UPDATE demo_trades
        SET status = CASE
            WHEN $2::numeric >= 0 THEN 'WON'
-             ELSE 'LOST'
+           ELSE 'LOST'
            END,
            simulated_result = $2,
            expiry_price = $3,
@@ -250,9 +274,7 @@ const quote = getTradeCashOutQuote({
       [
         trade.user_id,
         credit,
-        stopReached
-          ? "AUTO trade closed - Stop Loss reached"
-          : "AUTO trade closed - Profit Target reached"
+        `Demo trade closed - ${closeReason}`
       ]
     );
 
@@ -260,7 +282,9 @@ const quote = getTradeCashOutQuote({
 
     return NextResponse.json({
       active: false,
-      status: stopReached ? "STOP_LOSS" : "PROFIT_TARGET"
+      status: closeReason,
+      result: quote.netResult,
+      cashOutAmount: Number(credit)
     });
   } catch (error) {
     await client.query("ROLLBACK");
