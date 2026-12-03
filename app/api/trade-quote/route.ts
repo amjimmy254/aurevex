@@ -81,7 +81,6 @@ try {
      ON m.round_id = r.id
    WHERE r.id = $1
      AND r.asset = $2
-     AND r.status = 'ACTIVE'
      AND m.movement_index >= $3
      AND m.movement_index <= r.movement_count
    ORDER BY m.movement_index ASC`,
