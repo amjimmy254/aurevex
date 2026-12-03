@@ -527,6 +527,7 @@ const [palplussPhone, setPalplussPhone] = useState("");
 const [palplussLoading, setPalplussLoading] = useState(false);
 const [palplussMessage, setPalplussMessage] = useState("");
 const [palplussRequestKey, setPalplussRequestKey] = useState("");
+  const demoResetThisPageRef = useRef(false);
   const depositStatusPollingRef = useRef(false);
   const pendingDepositReconcileRef = useRef(false);
 const [scanResults, setScanResults] = useState<Array<{
@@ -2109,7 +2110,32 @@ let path = `M ${points[0].x},${points[0].y}`;
   </button>
 
   <button
-   onClick={() => {
+   onClick={async () => {
+  if (!demoResetThisPageRef.current) {
+    try {
+      const response = await fetch("/api/demo/reset", {
+        method: "POST",
+        cache: "no-store"
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Could not reset Demo.");
+      }
+
+      demoResetThisPageRef.current = true;
+      setWalletBalance(2000);
+      setTrades([]);
+      setWalletTransactions([]);
+      setActiveEvenOddTrade(null);
+      setWalletError("");
+    } catch (error: any) {
+      setWalletError(error.message || "Demo reset failed.");
+      return;
+    }
+  }
+
   setAccountMode("DEMO");
   setActiveTab("TRADE");
 }}
