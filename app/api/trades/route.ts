@@ -649,10 +649,8 @@ return NextResponse.json({
 
   await client.query("COMMIT");
 
-    // Start monitoring for AUTO Demo trades.
-    if (autoMode) {
-      await start(monitorTrade, [result.rows[0].id, "DEMO"]);
-    }
+  // Monitor every DEMO trade until expiry or automatic limits.
+await start(monitorTrade, [result.rows[0].id, "DEMO"]);
 
     return NextResponse.json(
       {
