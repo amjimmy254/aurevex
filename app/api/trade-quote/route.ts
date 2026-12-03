@@ -42,16 +42,19 @@ export async function GET(request: NextRequest) {
 try {
     if (mode === "REAL") {
       const tradeResult = await db.query(
-        `SELECT
-           id,
-           asset,
-           contract_type,
-           direction,
-           contract_prediction,
-           amount,
-           multiplier,
-           usd_per_kes,
-           selected_digit
+       SELECT
+  id,
+  asset,
+  contract_type,
+  direction,
+  contract_prediction,
+  amount,
+  multiplier,
+  usd_per_kes,
+  selected_digit,
+  entry_digit,
+  round_id,
+  entry_movement_index
          FROM public.real_trades
          WHERE id = $1
            AND user_id = $2
@@ -69,33 +72,42 @@ try {
         );
       }
 
-      const movementResult = await db.query(
-        `SELECT
-           r.id AS round_id,
-           r.movement_count,
-           m.digit
-         FROM public.market_rounds r
-         JOIN public.market_round_movements m
-           ON m.round_id = r.id
-          AND m.movement_index = r.movement_count
-         WHERE r.asset = $1
-           AND r.status = 'ACTIVE'
-           AND r.movement_count >= 1
-         ORDER BY r.starts_at DESC
-         LIMIT 1`,
-        [trade.asset]
-      );
+     const movementResult = await db.query(
+  `SELECT
+     m.movement_index,
+     m.digit
+   FROM public.market_rounds r
+   JOIN public.market_round_movements m
+     ON m.round_id = r.id
+   WHERE r.id = $1
+     AND r.asset = $2
+     AND r.status = 'ACTIVE'
+     AND m.movement_index >= $3
+     AND m.movement_index <= r.movement_count
+   ORDER BY m.movement_index ASC`,
+  [
+    trade.round_id,
+    trade.asset,
+    Number(trade.entry_movement_index)
+  ]
+);
 
-      const movement = movementResult.rows[0];
+const movements = movementResult.rows;
 
-      if (!movement) {
-        return NextResponse.json(
-          { error: "No current market movement is available." },
-          { status: 409 }
-        );
-      }
+if (movements.length === 0) {
+  return NextResponse.json(
+    { error: "No market movements are available for this trade." },
+    { status: 409 }
+  );
+}
 
-      const currentDigit = Number(movement.digit);
+const latestMovement = movements[movements.length - 1];
+const currentDigit = Number(latestMovement.digit);
+
+const movementUpdates = movements.slice(1).map((movement: any) => ({
+  movementIndex: Number(movement.movement_index),
+  digit: Number(movement.digit)
+}));
       const selectedDigit = Number(trade.selected_digit);
       const prediction =
         trade.contract_prediction || trade.direction;
