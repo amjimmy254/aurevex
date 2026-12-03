@@ -96,45 +96,76 @@ const [realChartPrice, setRealChartPrice] = useState<number | null>(null);
   const [marketError, setMarketError] = useState("");
   const [marketLoading, setMarketLoading] = useState(true);
 
-
 useEffect(() => {
   let cancelled = false;
   let initialized = false;
- let latestPrice: number | null = null;
-let pendingChartPrune = 0;
+  let latestPrice: number | null = null;
+  let pendingChartPrune = 0;
   let roundSyncInFlight = false;
 
-async function syncPublishedRound() {
-  if (roundSyncInFlight || cancelled) return;
+  const priceDigits =
+    asset === "USD/JPY"
+      ? 3
+      : ["EUR/USD", "GBP/USD"].includes(asset)
+        ? 5
+        : 2;
 
-  roundSyncInFlight = true;
-
-  try {
-    const response = await fetch("/api/rounds/sync", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ asset }),
-      cache: "no-store",
-    });
-
-    if (!response.ok) {
-      const result = await response.json().catch(() => ({}));
-      console.error(
-        "Published round synchronisation failed:",
-        result.error || response.status
-      );
+  function applyRecordedDigit(
+    value: number,
+    digit: number | null
+  ): number {
+    if (
+      digit === null ||
+      !Number.isInteger(digit) ||
+      digit < 0 ||
+      digit > 9
+    ) {
+      return value;
     }
-  } catch (error) {
-    console.error("Published round synchronisation error:", error);
-  } finally {
-    roundSyncInFlight = false;
+
+    const formatted = value.toFixed(priceDigits);
+    const adjusted =
+      formatted.slice(0, -1) + String(digit);
+
+    return Number(adjusted);
   }
-}
+
+  async function syncPublishedRound() {
+    if (roundSyncInFlight || cancelled) return;
+
+    roundSyncInFlight = true;
+
+    try {
+      const response = await fetch("/api/rounds/sync", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ asset }),
+        cache: "no-store",
+      });
+
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+
+        console.error(
+          "Published round synchronisation failed:",
+          result.error || response.status
+        );
+      }
+    } catch (error) {
+      console.error(
+        "Published round synchronisation error:",
+        error
+      );
+    } finally {
+      roundSyncInFlight = false;
+    }
+  }
 
   marketRoundCountRef.current = 0;
-digitPointCountRef.current = 0;
+  digitPointCountRef.current = 0;
+
   chartPointTimesRef.current = [];
   realChartPointTimesRef.current = [];
 
@@ -158,12 +189,29 @@ digitPointCountRef.current = 0;
         !Array.isArray(data.points) ||
         !Number.isFinite(Number(data.price))
       ) {
-        throw new Error(data.error || "Simulated market unavailable.");
+        throw new Error(
+          data.error || "Simulated market unavailable."
+        );
       }
 
       if (cancelled) return;
 
       const marketPrice = Number(data.price);
+
+      const recordedDigit =
+        data.latestRecordedDigit !== null &&
+        data.latestRecordedDigit !== undefined &&
+        Number.isInteger(Number(data.latestRecordedDigit)) &&
+        Number(data.latestRecordedDigit) >= 0 &&
+        Number(data.latestRecordedDigit) <= 9
+          ? Number(data.latestRecordedDigit)
+          : null;
+
+      const realMarketPrice = applyRecordedDigit(
+        marketPrice,
+        recordedDigit
+      );
+
       const now = Date.now();
 
       if (!initialized) {
@@ -178,38 +226,69 @@ digitPointCountRef.current = 0;
           .slice(-499);
 
         const times = validPoints
-          .map((point: any) => new Date(point.time).getTime())
+          .map((point: any) =>
+            new Date(point.time).getTime()
+          )
           .slice(-499);
 
         const digits = prices.map((value: number) =>
-          Number(Math.abs(value).toFixed(priceDigits).slice(-1))
+          Number(
+            Math.abs(value).toFixed(priceDigits).slice(-1)
+          )
         );
 
         chartPointTimesRef.current = [...times, now];
         realChartPointTimesRef.current = [...times, now];
 
-       const historyKey = `${asset}:${timeframe}`;
-const savedPrices = marketHistoriesRef.current[historyKey] || [];
+        const historyKey = `${asset}:${timeframe}`;
+        const savedPrices =
+          marketHistoriesRef.current[historyKey] || [];
 
-const initialPrices = savedPrices.length > 0
-  ? [...savedPrices.slice(-499), marketPrice]
-  : [...prices, marketPrice];
+        const initialPrices =
+          savedPrices.length > 0
+            ? [...savedPrices.slice(-499), marketPrice]
+            : [...prices, marketPrice];
+
+        const initialRealPrices = [
+          ...initialPrices.slice(0, -1),
+          realMarketPrice,
+        ];
+
         const initialDigits = [
           ...digits,
-          Number(Math.abs(marketPrice).toFixed(priceDigits).slice(-1))
+          Number(
+            Math.abs(marketPrice)
+              .toFixed(priceDigits)
+              .slice(-1)
+          ),
+        ];
+
+        const initialRealDigits = [
+          ...initialDigits.slice(0, -1),
+          recordedDigit ??
+            Number(
+              Math.abs(marketPrice)
+                .toFixed(priceDigits)
+                .slice(-1)
+            ),
         ];
 
         setChartPoints(initialPrices);
-        setRealChartPoints(initialPrices);
-        marketHistoriesRef.current[`${asset}:${timeframe}`] = initialPrices;
-        setMarketHistories(previous => ({
-  ...previous,
-  [`${asset}:${timeframe}`]: initialPrices
-}));
-        setDigitChartPoints(initialDigits);
-        setRealDigitChartPoints(initialDigits);
-        digitPointCountRef.current = initialDigits.length;
+        setRealChartPoints(initialRealPrices);
 
+        marketHistoriesRef.current[historyKey] =
+          initialPrices;
+
+        setMarketHistories(previous => ({
+          ...previous,
+          [historyKey]: initialPrices,
+        }));
+
+        setDigitChartPoints(initialDigits);
+        setRealDigitChartPoints(initialRealDigits);
+
+        digitPointCountRef.current =
+          initialRealDigits.length;
 
         setPreviousPrice(
           prices[prices.length - 1] ?? marketPrice
@@ -218,66 +297,82 @@ const initialPrices = savedPrices.length > 0
         initialized = true;
       } else {
         const nextDigit = Number(
-          Math.abs(marketPrice).toFixed(priceDigits).slice(-1)
+          Math.abs(marketPrice)
+            .toFixed(priceDigits)
+            .slice(-1)
         );
+
+        const nextRealDigit = recordedDigit ?? nextDigit;
+
         marketRoundCountRef.current += 1;
-digitPointCountRef.current = Math.min(
-  500,
-  digitPointCountRef.current + 1
-);
 
+        digitPointCountRef.current = Math.min(
+          500,
+          digitPointCountRef.current + 1
+        );
 
-chartPointTimesRef.current = [
-  ...chartPointTimesRef.current,
-  now
-];
+        chartPointTimesRef.current = [
+          ...chartPointTimesRef.current,
+          now,
+        ];
 
-realChartPointTimesRef.current = [
-  ...realChartPointTimesRef.current,
-  now
-];
+        realChartPointTimesRef.current = [
+          ...realChartPointTimesRef.current,
+          now,
+        ];
 
         setPreviousPrice(latestPrice);
-const historyKey = `${asset}:${timeframe}`;
-const nextHistory = [
-  ...(marketHistoriesRef.current[historyKey] || []),
-  marketPrice
-].slice(-500);
 
-marketHistoriesRef.current[historyKey] = nextHistory;
+        const historyKey = `${asset}:${timeframe}`;
 
-setMarketHistories(previous => ({
-  ...previous,
-  [historyKey]: nextHistory
-}));
-     setChartPoints((points) => [
-  ...points,
-  marketPrice
-]);
+        const nextHistory = [
+          ...(marketHistoriesRef.current[historyKey] || []),
+          marketPrice,
+        ].slice(-500);
 
-setRealChartPoints((points) => [
-  ...points,
-  marketPrice
-]);
+        marketHistoriesRef.current[historyKey] =
+          nextHistory;
 
-setDigitChartPoints((points) => [
-  ...points,
-  nextDigit
-]);
+        setMarketHistories(previous => ({
+          ...previous,
+          [historyKey]: nextHistory,
+        }));
 
-setRealDigitChartPoints((points) => [
-  ...points,
-  nextDigit
-]);
+        setChartPoints(points => [
+          ...points,
+          marketPrice,
+        ]);
 
-pendingChartPrune += 1;
+        setRealChartPoints(points => [
+          ...points,
+          realMarketPrice,
+        ]);
+
+        setDigitChartPoints(points => [
+          ...points,
+          nextDigit,
+        ]);
+
+        setRealDigitChartPoints(points => [
+          ...points,
+          nextRealDigit,
+        ]);
+
+        pendingChartPrune += 1;
       }
 
       latestPrice = marketPrice;
 
+      // DEMO remains based on the simulated market price.
       setPrice(marketPrice);
-      setRealChartPrice(marketPrice);
-      setLastUpdated(new Date(data.updatedAt).toLocaleTimeString());
+
+      // REAL display uses the latest recorded round digit.
+      setRealChartPrice(realMarketPrice);
+
+      setLastUpdated(
+        new Date(data.updatedAt).toLocaleTimeString()
+      );
+
       setMarketError("");
       setMarketLoading(false);
     } catch (error) {
@@ -287,42 +382,54 @@ pendingChartPrune += 1;
             ? error.message
             : "Simulated market unavailable."
         );
+
         setMarketLoading(false);
       }
     }
   }
 
-void loadSimulatedMarket();
-void syncPublishedRound();
-
-const interval = setInterval(() => {
   void loadSimulatedMarket();
   void syncPublishedRound();
-}, 1000);
+
+  const interval = setInterval(() => {
+    void loadSimulatedMarket();
+    void syncPublishedRound();
+  }, 1000);
+
   const pruneInterval = setInterval(() => {
-  const removeCount = pendingChartPrune;
-  pendingChartPrune = 0;
+    const removeCount = pendingChartPrune;
+    pendingChartPrune = 0;
 
-  if (removeCount <= 0) return;
+    if (removeCount <= 0) return;
 
-  chartPointTimesRef.current =
-    chartPointTimesRef.current.slice(removeCount);
+    chartPointTimesRef.current =
+      chartPointTimesRef.current.slice(removeCount);
 
-  realChartPointTimesRef.current =
-    realChartPointTimesRef.current.slice(removeCount);
+    realChartPointTimesRef.current =
+      realChartPointTimesRef.current.slice(removeCount);
 
-  setChartPoints(points => points.slice(removeCount));
-  setRealChartPoints(points => points.slice(removeCount));
+    setChartPoints(points =>
+      points.slice(removeCount)
+    );
 
-  setDigitChartPoints(points => points.slice(removeCount));
-  setRealDigitChartPoints(points => points.slice(removeCount));
-}, 1000);
+    setRealChartPoints(points =>
+      points.slice(removeCount)
+    );
 
- return () => {
-  cancelled = true;
-  clearInterval(interval);
-  clearInterval(pruneInterval);
-};
+    setDigitChartPoints(points =>
+      points.slice(removeCount)
+    );
+
+    setRealDigitChartPoints(points =>
+      points.slice(removeCount)
+    );
+  }, 1000);
+
+  return () => {
+    cancelled = true;
+    clearInterval(interval);
+    clearInterval(pruneInterval);
+  };
 }, [asset, timeframe]);
  useEffect(() => {
   setPublishedDigitStats(
