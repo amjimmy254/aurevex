@@ -60,25 +60,19 @@ function getDemoCashOutQuote(
   now: number
 ) {
   const stake = Number(trade.amount);
-
   if (!Number.isFinite(stake) || stake <= 0) {
     throw new Error("Invalid trade data.");
   }
-
   const currentPrice = getSimulatedPrice(trade.asset, now);
   const currentDigit = getPriceDigit(trade.asset, currentPrice);
   const prediction = trade.contract_prediction || trade.direction;
-
   let winningNow = false;
-
   switch (trade.contract_type) {
     case "DIRECTIONAL": {
       const entry = Number(trade.entry_price);
-
       if (!Number.isFinite(entry)) {
         throw new Error("Invalid entry price.");
       }
-
       winningNow =
         prediction === "CALL"
           ? currentPrice > entry
@@ -87,7 +81,6 @@ function getDemoCashOutQuote(
             : false;
       break;
     }
-
     case "EVEN_ODD":
       winningNow =
         prediction === "EVEN"
@@ -96,12 +89,10 @@ function getDemoCashOutQuote(
             ? currentDigit % 2 !== 0
             : false;
       break;
-
     case "OVER_UNDER":
       if (trade.entry_digit === null) {
         throw new Error("Missing selected digit.");
       }
-
       winningNow =
         prediction === "OVER"
           ? currentDigit > trade.entry_digit
@@ -109,12 +100,10 @@ function getDemoCashOutQuote(
             ? currentDigit < trade.entry_digit
             : false;
       break;
-
     case "MATCHES_DIFFERS":
       if (trade.entry_digit === null) {
         throw new Error("Missing selected digit.");
       }
-
       winningNow =
         prediction === "MATCHES"
           ? currentDigit === trade.entry_digit
@@ -123,34 +112,39 @@ function getDemoCashOutQuote(
             : false;
       break;
   }
-
   const elapsedSeconds =
-  (now - new Date(trade.created_at).getTime()) / 1000;
-
-const remainingSeconds = Math.max(
-  0,
-  Number(trade.expiry_seconds) - elapsedSeconds
-);
-
-const quote = getTradeCashOutQuote({
-  stake,
-  contractType: trade.contract_type,
-  direction: prediction,
-  asset: trade.asset,
-  entryPrice: Number(trade.entry_price),
-  currentPrice,
-  winningNow,
-  entryDigit:
-    trade.entry_digit == null ? null : Number(trade.entry_digit),
-  currentDigit,
-  remainingSeconds,
-});
-
+    (now - new Date(trade.created_at).getTime()) / 1000;
+  const remainingSeconds = Math.max(
+    0,
+    Number(trade.expiry_seconds) - elapsedSeconds
+  );
+  const quote = getTradeCashOutQuote({
+    stake,
+    contractType: trade.contract_type,
+    direction: prediction,
+    asset: trade.asset,
+    entryPrice: Number(trade.entry_price),
+    currentPrice,
+    winningNow,
+    entryDigit:
+      trade.entry_digit == null ? null : Number(trade.entry_digit),
+    currentDigit,
+    remainingSeconds,
+  });
+  const cashOutAmount =
+    trade.contract_type === "EVEN_ODD"
+      ? winningNow
+        ? Number((stake * PAYOUT).toFixed(2))
+        : 0
+      : quote.cashOutAmount;
+  const netResult = Number(
+    (cashOutAmount - stake).toFixed(2)
+  );
   return {
     currentPrice,
     currentDigit,
-    cashOutAmount: quote.cashOutAmount,
-    netResult: quote.netResult,
+    cashOutAmount,
+    netResult,
   };
 }
 async function settleAutoTrades(userId: string) {
