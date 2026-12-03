@@ -71,24 +71,28 @@ try {
           { status: 404 }
         );
       }
-
-     const movementResult = await db.query(
+const movementResult = await db.query(
   `SELECT
+     r.id AS round_id,
+     r.starts_at,
      m.movement_index,
      m.digit
-   FROM public.market_rounds r
+   FROM public.market_rounds entry_round
+   JOIN public.market_rounds r
+     ON r.asset = entry_round.asset
+    AND r.starts_at >= entry_round.starts_at
    JOIN public.market_round_movements m
      ON m.round_id = r.id
-   WHERE r.id = $1
-     AND r.asset = $2
-     AND m.movement_index >= $3
-     AND m.movement_index <= r.movement_count
-   ORDER BY m.movement_index ASC`,
-  [
-    trade.round_id,
-    trade.asset,
-    Number(trade.entry_movement_index)
-  ]
+   WHERE entry_round.id = $1
+     AND (
+       (
+         r.id = entry_round.id
+         AND m.movement_index > $2
+       )
+       OR r.starts_at > entry_round.starts_at
+     )
+   ORDER BY r.starts_at ASC, m.movement_index ASC`,
+  [trade.round_id, Number(trade.entry_movement_index)]
 );
 
 const movements = movementResult.rows;
@@ -103,7 +107,8 @@ if (movements.length === 0) {
 const latestMovement = movements[movements.length - 1];
 const currentDigit = Number(latestMovement.digit);
 
-const movementUpdates = movements.slice(1).map((movement: any) => ({
+const movementUpdates = movements.map((movement: any) => ({
+  roundId: movement.round_id,
   movementIndex: Number(movement.movement_index),
   digit: Number(movement.digit)
 }));
