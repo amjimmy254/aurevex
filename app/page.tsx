@@ -455,12 +455,18 @@ useEffect(() => {
 
       const data = await response.json();
 
-      if (cancelled || !Array.isArray(data.digitPercentages)) return;
+     const round = data.round;
+
+if (
+  cancelled ||
+  !round ||
+  !Array.isArray(round.digitPercentages)
+) return;
 
       const stats = Array.from({ length: 10 }, (_, digit) => {
-        const item = data.digitPercentages.find(
-          (entry: any) => Number(entry.digit) === digit
-        );
+        const item = round.digitPercentages.find(
+  (entry: any) => Number(entry.digit) === digit
+);
 
         return {
           digit,
