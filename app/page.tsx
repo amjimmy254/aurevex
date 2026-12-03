@@ -2667,19 +2667,26 @@ boxShadow: digit === highestDigit
 >
   {activeCashOutTrade &&
   liveTradeQuote?.tradeId === String(activeCashOutTrade.id) ? (
-    <>
-      <span>
-        {liveTradeQuote.winningNow === true
-          ? "WINNING"
-          : liveTradeQuote.winningNow === false
-            ? "LOSING"
-            : "CHECKING..."}
-      </span>
-      <span>
-        CASH OUT: $
-        {Number(liveTradeQuote.cashOutAmount).toFixed(2)}
-      </span>
-    </>
+  <>
+  <span>
+    {liveTradeQuote.winningNow === true
+      ? "WINNING"
+      : liveTradeQuote.winningNow === false
+        ? "LOSING"
+        : "CHECKING..."}
+  </span>
+
+  <span>
+    LIVE P/L:{" "}
+    {Number(liveTradeQuote.netResult) >= 0 ? "+" : "-"}$
+    {Math.abs(Number(liveTradeQuote.netResult)).toFixed(2)}
+  </span>
+
+  <span>
+    CASH OUT: $
+    {Number(liveTradeQuote.cashOutAmount).toFixed(2)}
+  </span>
+</>
   ) : activeCashOutTrade ? (
     <span>CHECKING TRADE...</span>
   ) : latestTradeResult ? (
