@@ -177,20 +177,33 @@ export async function POST(request: NextRequest) {
     }
 
     const quote = getTradeCashOutQuote({
-      stake: Number(trade.amount),
-      contractType: trade.contract_type,
-      direction: prediction,
-      asset: trade.asset,
-      entryPrice: Number(trade.entry_price),
-      currentPrice,
-      winningNow,
-      entryDigit:
-        trade.entry_digit == null
-          ? null
-          : Number(trade.entry_digit),
-      currentDigit,
-      remainingSeconds
-    });
+  stake: Number(trade.amount),
+  contractType: trade.contract_type,
+  direction: prediction,
+  asset: trade.asset,
+  entryPrice: Number(trade.entry_price),
+  currentPrice,
+  winningNow,
+  entryDigit:
+    trade.entry_digit == null
+      ? null
+      : Number(trade.entry_digit),
+  currentDigit,
+  remainingSeconds
+});
+
+const stake = Number(trade.amount);
+
+const finalCashOutAmount =
+  trade.contract_type === "EVEN_ODD"
+    ? winningNow
+      ? Number((stake * 1.95).toFixed(2))
+      : 0
+    : quote.cashOutAmount;
+
+const finalNetResult = Number(
+  (finalCashOutAmount - stake).toFixed(2)
+);
 
     const expiryReached =
       elapsedSeconds >= expirySeconds;
