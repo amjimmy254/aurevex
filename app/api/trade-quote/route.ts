@@ -42,26 +42,26 @@ export async function GET(request: NextRequest) {
 try {
     if (mode === "REAL") {
       const tradeResult = await db.query(
-       SELECT
-  id,
-  asset,
-  contract_type,
-  direction,
-  contract_prediction,
-  amount,
-  multiplier,
-  usd_per_kes,
-  selected_digit,
-  entry_digit,
-  round_id,
-  entry_movement_index
-         FROM public.real_trades
-         WHERE id = $1
-           AND user_id = $2
-           AND status = 'OPEN'
-         LIMIT 1`,
-        [tradeId, userId]
-      );
+  `SELECT
+     id,
+     asset,
+     contract_type,
+     direction,
+     contract_prediction,
+     amount,
+     multiplier,
+     usd_per_kes,
+     selected_digit,
+     entry_digit,
+     round_id,
+     entry_movement_index
+   FROM public.real_trades
+   WHERE id = $1
+     AND user_id = $2
+     AND status = 'OPEN'
+   LIMIT 1`,
+  [tradeId, userId]
+);
 
       const trade = tradeResult.rows[0];
 
