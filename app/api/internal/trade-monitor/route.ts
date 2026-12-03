@@ -1,33 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
-
 import { db } from "@/lib/db";
 import {
   getAssetDecimals,
   getSimulatedPrice,
   getTradeCashOutQuote
 } from "@/lib/market-data";
-
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
 function authorized(request: NextRequest) {
   const secret = process.env.AUREVEX_TRADE_MONITOR_SECRET;
   const supplied = request.headers
     .get("authorization")
     ?.replace(/^Bearer\s+/i, "");
-
   if (!secret || !supplied) return false;
-
   const expectedBuffer = Buffer.from(secret);
   const suppliedBuffer = Buffer.from(supplied);
-
   return (
     expectedBuffer.length === suppliedBuffer.length &&
     timingSafeEqual(expectedBuffer, suppliedBuffer)
   );
 }
-
 function getPriceDigit(asset: string, price: number) {
   return Number(
     price.toFixed(getAssetDecimals(asset))
@@ -35,7 +28,6 @@ function getPriceDigit(asset: string, price: number) {
       .slice(-1)
   );
 }
-
 export async function POST(request: NextRequest) {
   if (!authorized(request)) {
     return NextResponse.json(
@@ -43,9 +35,7 @@ export async function POST(request: NextRequest) {
       { status: 401 }
     );
   }
-
   let body: { tradeId?: string; mode?: string };
-
   try {
     body = await request.json();
   } catch {
@@ -54,9 +44,7 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
-
   const tradeId = String(body.tradeId || "").trim();
-
   if (
     !tradeId ||
     body.mode !== "DEMO" ||
@@ -67,12 +55,9 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
-
   const client = await db.connect();
-
   try {
     await client.query("BEGIN");
-
     const result = await client.query(
       `SELECT id, user_id, asset, amount, expiry_seconds,
               created_at, contract_type, contract_prediction,
@@ -84,22 +69,17 @@ export async function POST(request: NextRequest) {
        FOR UPDATE`,
       [tradeId]
     );
-
     const trade = result.rows[0];
-
     if (!trade) {
       await client.query("COMMIT");
-
       return NextResponse.json({
         active: false,
         status: "CLOSED"
       });
     }
-
     const now = Date.now();
     const createdAt = new Date(trade.created_at).getTime();
     const expirySeconds = Number(trade.expiry_seconds);
-
     if (
       !Number.isFinite(createdAt) ||
       !Number.isFinite(expirySeconds) ||
@@ -107,33 +87,25 @@ export async function POST(request: NextRequest) {
     ) {
       throw new Error("Invalid trade timing data.");
     }
-
     const elapsedSeconds = (now - createdAt) / 1000;
-
     const remainingSeconds = Math.max(
       0,
       expirySeconds - elapsedSeconds
     );
-
     const currentPrice = getSimulatedPrice(
       trade.asset,
       now
     );
-
     const currentDigit = getPriceDigit(
       trade.asset,
       currentPrice
     );
-
     const prediction =
       trade.contract_prediction || trade.direction;
-
     let winningNow = false;
-
     switch (trade.contract_type) {
       case "DIRECTIONAL": {
         const entry = Number(trade.entry_price);
-
         winningNow =
           prediction === "CALL"
             ? currentPrice > entry
@@ -142,7 +114,6 @@ export async function POST(request: NextRequest) {
               : false;
         break;
       }
-
       case "EVEN_ODD":
         winningNow =
           prediction === "EVEN"
@@ -151,7 +122,6 @@ export async function POST(request: NextRequest) {
               ? currentDigit % 2 !== 0
               : false;
         break;
-
       case "OVER_UNDER":
         winningNow =
           trade.entry_digit !== null &&
@@ -161,7 +131,6 @@ export async function POST(request: NextRequest) {
               ? currentDigit < Number(trade.entry_digit)
               : false);
         break;
-
       case "MATCHES_DIFFERS":
         winningNow =
           trade.entry_digit !== null &&
@@ -171,50 +140,41 @@ export async function POST(request: NextRequest) {
               ? currentDigit !== Number(trade.entry_digit)
               : false);
         break;
-
       default:
         throw new Error("Unsupported contract type.");
     }
-
     const quote = getTradeCashOutQuote({
-  stake: Number(trade.amount),
-  contractType: trade.contract_type,
-  direction: prediction,
-  asset: trade.asset,
-  entryPrice: Number(trade.entry_price),
-  currentPrice,
-  winningNow,
-  entryDigit:
-    trade.entry_digit == null
-      ? null
-      : Number(trade.entry_digit),
-  currentDigit,
-  remainingSeconds
-});
-
-const stake = Number(trade.amount);
-
-const finalCashOutAmount =
-  trade.contract_type === "EVEN_ODD"
-    ? winningNow
-      ? Number((stake * 1.95).toFixed(2))
-      : 0
-    : quote.cashOutAmount;
-
-const finalNetResult = Number(
-  (finalCashOutAmount - stake).toFixed(2)
-);
-
+      stake: Number(trade.amount),
+      contractType: trade.contract_type,
+      direction: prediction,
+      asset: trade.asset,
+      entryPrice: Number(trade.entry_price),
+      currentPrice,
+      winningNow,
+      entryDigit:
+        trade.entry_digit == null
+          ? null
+          : Number(trade.entry_digit),
+      currentDigit,
+      remainingSeconds
+    });
+    const stake = Number(trade.amount);
+    const finalCashOutAmount =
+      trade.contract_type === "EVEN_ODD"
+        ? winningNow
+          ? Number((stake * 1.95).toFixed(2))
+          : 0
+        : quote.cashOutAmount;
+    const finalNetResult = Number(
+      (finalCashOutAmount - stake).toFixed(2)
+    );
     const expiryReached =
       elapsedSeconds >= expirySeconds;
-
     let stopReached = false;
     let targetReached = false;
-
     if (trade.auto_mode) {
       const stopLoss = Number(trade.stop_loss);
       const profitTarget = Number(trade.profit_target);
-
       if (
         !Number.isFinite(stopLoss) ||
         stopLoss <= 0 ||
@@ -223,23 +183,18 @@ const finalNetResult = Number(
       ) {
         throw new Error("Invalid AUTO trade limits.");
       }
-
-      stopReached = quote.netResult <= -stopLoss;
-      targetReached = quote.netResult >= profitTarget;
+      stopReached = finalNetResult <= -stopLoss;
+      targetReached = finalNetResult >= profitTarget;
     }
-
     if (!expiryReached && !stopReached && !targetReached) {
       await client.query("COMMIT");
-
       return NextResponse.json({ active: true });
     }
-
     const closeReason = stopReached
       ? "STOP_LOSS"
       : targetReached
         ? "PROFIT_TARGET"
         : "EXPIRY";
-
     const updated = await client.query(
       `UPDATE demo_trades
        SET status = CASE
@@ -255,18 +210,15 @@ const finalNetResult = Number(
        RETURNING id`,
       [
         trade.id,
-        quote.netResult.toFixed(2),
+        finalNetResult.toFixed(2),
         currentPrice,
         currentDigit
       ]
     );
-
     if (updated.rowCount !== 1) {
       throw new Error("Trade settlement was not confirmed.");
     }
-
-    const credit = quote.cashOutAmount.toFixed(2);
-
+    const credit = finalCashOutAmount.toFixed(2);
     const wallet = await client.query(
       `UPDATE demo_wallets
        SET virtual_balance = virtual_balance + $2,
@@ -275,11 +227,9 @@ const finalNetResult = Number(
        RETURNING virtual_balance`,
       [trade.user_id, credit]
     );
-
     if (!wallet.rows[0]) {
       throw new Error("Demo wallet not found.");
     }
-
     await client.query(
       `INSERT INTO demo_transactions
        (user_id, wallet_type, transaction_type, amount, note)
@@ -290,19 +240,16 @@ const finalNetResult = Number(
         `Demo trade closed - ${closeReason}`
       ]
     );
-
     await client.query("COMMIT");
-
     return NextResponse.json({
       active: false,
       status: closeReason,
-      result: quote.netResult,
+      result: finalNetResult,
       cashOutAmount: Number(credit)
     });
   } catch (error) {
     await client.query("ROLLBACK");
     console.error("Internal trade monitor error:", error);
-
     return NextResponse.json(
       { error: "Trade monitoring failed." },
       { status: 500 }
