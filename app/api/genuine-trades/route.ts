@@ -293,28 +293,66 @@ if (
       [userId]
     );
 
-    const previous = await client.query(
-      `SELECT id, user_id, asset, contract_type, direction,
-              amount, currency, expiry_seconds, status, created_at
-       FROM public.real_trades
-       WHERE idempotency_key = $1
-       LIMIT 1`,
-      [idempotencyKey]
+   const previous = await client.query(
+  `SELECT
+     id,
+     user_id,
+     asset,
+     contract_type,
+     direction,
+     amount,
+     currency,
+     expiry_seconds,
+     status,
+     created_at,
+     selected_digit,
+     stop_loss_usd,
+     profit_target_usd,
+     metadata
+   FROM public.real_trades
+   WHERE idempotency_key = $1
+   LIMIT 1`,
+  [idempotencyKey]
+);
+
+if (previous.rows[0]) {
+  const existing = previous.rows[0];
+
+  if (existing.user_id !== userId) {
+    await client.query("ROLLBACK");
+    return error("Idempotency key already used.", 409);
+  }
+
+  const metadata =
+    typeof existing.metadata === "string"
+      ? JSON.parse(existing.metadata)
+      : existing.metadata || {};
+
+  const sameRequest =
+    existing.asset === asset &&
+    existing.contract_type === contractType &&
+    existing.direction === prediction &&
+    Number(metadata.amountUSD) === amountUSD &&
+    Number(existing.selected_digit ?? -1) ===
+      Number(selectedDigit ?? -1) &&
+    Number(existing.stop_loss_usd) === stopLossUSD &&
+    Number(existing.profit_target_usd) === profitTargetUSD;
+
+  if (!sameRequest) {
+    await client.query("ROLLBACK");
+    return error(
+      "This idempotency key was already used for a different trade request.",
+      409
     );
+  }
 
-    if (previous.rows[0]) {
-      if (previous.rows[0].user_id !== userId) {
-        await client.query("ROLLBACK");
-        return error("Idempotency key already used.", 409);
-      }
+  await client.query("COMMIT");
 
-      await client.query("COMMIT");
-
-      return NextResponse.json({
-        trade: previous.rows[0],
-        alreadyCreated: true
-      });
-    }
+  return NextResponse.json({
+    trade: existing,
+    alreadyCreated: true
+  });
+}
 
     const clockResult = await client.query(
       `SELECT epoch_started_at
