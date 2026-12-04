@@ -672,8 +672,14 @@ JSON.stringify({
 
     await client.query("COMMIT");
 
-    // Keep the REAL session running and settling even after the browser closes.
-    await start(monitorTrade, [tradeId, "REAL"]);
+    // The committed trade is valid even if workflow startup is temporarily
+    // unavailable. The round scheduler and authenticated market sync remain
+    // settlement fallbacks; never report an opened trade as failed here.
+    try {
+      await start(monitorTrade, [tradeId, "REAL"]);
+    } catch (monitorError) {
+      console.error("REAL trade monitor workflow did not start:", monitorError);
+    }
 
     return NextResponse.json(
       {
