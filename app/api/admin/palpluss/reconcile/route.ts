@@ -149,7 +149,11 @@ export async function GET(request: NextRequest) {
         `SELECT
            w.id,
            t.source_reference AS reference,
-           w.amount_cents,
+           COALESCE(w.net_amount_cents, w.amount_cents) AS amount_cents,
+           w.amount_cents AS gross_amount_cents,
+           w.fee_cents,
+           w.net_amount_cents,
+           w.requested_amount_cents,
            w.destination_phone AS phone,
            w.status,
            t.status AS ledger_status
@@ -225,6 +229,12 @@ export async function GET(request: NextRequest) {
       reference: row.reference,
       localStatus: row.status,
       ledgerStatus: row.ledger_status,
+      grossAmountKES: Number(row.gross_amount_cents) / 100,
+      feeKES: row.fee_cents == null ? null : Number(row.fee_cents) / 100,
+      providerPayoutKES: Number(row.amount_cents) / 100,
+      requestedAmountKES: row.requested_amount_cents == null
+        ? null
+        : Number(row.requested_amount_cents) / 100,
       ...matchTransaction(row, b2c.transactions)
     }));
 
