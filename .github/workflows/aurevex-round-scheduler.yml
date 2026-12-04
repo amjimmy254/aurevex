@@ -2,7 +2,7 @@ name: AUREVEX Round Scheduler
 
 on:
   schedule:
-    - cron: "2-57/5 * * * *"
+    - cron: "* * * * *"
   workflow_dispatch:
 
 concurrency:
