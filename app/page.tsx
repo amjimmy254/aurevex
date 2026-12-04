@@ -2804,77 +2804,86 @@ boxShadow: digit === highestDigit
 ) : (
             <>
                                     
-              {contract === "EVEN_ODD" && (
-                <>
-               
+             {contract === "EVEN_ODD" && (
+  <div className="direction-grid even-odd-grid">
+    <button
+      type="button"
+      className={
+        isAutoStopButton("EVEN_ODD", "EVEN")
+          ? "direction even auto-stop"
+          : isPendingOption("EVEN_ODD", "EVEN")
+            ? "direction even pending"
+            : isSelectedOption("EVEN_ODD", "EVEN")
+              ? "direction even selected"
+              : "direction even"
+      }
+      onClick={() => handleTradeButtonClick("EVEN_ODD", "EVEN")}
+      disabled={loading && !autoTrading}
+    >
+      EVEN
+      <small>${(Number(amount || 0) * 1.95).toFixed(2)}</small>
+    </button>
 
-                  <div className="direction-grid even-odd-grid">
-                   <button
-  className={
-    isAutoStopButton("EVEN_ODD", "EVEN")
-      ? "direction even auto-stop"
-      : isPendingOption("EVEN_ODD", "EVEN")
-        ? "direction even pending"
-        : "direction even"
-  }
-  onClick={() => handleTradeButtonClick("EVEN_ODD", "EVEN")}
- disabled={loading && !autoTrading}
->
-  EVEN
-  <small>${(Number(amount || 0) * 1.95).toFixed(2)}</small>
-</button>
+    <button
+      type="button"
+      className={
+        isAutoStopButton("EVEN_ODD", "ODD")
+          ? "direction odd auto-stop"
+          : isPendingOption("EVEN_ODD", "ODD")
+            ? "direction odd pending"
+            : isSelectedOption("EVEN_ODD", "ODD")
+              ? "direction odd selected"
+              : "direction odd"
+      }
+      onClick={() => handleTradeButtonClick("EVEN_ODD", "ODD")}
+      disabled={loading && !autoTrading}
+    >
+      ODD
+      <small>${(Number(amount || 0) * 1.95).toFixed(2)}</small>
+    </button>
+  </div>
+)}
 
-                   <button
-  className={
-    isAutoStopButton("EVEN_ODD", "ODD")
-      ? "direction odd auto-stop"
-      : isPendingOption("EVEN_ODD", "ODD")
-        ? "direction odd pending"
-        : "direction odd"
-  }
-  onClick={() => handleTradeButtonClick("EVEN_ODD", "ODD")}
- disabled={loading && !autoTrading}
->
-  ODD
-  <small>${(Number(amount || 0) * 1.95).toFixed(2)}</small>
-</button>
-                  </div>
-                </>
-              )}
-
-              {contract === "OVER_UNDER" && (
+{contract === "OVER_UNDER" && (
   <div className="over-under-panel">
     <label>Prediction</label>
 
     <div className="direction-grid">
-    <button
-  className={
-  isAutoStopButton("OVER_UNDER", "OVER")
-    ? "direction over auto-stop"
-    : isPendingOption("OVER_UNDER", "OVER")
-      ? "direction over pending"
-      : "direction over"
-}
-  onClick={() => handleTradeButtonClick("OVER_UNDER", "OVER")}
-  disabled={loading && !autoTrading}
->
- OVER 4
-<small>5, 6, 7, 8, 9 win</small>
-</button>
       <button
-  className={
-  isAutoStopButton("OVER_UNDER", "UNDER")
-    ? "direction under auto-stop"
-    : isPendingOption("OVER_UNDER", "UNDER")
-      ? "direction under pending"
-      : "direction under"
-}
-  onClick={() => handleTradeButtonClick("OVER_UNDER", "UNDER")}
-  disabled={loading && !autoTrading}
->
- UNDER 5
-<small>0, 1, 2, 3, 4 win</small>
-</button>
+        type="button"
+        className={
+          isAutoStopButton("OVER_UNDER", "OVER")
+            ? "direction over auto-stop"
+            : isPendingOption("OVER_UNDER", "OVER")
+              ? "direction over pending"
+              : isSelectedOption("OVER_UNDER", "OVER")
+                ? "direction over selected"
+                : "direction over"
+        }
+        onClick={() => handleTradeButtonClick("OVER_UNDER", "OVER")}
+        disabled={loading && !autoTrading}
+      >
+        OVER 4
+        <small>5, 6, 7, 8, 9 win</small>
+      </button>
+
+      <button
+        type="button"
+        className={
+          isAutoStopButton("OVER_UNDER", "UNDER")
+            ? "direction under auto-stop"
+            : isPendingOption("OVER_UNDER", "UNDER")
+              ? "direction under pending"
+              : isSelectedOption("OVER_UNDER", "UNDER")
+                ? "direction under selected"
+                : "direction under"
+        }
+        onClick={() => handleTradeButtonClick("OVER_UNDER", "UNDER")}
+        disabled={loading && !autoTrading}
+      >
+        UNDER 5
+        <small>0, 1, 2, 3, 4 win</small>
+      </button>
     </div>
 
     <div className="ou-settings-grid">
