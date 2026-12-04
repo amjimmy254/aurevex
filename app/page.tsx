@@ -1586,7 +1586,11 @@ async function runAutoTrading(
       selectedContract,
       selectedPrediction,
       baseStake,
-      true
+      true,
+      {
+        stopLoss: validatedStopLoss,
+        profitTarget: validatedProfitTarget
+      }
     );
 
     if (!tradeId) return;
