@@ -88,10 +88,12 @@ export async function POST(request: NextRequest) {
       throw new Error("Invalid trade timing data.");
     }
     const elapsedSeconds = (now - createdAt) / 1000;
-    const remainingSeconds = Math.max(
-      0,
-      expirySeconds - elapsedSeconds
+    const nonExpiringDigitContract = ["EVEN_ODD", "OVER_UNDER"].includes(
+      trade.contract_type
     );
+    const remainingSeconds = nonExpiringDigitContract
+      ? 0
+      : Math.max(0, expirySeconds - elapsedSeconds);
     const currentPrice = getSimulatedPrice(
       trade.asset,
       now
@@ -169,7 +171,7 @@ export async function POST(request: NextRequest) {
       (finalCashOutAmount - stake).toFixed(2)
     );
     const expiryReached =
-      elapsedSeconds >= expirySeconds;
+      !nonExpiringDigitContract && elapsedSeconds >= expirySeconds;
     let stopReached = false;
     let targetReached = false;
     if (trade.auto_mode) {
