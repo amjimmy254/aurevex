@@ -417,7 +417,7 @@ const expirySeconds = Number(body.expirySeconds);
       selectedDigit > 9
     )
   ) {
-    return error("Select a digit from 0 to 9.");
+    return error("OVER is strictly above 5 and UNDER is strictly below 4.");
   }
 
   if (contractType === "EVEN_ODD" && selectedDigit !== null) {
