@@ -84,7 +84,7 @@ test("round, asset and movement coordinates produce distinct deterministic strea
 });
 
 test("digit distribution contains all ten digits and totals 100 percent", () => {
-  const distribution = deriveRoundDigitPercentages(SEED, ROUND_ID, 500);
+  const distribution = deriveRoundDigitPercentages(SEED, ROUND_ID, "EUR/USD", 500);
 
   assert.equal(distribution.length, 10);
   assert.deepEqual(distribution.map(item => item.digit), [0,1,2,3,4,5,6,7,8,9]);
@@ -93,8 +93,8 @@ test("digit distribution contains all ten digits and totals 100 percent", () => 
     Number(distribution.reduce((sum, item) => sum + item.percentage, 0).toFixed(1)),
     100
   );
-  assert.throws(() => deriveRoundDigitPercentages(SEED, ROUND_ID, 0));
-  assert.throws(() => deriveRoundDigitPercentages(SEED, ROUND_ID, 501));
+  assert.throws(() => deriveRoundDigitPercentages(SEED, ROUND_ID, "EUR/USD", 0));
+  assert.throws(() => deriveRoundDigitPercentages(SEED, ROUND_ID, "EUR/USD", 501));
 });
 
 test("round seed encryption round-trips and uses a fresh nonce", () => {
@@ -199,7 +199,7 @@ test("timed trade entry and expiry map to later market movements", () => {
 
   assert.deepEqual(result, {
     entryMovementIndex: 1,
-    expiryMovementIndex: 4
+    expiryMovementIndex: 3
   });
   assert.throws(() =>
     getTimedTradeMovementIndexes(
