@@ -51,6 +51,7 @@ type DemoTradeCashOutRow = {
   entry_price: number | string | null;
   entry_digit: number | null;
   selected_digit: number | null;
+  risk_multiplier: number | string;
   auto_mode: boolean;
   stop_loss: number | string | null;
   profit_target: number | string | null;
@@ -60,8 +61,10 @@ function getDemoCashOutQuote(
   trade: DemoTradeCashOutRow,
   now: number
 ) {
-  const stake = Number(trade.amount);
-  if (!Number.isFinite(stake) || stake <= 0) {
+  const baseStake = Number(trade.amount);
+  const riskMultiplier = Number(trade.risk_multiplier ?? 1);
+  const stake = Number((baseStake * riskMultiplier).toFixed(2));
+  if (!Number.isFinite(stake) || stake <= 0 || !Number.isFinite(riskMultiplier)) {
     throw new Error("Invalid trade data.");
   }
   const currentPrice = getSimulatedPrice(trade.asset, now);
@@ -171,7 +174,7 @@ async function settleAutoTrades(userId: string) {
         `SELECT id, asset, amount, expiry_seconds,
                 created_at, contract_type, contract_prediction,
                 direction, entry_price, entry_digit, selected_digit,
-                auto_mode, stop_loss, profit_target
+                risk_multiplier, auto_mode, stop_loss, profit_target
          FROM demo_trades
          WHERE id = $1
            AND user_id = $2
@@ -434,6 +437,8 @@ return NextResponse.json({
   const contractType = body.contractType as ContractType;
   const prediction = String(body.prediction || "");
   const amount = Number(body.amount);
+  const riskMultiplier = Number(body.riskMultiplier);
+  const exposure = Number((amount * riskMultiplier).toFixed(2));
   const expiry = Number(body.expirySeconds);
   const autoMode = body.autoMode === true;
   const stopLoss = autoMode ? Number(body.stopLoss) : null;
@@ -468,6 +473,8 @@ return NextResponse.json({
     !Number.isFinite(amount) ||
     amount < 1 ||
     amount > 100 ||
+    !Number.isInteger(riskMultiplier) || riskMultiplier < 2 || riskMultiplier > 10 ||
+    !Number.isFinite(exposure) ||
     Math.round(amount * 100) !== amount * 100
   ) {
     return error("Stake must be $1-$100.");
@@ -592,7 +599,7 @@ return NextResponse.json({
     }
 
     if (
-      Number(wallet.rows[0].virtual_balance) < amount
+      Number(wallet.rows[0].virtual_balance) < exposure
     ) {
       await client.query("ROLLBACK");
       return error("Insufficient demo balance.");
@@ -603,7 +610,7 @@ return NextResponse.json({
        SET virtual_balance = virtual_balance - $2,
            updated_at = NOW()
        WHERE user_id = $1`,
-      [userId, amount.toFixed(2)]
+      [userId, exposure.toFixed(2)]
     );
 
     const result = await client.query(
@@ -612,9 +619,9 @@ return NextResponse.json({
         expiry_seconds, status, simulated_result,
         contract_type, contract_prediction,
         target_price, entry_price, entry_digit,
-        provider_symbol, auto_mode, stop_loss, profit_target)
+        provider_symbol, auto_mode, stop_loss, profit_target, risk_multiplier)
        VALUES ($1, $2, $3, $4, $5, 'PENDING', 0,
-               $6, $7, $8, $9, $10, $11, $12, $13, $14)
+               $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
        RETURNING *`,
       [
         userId,
