@@ -669,10 +669,10 @@ t.transaction_type
         `UPDATE real_funds_wallets
          SET reserved_balance = reserved_balance - $1,
              updated_at = NOW()
-         WHERE id = $3
+         WHERE id = $2
            AND reserved_balance >= $1
          RETURNING id`,
-        [grossAmountKES, amountKES, wallet.id]
+        [grossAmountKES, wallet.id]
       );
 
       if (walletUpdate.rowCount !== 1) {
@@ -720,10 +720,10 @@ t.transaction_type
          SET reserved_balance = reserved_balance - $1,
              available_balance = available_balance + $2,
              updated_at = NOW()
-         WHERE id = $2
+         WHERE id = $3
            AND reserved_balance >= $1
          RETURNING id`,
-        [grossAmountKES, wallet.id]
+        [grossAmountKES, amountKES, wallet.id]
       );
 
       if (walletUpdate.rowCount !== 1) {
@@ -805,6 +805,10 @@ t.transaction_type
       originalWithdrawalId: withdrawal.transaction_id,
       providerTransactionId: transaction.id,
       verified: true,
+      grossAmountKES,
+      refundedAmountKES: amountKES,
+      retainedProviderFeeKES: feeKES,
+      providerFeeRetainedOnFailure: true,
       failureReason: verified.result_desc ?? providerStatus
     })
   ]
