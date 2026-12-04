@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { getAuthenticatedUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { MARKET_SYMBOLS } from "@/lib/market-data";
-import { getRoundMovementCount } from "@/lib/market-animation";
+import { getTimedTradeMovementIndexes } from "@/lib/market-animation";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -337,7 +337,9 @@ const settlementResult = await client.query(
   const contractType = String(body.contractType || "");
   const prediction = String(body.prediction || "");
   const amountUSD = Number(body.amount);
-const expirySeconds = null;
+const expirySeconds = Number(body.expirySeconds);
+  const riskMultiplier = Number(body.riskMultiplier);
+  const exposureUSD = Number((amountUSD * riskMultiplier).toFixed(2));
   const idempotencyKey = String(body.idempotencyKey || "").trim();
 
   const selectedDigit =
@@ -386,6 +388,10 @@ const expirySeconds = null;
   }
 
   if (
+    !Number.isInteger(riskMultiplier) ||
+    riskMultiplier < 2 || riskMultiplier > 10 ||
+    !Number.isFinite(exposureUSD) ||
+    ![5, 10, 15, 30, 60].includes(expirySeconds) ||
     !Number.isFinite(amountUSD) ||
     amountUSD < 1 ||
     amountUSD > 100 ||
@@ -441,6 +447,7 @@ const expirySeconds = null;
 
   const amountKES =
     Math.round((amountUSD / usdPerKes) * 100) / 100;
+  const exposureKES = Math.round((amountKES * riskMultiplier) * 100) / 100;
 
   if (!Number.isFinite(amountKES) || amountKES <= 0) {
     return error("Invalid converted stake.");
@@ -643,7 +650,7 @@ if (
       return error("Your genuine wallet is restricted. Contact support.", 403);
     }
 
-    if (Number(wallet.available_balance) < amountKES) {
+    if (Number(wallet.available_balance) < exposureKES) {
       await client.query("ROLLBACK");
       return error("Insufficient genuine wallet balance.", 409);
     }
@@ -661,7 +668,7 @@ if (
          AND is_frozen = FALSE
          AND reversal_due = 0
        RETURNING id`,
-      [wallet.id, amountKES.toFixed(2)]
+      [wallet.id, exposureKES.toFixed(2)]
     );
 
     if (!walletUpdate.rows[0]) {
