@@ -1361,7 +1361,6 @@ async function placeTrade(
   selectedContract: string = contract,
   selectedPrediction: string = prediction,
   selectedAmount: number = Number(amount),
-  holdOpen: boolean = false,
   autoSettings?: {
     stopLoss: number;
     profitTarget: number;
@@ -1602,7 +1601,6 @@ async function runAutoTrading(
           selectedContract,
           selectedPrediction,
           baseStake,
-          true,
           {
             stopLoss: validatedStopLoss,
             profitTarget: validatedProfitTarget,
