@@ -2758,21 +2758,22 @@ boxShadow: digit === highestDigit
         disabled={autoTrading}
       />
     </div>
-
-    {true && (
-     <input
-  type="number"
-  min="2"
-  max="10"
-  step="1"
-  value={multiplier}
-  onChange={(e) => setMultiplier(e.target.value)}
-  placeholder="Multiplier"
-  disabled={autoTrading}
-/>
-    )}
   </div>
 )}
+
+<div className="multiplier-control" style={{ display: "grid", gridTemplateColumns: "1fr auto", alignItems: "center", gap: "10px", margin: "10px 0" }}>
+  <label>Risk Multiplier (2×–10×)</label>
+  <input
+    type="number"
+    min="2"
+    max="10"
+    step="1"
+    value={multiplier}
+    onChange={(e) => setMultiplier(e.target.value)}
+    disabled={autoTrading}
+    style={{ width: "84px" }}
+  />
+</div>
                 
 
               <div className="amount-input">
