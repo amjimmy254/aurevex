@@ -8,6 +8,9 @@ ALTER TABLE public.palpluss_withdrawals
   DROP CONSTRAINT IF EXISTS palpluss_withdrawals_requested_amount_check;
 
 ALTER TABLE public.palpluss_withdrawals
+  DROP CONSTRAINT IF EXISTS palpluss_withdrawals_requested_amount_positive_check;
+
+ALTER TABLE public.palpluss_withdrawals
   ADD CONSTRAINT palpluss_withdrawals_requested_amount_positive_check
   CHECK (requested_amount_cents > 0);
 
