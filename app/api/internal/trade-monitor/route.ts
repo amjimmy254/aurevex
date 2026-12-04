@@ -126,11 +126,11 @@ export async function POST(request: NextRequest) {
         break;
       case "OVER_UNDER":
         winningNow =
-          trade.entry_digit !== null &&
+          trade.selected_digit !== null &&
           (prediction === "OVER"
-            ? currentDigit > Number(trade.entry_digit)
+            ? currentDigit > Number(trade.selected_digit)
             : prediction === "UNDER"
-              ? currentDigit < Number(trade.entry_digit)
+              ? currentDigit < Number(trade.selected_digit)
               : false);
         break;
       case "MATCHES_DIFFERS":
