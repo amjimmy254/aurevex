@@ -4817,6 +4817,13 @@ select:focus-visible {
   color: #171000 !important;
   box-shadow: 0 0 22px #ffd700aa !important;
 }
+.direction.selected {
+  background: #d6b56d !important;
+  border: 2px solid #fff0a3 !important;
+  color: #111111 !important;
+  box-shadow: 0 0 22px #d6b56d88 !important;
+  transform: translateY(-2px);
+}
 /* MATCHES / DIFFERS */
 .direction.matches {
   background: #123d2b;
