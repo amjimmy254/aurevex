@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   getPalplussB2cFeeKES,
-  getPalplussB2cWithdrawalBreakdown
+  getPalplussB2cWithdrawalBreakdown,
+  getPalplussB2cProviderFailureSettlement
 } from "../lib/palpluss-fees.ts";
 
 test("Option B preserves the full requested payout and adds the fee", () => {
@@ -54,4 +55,26 @@ test("invalid, fractional, and unsafe amounts are rejected", () => {
   for (const amount of [0, 9, -10, 10.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1]) {
     assert.throws(() => getPalplussB2cWithdrawalBreakdown(amount));
   }
+});
+
+
+test("provider-confirmed failed payout refunds net and retains the fee", () => {
+  assert.deepEqual(getPalplussB2cProviderFailureSettlement(670, 18, 652), {
+    reservedAmountKES: 670,
+    refundAmountKES: 652,
+    retainedFeeKES: 18
+  });
+});
+
+test("legacy failed payouts with no recorded fee refund the full amount", () => {
+  assert.deepEqual(getPalplussB2cProviderFailureSettlement(652, 0, 652), {
+    reservedAmountKES: 652,
+    refundAmountKES: 652,
+    retainedFeeKES: 0
+  });
+});
+
+test("inconsistent failed payout settlement amounts are rejected", () => {
+  assert.throws(() => getPalplussB2cProviderFailureSettlement(670, 18, 650));
+  assert.throws(() => getPalplussB2cProviderFailureSettlement(670, -1, 671));
 });
