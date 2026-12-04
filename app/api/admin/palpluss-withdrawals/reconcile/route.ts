@@ -61,6 +61,8 @@ export async function GET(request: NextRequest) {
          t.currency,
          w.destination_phone AS phone,
          w.amount_cents,
+         w.fee_cents,
+         w.net_amount_cents,
          w.status AS withdrawal_status,
          w.payout_id
        FROM real_funds_transactions t
@@ -95,15 +97,17 @@ export async function GET(request: NextRequest) {
         transaction.currency === withdrawal.currency &&
         transaction.phone_number === withdrawal.phone &&
         Number.isSafeInteger(Number(transaction.amount) * 100) &&
-        Number(transaction.amount) * 100 === Number(withdrawal.amount_cents) &&
-        Number(transaction.amount) === Number(withdrawal.amount)
+        Number(transaction.amount) * 100 === Number(withdrawal.net_amount_cents) &&
+        Number(withdrawal.amount) * 100 === Number(withdrawal.amount_cents)
       );
 
       return {
         withdrawalId: withdrawal.withdrawal_id,
         reference: withdrawal.source_reference,
         amount: Number(withdrawal.amount),
-        amountCents: Number(withdrawal.amount_cents),
+        grossAmountCents: Number(withdrawal.amount_cents),
+        feeCents: Number(withdrawal.fee_cents ?? 0),
+        netPayoutCents: Number(withdrawal.net_amount_cents),
         currency: withdrawal.currency,
         phone: withdrawal.phone,
         currentStatus: withdrawal.withdrawal_status,
