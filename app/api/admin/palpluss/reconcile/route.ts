@@ -3,6 +3,7 @@ import { jwtVerify } from "jose";
 import { db } from "@/lib/db";
 import { getPalplussClient } from "@/lib/palpluss-sdk";
 import type { Transaction } from "@palpluss/sdk";
+import { matchPalplussTransaction } from "@/lib/palpluss-reconciliation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -69,53 +70,6 @@ async function listTransactions(type: "STK" | "B2C") {
   };
 }
 
-function matchTransaction(
-  local: {
-    reference: string;
-    amount_cents: number | string;
-    phone: string;
-  },
-  transactions: Transaction[]
-) {
-  const candidates = transactions.filter(
-    (tx) => tx.external_reference === local.reference
-  );
-
-  const exact = candidates.filter((tx) => {
-    return (
-      tx.currency === "KES" &&
-      Number(tx.amount) * 100 === Number(local.amount_cents) &&
-      tx.phone_number === local.phone
-    );
-  });
-
-  return {
-    matchStatus:
-      exact.length === 1
-        ? "EXACT_MATCH"
-        : exact.length > 1
-          ? "AMBIGUOUS"
-          : candidates.length > 0
-            ? "DETAIL_MISMATCH"
-            : "NOT_FOUND",
-
-    candidates: exact.length > 0
-      ? exact.map((tx) => ({
-          transactionId: tx.transaction_id,
-          status: tx.status,
-          type: tx.type,
-          amount: tx.amount,
-          currency: tx.currency
-        }))
-      : candidates.map((tx) => ({
-          transactionId: tx.transaction_id,
-          status: tx.status,
-          type: tx.type,
-          amount: tx.amount,
-          currency: tx.currency
-        }))
-  };
-}
 
 export async function GET(request: NextRequest) {
   if (!(await requireAdmin(request))) {
@@ -221,7 +175,7 @@ export async function GET(request: NextRequest) {
       reference: row.reference,
       localStatus: row.status,
       ledgerStatus: row.ledger_status,
-      ...matchTransaction(row, stk.transactions)
+      ...matchPalplussTransaction(row, stk.transactions)
     }));
 
     const withdrawals = withdrawalRows.rows.map((row) => ({
@@ -235,7 +189,7 @@ export async function GET(request: NextRequest) {
       requestedAmountKES: row.requested_amount_cents == null
         ? null
         : Number(row.requested_amount_cents) / 100,
-      ...matchTransaction(row, b2c.transactions)
+      ...matchPalplussTransaction(row, b2c.transactions)
     }));
 
     return NextResponse.json(
