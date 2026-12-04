@@ -1,13 +1,9 @@
 /**
- * PalPluss B2C fees are charged from AUREVEX's pre-funded service wallet
- * based on the actual payout amount sent to the recipient.
- *
- * AUREVEX treats the user's entered amount as the maximum gross debit.
- * The helper finds the largest whole-KES recipient payout whose payout plus
- * PalPluss's fee fits within that budget. Any unused KES remains in the
- * customer's available wallet balance.
+ * PalPluss B2C fees are charged from AUREVEX's pre-funded service wallet.
+ * Under Option B, the customer's requested payout is preserved in full and
+ * the tiered provider fee is added to the customer's total wallet deduction.
  */
-export const PALPLUSS_B2C_FEE_SCHEDULE_VERSION = "2026-12-03";
+export const PALPLUSS_B2C_FEE_SCHEDULE_VERSION = "2026-12-04-option-b";
 
 const FIXED_FEE_TIERS: Array<{ max: number; fee: number }> = [
   { max: 49, fee: 6 },
@@ -46,45 +42,26 @@ export function getPalplussB2cFeeKES(payoutAmountKES: number): number {
 }
 
 /**
- * Calculate the largest payout that fits within the customer's gross budget.
- * Binary search handles fee-tier jumps without charging the customer more
- * than the amount they entered or sending an amount whose fee is mispriced.
+ * Preserve the requested M-Pesa payout and add the provider fee on top.
+ * The fee tier is calculated from the exact requested payout amount.
  */
 export function getPalplussB2cWithdrawalBreakdown(requestedAmountKES: number) {
   if (!Number.isSafeInteger(requestedAmountKES) || requestedAmountKES < 10) {
-    throw new Error("Withdrawal budget must be at least KES 10.");
+    throw new Error("Requested payout must be at least KES 10.");
   }
 
-  let low = 10;
-  let high = requestedAmountKES;
-  let netPayoutKES = 0;
+  const feeKES = getPalplussB2cFeeKES(requestedAmountKES);
+  const grossAmountKES = requestedAmountKES + feeKES;
 
-  while (low <= high) {
-    const candidate = Math.floor((low + high) / 2);
-    const candidateFee = getPalplussB2cFeeKES(candidate);
-    const totalCost = candidate + candidateFee;
-
-    if (totalCost <= requestedAmountKES) {
-      netPayoutKES = candidate;
-      low = candidate + 1;
-    } else {
-      high = candidate - 1;
-    }
+  if (!Number.isSafeInteger(grossAmountKES)) {
+    throw new Error("Total withdrawal deduction is invalid.");
   }
-
-  if (netPayoutKES < 10) {
-    throw new Error("Withdrawal budget cannot cover the PalPluss fee and minimum payout.");
-  }
-
-  const feeKES = getPalplussB2cFeeKES(netPayoutKES);
-  const grossAmountKES = netPayoutKES + feeKES;
-  const unusedAmountKES = requestedAmountKES - grossAmountKES;
 
   return {
     requestedAmountKES,
     grossAmountKES,
     feeKES,
-    netPayoutKES,
-    unusedAmountKES
+    netPayoutKES: requestedAmountKES,
+    unusedAmountKES: 0
   };
 }
