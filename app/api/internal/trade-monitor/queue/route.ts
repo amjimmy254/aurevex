@@ -9,7 +9,7 @@ function authorized(request: NextRequest) {
   const secret = process.env.AUREVEX_TRADE_MONITOR_SECRET;
   const supplied = request.headers
     .get("authorization")
-    ?.replace(/^Bearer\\s+/i, "");
+    ?.replace(/^Bearer\s+/i, "");
 
   if (!secret || !supplied) return false;
 
