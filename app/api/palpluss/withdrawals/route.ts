@@ -7,7 +7,7 @@ import { getPalplussB2cWithdrawalBreakdown, PALPLUSS_B2C_FEE_SCHEDULE_VERSION } 
 
 export const runtime = "nodejs";
 
-const WITHDRAWAL_REQUESTS_ENABLED = true;
+const WITHDRAWAL_REQUESTS_ENABLED = false;
 
 async function submitPalplussPayout(input: {
   userId: string;
