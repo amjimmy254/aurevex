@@ -1788,14 +1788,9 @@ if (!Number.isFinite(currentBalance) || currentBalance < 0) {
 }
 
 
-    if (latestTrade.status === "WON") {
-  currentStake = baseStake;
-} else if (latestTrade.status === "LOST") {
-  currentStake = Number((currentStake * multiplierValue).toFixed(2));
-}
-
-if (currentStake > 100) {
-  stopAutoTrading("Multiplier reached the $100 trade limit.");
+    currentStake = baseStake;
+if (currentStake * multiplierValue > currentBalance) {
+  stopAutoTrading("Insufficient demo balance for the selected multiplier.");
   break;
 }
 
