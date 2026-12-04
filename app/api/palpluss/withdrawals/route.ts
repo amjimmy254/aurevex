@@ -16,6 +16,8 @@ async function submitPalplussPayout(input: {
   grossAmountKES: number;
   feeKES: number;
   netAmountKES: number;
+  requestedAmountCents: number;
+  unusedAmountKES: number;
   reference: string;
   idempotencyKey: string;
   callbackUrl: string;
@@ -63,7 +65,7 @@ async function submitPalplussPayout(input: {
     // Lock the PalPluss payout record third.
     const payoutLock = await guard.query(
       `SELECT id, status, payout_id, idempotency_key,
-              amount_cents, fee_cents, net_amount_cents
+              amount_cents, fee_cents, net_amount_cents, requested_amount_cents
        FROM palpluss_withdrawals
        WHERE transaction_id = $1
          AND user_id = $2
@@ -76,7 +78,8 @@ async function submitPalplussPayout(input: {
 const payoutAmountsMatch =
   Number(payoutRecord?.amount_cents) === input.grossAmountKES * 100 &&
   Number(payoutRecord?.fee_cents) === input.feeKES * 100 &&
-  Number(payoutRecord?.net_amount_cents) === input.netAmountKES * 100;
+  Number(payoutRecord?.net_amount_cents) === input.netAmountKES * 100 &&
+  Number(payoutRecord?.requested_amount_cents) === input.requestedAmountCents;
 
 const safeNewSubmission =
   payoutRecord?.status === "PENDING" &&
@@ -201,6 +204,8 @@ if (marked.rowCount !== 1) {
           grossAmountKES: input.grossAmountKES,
           feeKES: input.feeKES,
           netAmountKES: input.netAmountKES,
+          requestedAmountCents: input.requestedAmountCents,
+          unusedAmountKES: input.unusedAmountKES,
           feeScheduleVersion: PALPLUSS_B2C_FEE_SCHEDULE_VERSION
         }),
         input.userId
@@ -323,17 +328,18 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const amountKES = amount / 100;
+  const requestedAmountKES = amount / 100;
   let withdrawalBreakdown: ReturnType<typeof getPalplussB2cWithdrawalBreakdown>;
   try {
-    withdrawalBreakdown = getPalplussB2cWithdrawalBreakdown(amountKES);
+    withdrawalBreakdown = getPalplussB2cWithdrawalBreakdown(requestedAmountKES);
   } catch {
     return NextResponse.json(
-      { error: "The withdrawal amount cannot cover the PalPluss fee." },
+      { error: "The withdrawal amount cannot cover the PalPluss fee and minimum payout." },
       { status: 400 }
     );
   }
-  const { grossAmountKES, feeKES, netPayoutKES } = withdrawalBreakdown;
+  const { grossAmountKES, feeKES, netPayoutKES, unusedAmountKES } = withdrawalBreakdown;
+  const amountKES = grossAmountKES;
   const idempotencyKey = `palwd_${userId}_${clientKey}`;
   const sourceReference = `PALPLUSS_WITHDRAWAL:${userId}:${clientKey}`;
 const callbackUrl = process.env.PALPLUSS_CALLBACK_URL;
@@ -416,7 +422,11 @@ if (
          (
            SELECT w.net_amount_cents FROM palpluss_withdrawals w
            WHERE w.transaction_id = t.id LIMIT 1
-         ) AS net_amount_cents
+         ) AS net_amount_cents,
+         (
+           SELECT w.requested_amount_cents FROM palpluss_withdrawals w
+           WHERE w.transaction_id = t.id LIMIT 1
+         ) AS requested_amount_cents
        FROM real_funds_transactions t
        WHERE t.idempotency_key = $1
        FOR UPDATE OF t`,
@@ -431,12 +441,19 @@ if (
           ? previous.metadata as Record<string, unknown>
           : {};
 
+      const legacyFeeRecord =
+        previous.fee_cents == null || previous.net_amount_cents == null;
+      const expectedStoredGross = legacyFeeRecord
+        ? requestedAmountKES
+        : grossAmountKES;
+
       if (
         previous.user_id !== userId ||
         previous.transaction_type !== "WITHDRAWAL" ||
         previous.currency !== "KES" ||
-        Number(previous.amount) !== amountKES ||
-        metadata.phone !== phone
+        Number(previous.amount) !== expectedStoredGross ||
+        metadata.phone !== phone ||
+        (!legacyFeeRecord && Number(previous.requested_amount_cents) !== amount)
       ) {
         await client.query("ROLLBACK");
         transactionOpen = false;
@@ -473,7 +490,7 @@ if (
         });
       }
 
-      if (previous.fee_cents == null || previous.net_amount_cents == null) {
+      if (legacyFeeRecord) {
         await client.query("COMMIT");
         transactionOpen = false;
         return NextResponse.json(
@@ -494,9 +511,10 @@ if (
       }
 
       if (
-        Number(previous.payout_amount_cents) !== amount ||
+        Number(previous.payout_amount_cents) !== grossAmountKES * 100 ||
         Number(previous.fee_cents) !== feeKES * 100 ||
-        Number(previous.net_amount_cents) !== netPayoutKES * 100
+        Number(previous.net_amount_cents) !== netPayoutKES * 100 ||
+        Number(previous.requested_amount_cents) !== amount
       ) {
         await client.query("ROLLBACK");
         transactionOpen = false;
@@ -517,6 +535,8 @@ if (
           grossAmountKES,
           feeKES,
           netAmountKES: netPayoutKES,
+          requestedAmountCents: amount,
+          unusedAmountKES,
           reference: sourceReference,
           idempotencyKey,
           callbackUrl
@@ -528,8 +548,10 @@ if (
           status: payout.status,
           payoutId: payout.payoutId,
           amount: grossAmountKES,
+          requestedAmount: requestedAmountKES,
           fee: feeKES,
           netPayout: netPayoutKES,
+          unusedAmount: unusedAmountKES,
           currency: "KES",
           payoutSent: true,
           message: "PalPluss payout request accepted. Awaiting provider confirmation."
@@ -613,7 +635,8 @@ if (
     JSON.stringify({
       provider: "PALPLUSS",
       phone,
-      amountCents: amount,
+      amountCents: amountKES * 100,
+      requestedAmountCents: amount,
       grossAmountKES,
       feeKES,
       netPayoutKES,
@@ -636,17 +659,19 @@ if (
          amount_cents,
          fee_cents,
          net_amount_cents,
+         requested_amount_cents,
          status
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING')`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'PENDING')`,
       [
         userId,
         ledgerResult.rows[0].id,
         idempotencyKey,
         phone,
-        amount,
+        amountKES * 100,
         feeKES * 100,
-        netPayoutKES * 100
+        netPayoutKES * 100,
+        amount
       ]
     );
 
@@ -663,6 +688,8 @@ if (
         grossAmountKES,
         feeKES,
         netAmountKES: netPayoutKES,
+        requestedAmountCents: amount,
+        unusedAmountKES,
         reference: sourceReference,
         idempotencyKey,
         callbackUrl
@@ -675,8 +702,10 @@ if (
           status: payout.status,
           payoutId: payout.payoutId,
           amount: grossAmountKES,
+          requestedAmount: requestedAmountKES,
           fee: feeKES,
           netPayout: netPayoutKES,
+          unusedAmount: unusedAmountKES,
           currency: "KES",
           payoutSent: true,
           message: "PalPluss payout request accepted. Awaiting provider confirmation."
