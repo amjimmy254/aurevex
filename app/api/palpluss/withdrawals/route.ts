@@ -463,6 +463,8 @@ if (
           status: previousStatus,
           payoutId: previous.payout_id ?? null,
           amount: amountKES,
+          fee: previous.fee_cents == null ? null : Number(previous.fee_cents) / 100,
+          netPayout: previous.net_amount_cents == null ? null : Number(previous.net_amount_cents) / 100,
           currency: "KES",
           payoutSent: Boolean(previous.payout_id),
           message: previous.payout_id
