@@ -222,12 +222,7 @@ export async function POST(request: NextRequest) {
       throw new Error("Invalid trade timing data.");
     }
     const elapsedSeconds = (now - createdAt) / 1000;
-    const nonExpiringDigitContract = ["EVEN_ODD", "OVER_UNDER"].includes(
-      trade.contract_type
-    );
-    const remainingSeconds = nonExpiringDigitContract
-      ? 0
-      : Math.max(0, expirySeconds - elapsedSeconds);
+    const remainingSeconds = Math.max(0, expirySeconds - elapsedSeconds);
     const currentPrice = getSimulatedPrice(
       trade.asset,
       now
@@ -304,24 +299,11 @@ export async function POST(request: NextRequest) {
     const finalNetResult = Number(
       (finalCashOutAmount - stake).toFixed(2)
     );
-    const expiryReached =
-      !nonExpiringDigitContract && elapsedSeconds >= expirySeconds;
-    let stopReached = false;
-    let targetReached = false;
-    if (trade.auto_mode) {
-      const stopLoss = Number(trade.stop_loss);
-      const profitTarget = Number(trade.profit_target);
-      if (
-        !Number.isFinite(stopLoss) ||
-        stopLoss <= 0 ||
-        !Number.isFinite(profitTarget) ||
-        profitTarget <= 0
-      ) {
-        throw new Error("Invalid AUTO trade limits.");
-      }
-      stopReached = finalNetResult <= -stopLoss;
-      targetReached = finalNetResult >= profitTarget;
-    }
+    const expiryReached = elapsedSeconds >= expirySeconds;
+    // Demo AUTO applies session Stop Loss and Target Profit in the
+    // dashboard loop after each expiring demo contract is settled.
+    const stopReached = false;
+    const targetReached = false;
     if (!expiryReached && !stopReached && !targetReached) {
       await client.query("COMMIT");
       return NextResponse.json({ active: true });
