@@ -647,9 +647,13 @@ if (
           withdrawalId: previous.id,
           status: previousStatus,
           payoutId: previous.payout_id ?? null,
-          amount: amountKES,
+          amount: expectedStoredGross,
+          requestedAmount: requestedAmountKES,
           fee: previous.fee_cents == null ? null : Number(previous.fee_cents) / 100,
           netPayout: previous.net_amount_cents == null ? null : Number(previous.net_amount_cents) / 100,
+          unusedAmount: previous.requested_amount_cents == null
+            ? 0
+            : (Number(previous.requested_amount_cents) - Number(previous.amount) * 100) / 100,
           currency: "KES",
           payoutSent: Boolean(previous.payout_id),
           message: previous.payout_id
@@ -667,9 +671,11 @@ if (
             withdrawalId: previous.id,
             status: previousStatus,
             payoutId: previous.payout_id ?? null,
-            amount: grossAmountKES,
+            amount: expectedStoredGross,
+            requestedAmount: requestedAmountKES,
             fee: null,
             netPayout: null,
+            unusedAmount: 0,
             currency: "KES",
             payoutSent: Boolean(previous.payout_id),
             message: "This older withdrawal has no saved fee breakdown. It remains pending reconciliation; no duplicate payout was submitted."
