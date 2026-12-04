@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
+import { calculateBinaryExposure, calculateBinaryPayout } from "@/lib/binary-trading";
 import {
   getAssetDecimals,
   getSimulatedPrice,
@@ -275,7 +276,7 @@ export async function POST(request: NextRequest) {
         throw new Error("Unsupported contract type.");
     }
     const quote = getTradeCashOutQuote({
-      stake: Number(trade.amount) * Number(trade.risk_multiplier ?? 1),
+      stake: calculateBinaryExposure(Number(trade.amount), Number(trade.risk_multiplier ?? 1)),
       contractType: trade.contract_type,
       direction: prediction,
       asset: trade.asset,
@@ -289,11 +290,11 @@ export async function POST(request: NextRequest) {
       currentDigit,
       remainingSeconds
     });
-    const stake = Number(trade.amount) * Number(trade.risk_multiplier ?? 1);
+    const stake = calculateBinaryExposure(Number(trade.amount), Number(trade.risk_multiplier ?? 1));
     const finalCashOutAmount =
       trade.contract_type === "EVEN_ODD"
         ? winningNow
-          ? Number((stake * 1.95).toFixed(2))
+          ? calculateBinaryPayout(stake, true)
           : 0
         : quote.cashOutAmount;
     const finalNetResult = Number(
