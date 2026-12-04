@@ -281,11 +281,10 @@ if (!Number.isFinite(stake) || stake <= 0) {
    const elapsedSeconds =
   (now - new Date(trade.created_at).getTime()) / 1000;
 
-const remainingSeconds =
-  trade.contract_type === "EVEN_ODD" ||
-  trade.contract_type === "OVER_UNDER"
-    ? 0
-    : Math.max(0, Number(trade.expiry_seconds) - elapsedSeconds);
+const remainingSeconds = Math.max(
+  0,
+  Number(trade.expiry_seconds) - elapsedSeconds
+);
 
 const quote = getTradeCashOutQuote({
   stake,
