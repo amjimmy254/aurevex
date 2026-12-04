@@ -33,6 +33,10 @@ type ProviderReconciliationRow = {
   localStatus: string;
   ledgerStatus: string;
   matchStatus: string;
+  grossAmountKES?: number;
+  feeKES?: number | null;
+  providerPayoutKES?: number;
+  requestedAmountKES?: number | null;
   candidates: ProviderMatch[];
 };
 
@@ -619,6 +623,13 @@ setWithdrawals(withdrawalResult.withdrawals || []);
                   <p className="mt-1 text-xs text-gray-400">
                     Local: {row.localStatus} · Ledger: {row.ledgerStatus}
                   </p>
+                  {row.grossAmountKES !== undefined && (
+                    <p className="mt-1 text-xs text-gray-300">
+                      Wallet deduction: KES {row.grossAmountKES.toLocaleString()} ·
+                      Fee: {row.feeKES == null ? "legacy / not recorded" : `KES ${row.feeKES.toLocaleString()}`} ·
+                      M-Pesa payout: KES {row.providerPayoutKES?.toLocaleString() ?? "unknown"}
+                    </p>
+                  )}
                   {row.candidates.map((candidate) => (
                     <p key={candidate.transactionId} className="mt-1 break-all text-xs text-gray-300">
                       Provider: {candidate.transactionId} · {candidate.status} · {candidate.amount} {candidate.currency}
