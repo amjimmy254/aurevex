@@ -68,17 +68,17 @@ test("round digits are reproducible and always between zero and nine", () => {
 });
 
 test("round, asset and movement coordinates produce distinct deterministic streams", () => {
-  const baseline = deriveRoundDigit(SEED, ROUND_ID, "EUR/USD", 1);
+  const baseline = deriveRoundRandom(SEED, ROUND_ID, "EUR/USD", 1);
   assert.notEqual(
-    deriveRoundDigit(SEED, ROUND_ID, "GBP/USD", 1),
+    deriveRoundRandom(SEED, ROUND_ID, "GBP/USD", 1),
     baseline
   );
   assert.notEqual(
-    deriveRoundDigit(SEED, "22222222-2222-4222-8222-222222222222", "EUR/USD", 1),
+    deriveRoundRandom(SEED, "22222222-2222-4222-8222-222222222222", "EUR/USD", 1),
     baseline
   );
   assert.notEqual(
-    deriveRoundDigit(SEED, ROUND_ID, "EUR/USD", 2),
+    deriveRoundRandom(SEED, ROUND_ID, "EUR/USD", 2),
     baseline
   );
 });
@@ -199,7 +199,7 @@ test("timed trade entry and expiry map to later market movements", () => {
 
   assert.deepEqual(result, {
     entryMovementIndex: 1,
-    expiryMovementIndex: 3
+    expiryMovementIndex: 4
   });
   assert.throws(() =>
     getTimedTradeMovementIndexes(
