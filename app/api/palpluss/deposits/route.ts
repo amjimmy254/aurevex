@@ -12,7 +12,8 @@ import {
 export const runtime = "nodejs";
 
 // Live STK deposits enabled following provider approval.
-const PALPLUSS_DEPOSITS_ENABLED = true;
+const PALPLUSS_DEPOSITS_ENABLED =
+  process.env.PALPLUSS_DEPOSITS_ENABLED === "true";
 
 function providerErrorResponse(error: unknown, reference: string) {
   if (error instanceof PalplussApiError) {
