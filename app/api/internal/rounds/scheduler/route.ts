@@ -15,6 +15,7 @@ function authorized(request: NextRequest): boolean {
   const secrets = [
     process.env.CRON_SECRET,
     process.env.AUREVEX_SCHEDULER_SECRET,
+    process.env.AUREVEX_CRON_SECRET,
   ].filter(
     (secret): secret is string =>
       typeof secret === "string" && secret.length > 0
