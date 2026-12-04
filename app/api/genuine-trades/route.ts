@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { getAuthenticatedUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { MARKET_SYMBOLS } from "@/lib/market-data";
-import { getRoundMovementCount } from "@/lib/market-animation";
+import { getTimedTradeMovementIndexes } from "@/lib/market-animation";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -132,6 +132,8 @@ export async function GET(request: NextRequest) {
          currency,
          expiry_seconds,
          multiplier,
+         risk_multiplier,
+         usd_per_kes,
          entry_digit,
          expiry_digit,
          selected_digit,
@@ -337,7 +339,9 @@ const settlementResult = await client.query(
   const contractType = String(body.contractType || "");
   const prediction = String(body.prediction || "");
   const amountUSD = Number(body.amount);
-const expirySeconds = null;
+const expirySeconds = Number(body.expirySeconds);
+  const riskMultiplier = Number(body.riskMultiplier);
+  const exposureUSD = Number((amountUSD * riskMultiplier).toFixed(2));
   const idempotencyKey = String(body.idempotencyKey || "").trim();
 
   const selectedDigit =
@@ -386,6 +390,10 @@ const expirySeconds = null;
   }
 
   if (
+    !Number.isInteger(riskMultiplier) ||
+    riskMultiplier < 2 || riskMultiplier > 10 ||
+    !Number.isFinite(exposureUSD) ||
+    ![5, 10, 15, 30, 60].includes(expirySeconds) ||
     !Number.isFinite(amountUSD) ||
     amountUSD < 1 ||
     amountUSD > 100 ||
@@ -409,7 +417,7 @@ const expirySeconds = null;
       selectedDigit > 9
     )
   ) {
-    return error("Select a digit from 0 to 9.");
+    return error("OVER is strictly above 5 and UNDER is strictly below 4.");
   }
 
   if (contractType === "EVEN_ODD" && selectedDigit !== null) {
@@ -441,8 +449,9 @@ const expirySeconds = null;
 
   const amountKES =
     Math.round((amountUSD / usdPerKes) * 100) / 100;
+  const exposureKES = Math.round((amountKES * riskMultiplier) * 100) / 100;
 
-  if (!Number.isFinite(amountKES) || amountKES <= 0) {
+  if (!Number.isFinite(amountKES) || amountKES <= 0 || !Number.isFinite(exposureKES) || exposureKES <= 0) {
     return error("Invalid converted stake.");
   }
 
@@ -503,7 +512,9 @@ if (previous.rows[0]) {
     existing.contract_type === contractType &&
     existing.direction === prediction &&
     Number(metadata.amountUSD) === amountUSD &&
-     (metadata.autoMode === true) === autoMode &&
+      Number(metadata.riskMultiplier ?? 1) === riskMultiplier &&
+      Number(existing.expiry_seconds) === expirySeconds &&
+      (metadata.autoMode === true) === autoMode &&
     Number(existing.selected_digit ?? -1) ===
       Number(selectedDigit ?? -1) &&
     (existing.stop_loss_usd == null
@@ -583,11 +594,12 @@ if (previous.rows[0]) {
       return error("No active market round is available for this asset.", 409);
     }
 
-   const entryMovementIndex = getRoundMovementCount(
-  clockResult.rows[0].epoch_started_at,
-  round.starts_at,
-  now
-);
+   const { entryMovementIndex, expiryMovementIndex } = getTimedTradeMovementIndexes(
+      clockResult.rows[0].epoch_started_at,
+      round.starts_at,
+      now,
+      expirySeconds
+    );
 
 if (
   entryMovementIndex < 1 ||
@@ -643,7 +655,7 @@ if (
       return error("Your genuine wallet is restricted. Contact support.", 403);
     }
 
-    if (Number(wallet.available_balance) < amountKES) {
+    if (Number(wallet.available_balance) < exposureKES) {
       await client.query("ROLLBACK");
       return error("Insufficient genuine wallet balance.", 409);
     }
@@ -661,7 +673,7 @@ if (
          AND is_frozen = FALSE
          AND reversal_due = 0
        RETURNING id`,
-      [wallet.id, amountKES.toFixed(2)]
+      [wallet.id, exposureKES.toFixed(2)]
     );
 
     if (!walletUpdate.rows[0]) {
@@ -692,18 +704,19 @@ if (
 selected_digit,
 stop_loss_usd,
 profit_target_usd,
+risk_multiplier,
 metadata
        )
        VALUES (
          $1, $2, $3, $4, $4, $5, $6, $6,
          $7, 'KES', $8, 1.95, $9, 'OPEN',
-        $10, $11, $12, $13, $14, $15, $16, $17, $18::jsonb
+        $10, $11, $12, $13, $14, $15, $16, $17, $18, $19::jsonb
        )
        RETURNING
          id, asset, contract_type, direction, amount, currency,
          expiry_seconds, multiplier, entry_digit, status,
          round_id, entry_movement_index, expiry_movement_index,
-     selected_digit, stop_loss_usd, profit_target_usd, created_at`,
+     selected_digit, stop_loss_usd, profit_target_usd, risk_multiplier, created_at`,
       [
         tradeId,
         userId,
@@ -718,20 +731,25 @@ metadata
         usdPerKes,
         round.id,
        entryMovementIndex,
-null,
+expiryMovementIndex,
       selectedDigit,
 stopLossUSD,
 profitTargetUSD,
+riskMultiplier,
 JSON.stringify({
           fundsMode: "GENUINE",
           amountUSD,
           amountKES,
+          exposureUSD,
+          exposureKES,
+          riskMultiplier,
+          payoutMultiplier: 1.95,
           usdPerKes,
           exchangeRateSource: "open.er-api.com",
           entryDigit,
           selectedDigit,
           expirySeconds,
-          autoMode
+           autoMode
         })
       ]
     );
@@ -755,7 +773,7 @@ JSON.stringify({
       [
         userId,
         wallet.id,
-        amountKES.toFixed(2),
+        exposureKES.toFixed(2),
         stakeReference,
         JSON.stringify({
           tradeId,
@@ -763,6 +781,8 @@ JSON.stringify({
           contractType,
           prediction,
           expirySeconds,
+          riskMultiplier,
+          exposureKES,
           roundId: round.id
         })
       ]
@@ -784,6 +804,9 @@ JSON.stringify({
         trade: tradeResult.rows[0],
         amountUSD,
         amountKES,
+        exposureUSD,
+        exposureKES,
+        riskMultiplier,
         usdPerKes,
         genuine: true
       },

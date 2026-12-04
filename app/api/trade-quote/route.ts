@@ -50,6 +50,7 @@ try {
      contract_prediction,
      amount,
      multiplier,
+     risk_multiplier,
      usd_per_kes,
      selected_digit,
      entry_digit,
@@ -139,7 +140,7 @@ const movementUpdates = movements.map((movement: any) => ({
         );
       }
 
-      const stakeKES = Number(trade.amount);
+      const stakeKES = Number(trade.amount) * Number(trade.risk_multiplier ?? 1);
       const usdPerKes = Number(trade.usd_per_kes);
       const multiplier = Number(trade.multiplier);
 
@@ -187,7 +188,7 @@ quoteType: "INDICATIVE"
       mode === "DEMO" ? "PENDING" : "OPEN";
 
     const result = await db.query(
-  `SELECT id, asset, amount, expiry_seconds, created_at,
+  `SELECT id, asset, amount, risk_multiplier, expiry_seconds, created_at,
         contract_type, contract_prediction, direction,
         entry_price, entry_digit, selected_digit
        FROM ${table}
@@ -208,7 +209,7 @@ quoteType: "INDICATIVE"
     }
 
    const now = Date.now();
-const stake = Number(trade.amount);
+const stake = Number(trade.amount) * Number(trade.risk_multiplier ?? 1);
 
 if (!Number.isFinite(stake) || stake <= 0) {
   throw new Error("Invalid trade stake.");

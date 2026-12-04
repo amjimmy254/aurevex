@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "test:withdrawals": "node --experimental-strip-types --test tests/palpluss-fees.test.ts tests/palpluss-reconciliation.test.ts",
-    "test:real-trading-core": "node --experimental-strip-types --test tests/real-trading-core.test.ts"
+    "test:real-trading-core": "node --experimental-strip-types --test tests/real-trading-core.test.ts tests/binary-trading.test.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getAuthenticatedUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { calculateBinaryExposure, calculateBinaryPayout } from "@/lib/binary-trading";
 import {
   getAssetDecimals,
   getMarketSeries,
@@ -16,7 +17,6 @@ export const dynamic = "force-dynamic";
 
 const ASSETS = Object.keys(MARKET_SYMBOLS);
 const DURATIONS = [1, 5, 10, 15, 30, 60, 86400];
-const PAYOUT = 1.95;
 
 type ContractType =
   | "DIRECTIONAL"
@@ -51,6 +51,7 @@ type DemoTradeCashOutRow = {
   entry_price: number | string | null;
   entry_digit: number | null;
   selected_digit: number | null;
+  risk_multiplier: number | string;
   auto_mode: boolean;
   stop_loss: number | string | null;
   profit_target: number | string | null;
@@ -60,8 +61,10 @@ function getDemoCashOutQuote(
   trade: DemoTradeCashOutRow,
   now: number
 ) {
-  const stake = Number(trade.amount);
-  if (!Number.isFinite(stake) || stake <= 0) {
+  const baseStake = Number(trade.amount);
+  const riskMultiplier = Number(trade.risk_multiplier ?? 1);
+  const stake = calculateBinaryExposure(baseStake, riskMultiplier);
+  if (!Number.isFinite(stake) || stake <= 0 || !Number.isFinite(riskMultiplier)) {
     throw new Error("Invalid trade data.");
   }
   const currentPrice = getSimulatedPrice(trade.asset, now);
@@ -135,10 +138,8 @@ function getDemoCashOutQuote(
     remainingSeconds,
   });
   const cashOutAmount =
-    trade.contract_type === "EVEN_ODD"
-      ? winningNow
-        ? Number((stake * PAYOUT).toFixed(2))
-        : 0
+    remainingSeconds <= 0 || trade.contract_type === "EVEN_ODD"
+      ? calculateBinaryPayout(stake, winningNow)
       : quote.cashOutAmount;
   const netResult = Number(
     (cashOutAmount - stake).toFixed(2)
@@ -171,7 +172,7 @@ async function settleAutoTrades(userId: string) {
         `SELECT id, asset, amount, expiry_seconds,
                 created_at, contract_type, contract_prediction,
                 direction, entry_price, entry_digit, selected_digit,
-                auto_mode, stop_loss, profit_target
+                risk_multiplier, auto_mode, stop_loss, profit_target
          FROM demo_trades
          WHERE id = $1
            AND user_id = $2
@@ -280,7 +281,7 @@ export async function GET(request: NextRequest) {
   try {
  
     const result = await db.query(
-      `SELECT id, asset, direction, amount,
+      `SELECT id, asset, direction, amount, risk_multiplier,
        expiry_seconds, status, simulated_result,
        created_at, settled_at, contract_type,
        contract_prediction, target_price,
@@ -337,7 +338,8 @@ export async function POST(request: NextRequest) {
       const locked = await client.query(
         `SELECT id, asset, amount, expiry_seconds,
                 created_at, contract_type, contract_prediction,
-                direction, entry_price, entry_digit, selected_digit
+                direction, entry_price, entry_digit, selected_digit,
+         risk_multiplier
          FROM demo_trades
          WHERE id::text = $1
            AND user_id = $2
@@ -434,6 +436,8 @@ return NextResponse.json({
   const contractType = body.contractType as ContractType;
   const prediction = String(body.prediction || "");
   const amount = Number(body.amount);
+  const riskMultiplier = Number(body.riskMultiplier);
+  const exposure = Number((amount * riskMultiplier).toFixed(2));
   const expiry = Number(body.expirySeconds);
   const autoMode = body.autoMode === true;
   const stopLoss = autoMode ? Number(body.stopLoss) : null;
@@ -468,6 +472,8 @@ return NextResponse.json({
     !Number.isFinite(amount) ||
     amount < 1 ||
     amount > 100 ||
+    !Number.isInteger(riskMultiplier) || riskMultiplier < 2 || riskMultiplier > 10 ||
+    !Number.isFinite(exposure) ||
     Math.round(amount * 100) !== amount * 100
   ) {
     return error("Stake must be $1-$100.");
@@ -510,10 +516,9 @@ return NextResponse.json({
 
   if (
     !Number.isInteger(selectedDigit) ||
-    selectedDigit! < 0 ||
-    selectedDigit! > 9
+     selectedDigit !== (prediction === "OVER" ? 5 : 4)
   ) {
-    return error("Select a digit from 0 to 9.");
+    return error("OVER is strictly above 5 and UNDER is strictly below 4.");
   }
 }
 
@@ -592,7 +597,7 @@ return NextResponse.json({
     }
 
     if (
-      Number(wallet.rows[0].virtual_balance) < amount
+      Number(wallet.rows[0].virtual_balance) < exposure
     ) {
       await client.query("ROLLBACK");
       return error("Insufficient demo balance.");
@@ -603,7 +608,7 @@ return NextResponse.json({
        SET virtual_balance = virtual_balance - $2,
            updated_at = NOW()
        WHERE user_id = $1`,
-      [userId, amount.toFixed(2)]
+      [userId, exposure.toFixed(2)]
     );
 
     const result = await client.query(
@@ -612,9 +617,9 @@ return NextResponse.json({
         expiry_seconds, status, simulated_result,
         contract_type, contract_prediction,
         target_price, entry_price, entry_digit,
-        provider_symbol, auto_mode, stop_loss, profit_target)
+        provider_symbol, auto_mode, stop_loss, profit_target, risk_multiplier)
        VALUES ($1, $2, $3, $4, $5, 'PENDING', 0,
-               $6, $7, $8, $9, $10, $11, $12, $13, $14)
+               $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
        RETURNING *`,
       [
         userId,
@@ -630,7 +635,8 @@ return NextResponse.json({
         market.providerSymbol,
         autoMode,
         stopLoss,
-        profitTarget
+        profitTarget,
+      riskMultiplier
       ]
     );
     await client.query(
@@ -639,8 +645,8 @@ return NextResponse.json({
        VALUES ($1, 'MAIN', 'DEMO_DEBIT', $2, $3)`,
       [
         userId,
-        amount.toFixed(2),
-        `Demo ${contractType} contract stake`
+        exposure.toFixed(2),
+        `Demo ${contractType} contract exposure (${riskMultiplier}x)`
       ]
     );
 

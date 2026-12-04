@@ -592,7 +592,7 @@ const autoTradingRef = useRef(false);
 
   const [stopLoss, setStopLoss] = useState("999");
   const [profitTarget, setProfitTarget] = useState("100");
- const [multiplier, setMultiplier] = useState("1.95");
+ const [multiplier, setMultiplier] = useState("2");
   const [walletModal, setWalletModal] = useState(false);
   
   const [profileName, setProfileName] = useState("real Trader");
@@ -1332,9 +1332,8 @@ return matchingTrade.status === "PENDING" ? current : null;
   void placeTrade(
     selectedContract,
     selectedPrediction,
-    Number(amount),
-    false
-  );
+    Number(amount)
+   );
 }
 
 
@@ -1361,22 +1360,25 @@ async function placeTrade(
   selectedContract: string = contract,
   selectedPrediction: string = prediction,
   selectedAmount: number = Number(amount),
-  holdOpen: boolean = false,
   autoSettings?: {
     stopLoss: number;
     profitTarget: number;
+    riskMultiplier?: number;
   }
 ): Promise<string | null> {
   setMessage("");
 
   const stake = selectedAmount;
+  const riskMultiplier = Number(autoSettings?.riskMultiplier ?? multiplier);
+  const exposure = Number((stake * riskMultiplier).toFixed(2));
 
   if (
     !Number.isFinite(stake) ||
     stake < 1 ||
-    stake > 100
+    stake > 100 ||
+    !Number.isInteger(riskMultiplier) || riskMultiplier < 2 || riskMultiplier > 10
   ) {
-   setMessage("Stake must be between $1 and $1000 USD.");
+   setMessage("Base stake must be $1–$100 with a whole-number multiplier from 2× to 10×.");
     return null;
   }
   if (accountMode === "REAL" && tradeMode === "AUTO") {
@@ -1400,7 +1402,7 @@ async function placeTrade(
       return null;
     }
 
-    if (walletBalance === null || stake > walletBalance) {
+    if (walletBalance === null || exposure > walletBalance) {
       setMessage("Insufficient virtual demo balance.");
       return null;
     }
@@ -1427,6 +1429,8 @@ isReal
       contractType: selectedContract,
       prediction: selectedPrediction,
       amount: stake,
+       riskMultiplier,
+       expirySeconds: Number(expiry),
     
    autoMode: tradeMode === "AUTO",
    stopLossUsd: tradeMode === "AUTO" ? Number(stopLoss) : null,
@@ -1434,9 +1438,7 @@ isReal
       idempotencyKey: crypto.randomUUID(),
      selectedDigit:
   selectedContract === "OVER_UNDER"
-    ? selectedPrediction === "OVER"
-      ? 4
-      : 5
+    ? selectedPrediction === "OVER" ? 5 : 4
     : null
     }
            : {
@@ -1444,18 +1446,15 @@ isReal
     contractType: selectedContract,
     prediction: selectedPrediction,
     amount: stake,
-    expirySeconds: holdOpen
-      ? 86400
-      : Number(expiry),
+       riskMultiplier,
+    expirySeconds: Number(expiry),
     autoMode: Boolean(autoSettings),
     stopLoss: autoSettings?.stopLoss,
     profitTarget: autoSettings?.profitTarget,
     targetPrice: null,
               selectedDigit:
   selectedContract === "OVER_UNDER"
-    ? selectedPrediction === "OVER"
-      ? 4
-      : 5
+    ? selectedPrediction === "OVER" ? 5 : 4
     : selectedContract === "MATCHES_DIFFERS"
       ? Number(selectedDigit)
       : null
@@ -1588,62 +1587,86 @@ async function runAutoTrading(
       return;
     }
 
-    setAutoMessage("Opening your REAL AUTO session...");
-
-    const tradeId = await placeTrade(
-      selectedContract,
-      selectedPrediction,
-      baseStake,
-      true,
-      {
-        stopLoss: validatedStopLoss,
-        profitTarget: validatedProfitTarget
-      }
-    );
-
-    if (!tradeId) return;
-
     autoTradingRef.current = true;
     setAutoTrading(true);
     setAutoContract(selectedContract);
     setAutoPrediction(selectedPrediction);
-    setAutoMessage(
-      "REAL AUTO session active. It continues until Stop Loss, Target Profit, insufficient funds, or Cash Out."
-    );
+    setAutoMessage("REAL AUTO binary trading started.");
 
+    let sessionNetProfitUSD = 0;
     try {
       while (autoTradingRef.current) {
-        const response = await fetch("/api/genuine-trades", {
-          cache: "no-store"
-        });
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.error || "Could not monitor REAL AUTO session.");
-        }
-
-        const latestTrades = Array.isArray(data.trades) ? data.trades : [];
-        setRealTrades(latestTrades);
-
-        const activeTrade = latestTrades.find(
-          (trade: any) => String(trade.id) === String(tradeId)
+        const tradeId = await placeTrade(
+          selectedContract,
+          selectedPrediction,
+          baseStake,
+          {
+            stopLoss: validatedStopLoss,
+            profitTarget: validatedProfitTarget,
+            riskMultiplier: Number(multiplier)
+          }
         );
 
-        if (!activeTrade || activeTrade.status !== "OPEN") {
-          autoTradingRef.current = false;
-          setAutoMessage(
-            activeTrade?.close_reason === "STOP_LOSS"
-              ? "REAL AUTO session stopped: Stop Loss reached."
-              : activeTrade?.close_reason === "PROFIT_TARGET"
-                ? "REAL AUTO session stopped: Target Profit reached."
-                : activeTrade?.close_reason === "ZERO_BALANCE"
-                  ? "REAL AUTO session stopped: insufficient balance for the next stake."
-                  : "REAL AUTO session closed."
-          );
+        if (!tradeId) {
+          stopAutoTrading("REAL AUTO stopped: the next contract could not be opened.");
           break;
         }
 
-        await new Promise(resolve => setTimeout(resolve, 1000));
+        let settledTrade: any = null;
+        while (autoTradingRef.current) {
+          const response = await fetch("/api/genuine-trades", { cache: "no-store" });
+          const data = await response.json();
+          if (!response.ok) {
+            throw new Error(data.error || "Could not monitor the REAL contract.");
+          }
+
+          const latestTrades = Array.isArray(data.trades) ? data.trades : [];
+          setRealTrades(latestTrades);
+          settledTrade = latestTrades.find(
+            (trade: any) => String(trade.id) === String(tradeId)
+          ) ?? null;
+
+          if (!settledTrade) {
+            throw new Error("The active REAL contract could not be found.");
+          }
+          if (settledTrade.status !== "OPEN") break;
+          await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+
+        if (!autoTradingRef.current) break;
+        if (!settledTrade || settledTrade.status === "OPEN") {
+          stopAutoTrading("REAL AUTO stopped: settlement could not be verified.");
+          break;
+        }
+
+        if (settledTrade.close_reason === "MANUAL_CASH_OUT") {
+          stopAutoTrading("REAL AUTO stopped: you cashed out manually.");
+          break;
+        }
+        if (settledTrade.close_reason === "STOP_LOSS") {
+          stopAutoTrading("REAL AUTO stopped: Stop Loss reached.");
+          break;
+        }
+        if (settledTrade.close_reason === "PROFIT_TARGET") {
+          stopAutoTrading("REAL AUTO stopped: Target Profit reached.");
+          break;
+        }
+
+        const tradeProfitUSD =
+          Number(settledTrade.profit || 0) * Number(settledTrade.usd_per_kes || 0);
+        if (!Number.isFinite(tradeProfitUSD)) {
+          throw new Error("Could not verify the settled REAL trade result.");
+        }
+        sessionNetProfitUSD = Number((sessionNetProfitUSD + tradeProfitUSD).toFixed(2));
+
+        if (sessionNetProfitUSD <= -validatedStopLoss) {
+          stopAutoTrading("REAL AUTO stopped: session Stop Loss reached.");
+          break;
+        }
+        if (sessionNetProfitUSD >= validatedProfitTarget) {
+          stopAutoTrading("REAL AUTO stopped: session Target Profit reached.");
+          break;
+        }
       }
     } catch (error: any) {
       autoTradingRef.current = false;
@@ -1676,7 +1699,7 @@ if (
   baseStake < 1 ||
   baseStake > 100 ||
  !Number.isFinite(multiplierValue) ||
-multiplierValue < 1 ||
+multiplierValue < 2 ||
 multiplierValue > 10 ||
   !Number.isFinite(validatedStopLoss) ||
   validatedStopLoss <= 0 ||
@@ -1698,12 +1721,12 @@ multiplierValue > 10 ||
   selectedContract,
   selectedPrediction,
   currentStake,
-  true,
-  {
-    stopLoss: validatedStopLoss,
-    profitTarget: validatedProfitTarget
-  }
-);
+   {
+     stopLoss: validatedStopLoss,
+     profitTarget: validatedProfitTarget,
+     riskMultiplier: multiplierValue
+   }
+ );
     if (!placedTradeId) {
       stopAutoTrading("AUTO stopped because the trade could not be placed.");
       break;
@@ -1785,14 +1808,9 @@ if (!Number.isFinite(currentBalance) || currentBalance < 0) {
 }
 
 
-    if (latestTrade.status === "WON") {
-  currentStake = baseStake;
-} else if (latestTrade.status === "LOST") {
-  currentStake = Number((currentStake * multiplierValue).toFixed(2));
-}
-
-if (currentStake > 100) {
-  stopAutoTrading("Multiplier reached the $100 trade limit.");
+    currentStake = baseStake;
+if (currentStake * multiplierValue > currentBalance) {
+  stopAutoTrading("Insufficient demo balance for the selected multiplier.");
   break;
 }
 
@@ -2705,10 +2723,7 @@ boxShadow: digit === highestDigit
     className="auto-controls"
     style={{
       display: "grid",
-      gridTemplateColumns:
-        accountMode === "REAL"
-          ? "repeat(2, minmax(0, 1fr))"
-          : "repeat(3, minmax(0, 1fr))",
+      gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
       gap: "8px",
       margin: "12px 0"
     }}
@@ -2736,21 +2751,22 @@ boxShadow: digit === highestDigit
         disabled={autoTrading}
       />
     </div>
-
-    {accountMode === "DEMO" && (
-     <input
-  type="number"
-  min="1"
-  max="10"
-  step="0.01"
-  value={multiplier}
-  onChange={(e) => setMultiplier(e.target.value)}
-  placeholder="Multiplier"
-  disabled={autoTrading}
-/>
-    )}
   </div>
 )}
+
+<div className="multiplier-control" style={{ display: "grid", gridTemplateColumns: "1fr auto", alignItems: "center", gap: "10px", margin: "10px 0" }}>
+  <label>Risk Multiplier (2×–10×)</label>
+  <input
+    type="number"
+    min="2"
+    max="10"
+    step="1"
+    value={multiplier}
+    onChange={(e) => setMultiplier(e.target.value)}
+    disabled={autoTrading}
+    style={{ width: "84px" }}
+  />
+</div>
                 
 
               <div className="amount-input">
@@ -2762,6 +2778,13 @@ boxShadow: digit === highestDigit
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                 />
+              </div>
+
+              <div className="trade-exposure-summary" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "6px", margin: "8px 0", fontSize: "12px" }}>
+                <span>Exposure: <strong>${(Number(amount || 0) * Number(multiplier || 2)).toFixed(2)}</strong></span>
+                <span>Winning return: <strong>${(Number(amount || 0) * Number(multiplier || 2) * 1.95).toFixed(2)}</strong></span>
+                <span>Net win: <strong>${(Number(amount || 0) * Number(multiplier || 2) * 0.95).toFixed(2)}</strong></span>
+                <span>Possible loss: <strong>-${(Number(amount || 0) * Number(multiplier || 2)).toFixed(2)}</strong></span>
               </div>
 
               <div className="quick-amounts">
@@ -2947,8 +2970,8 @@ boxShadow: digit === highestDigit
         onClick={() => handleTradeButtonClick("OVER_UNDER", "OVER")}
         disabled={loading && !autoTrading}
       >
-        OVER 4
-        <small>5, 6, 7, 8, 9 win</small>
+        OVER 5
+        <small>6, 7, 8, 9 win</small>
       </button>
 
       <button
@@ -2965,8 +2988,8 @@ boxShadow: digit === highestDigit
         onClick={() => handleTradeButtonClick("OVER_UNDER", "UNDER")}
         disabled={loading && !autoTrading}
       >
-        UNDER 5
-        <small>0, 1, 2, 3, 4 win</small>
+        UNDER 4
+        <small>0, 1, 2, 3 win</small>
       </button>
     </div>
 
@@ -2996,7 +3019,7 @@ boxShadow: digit === highestDigit
     <div className="ou-payout">
       Estimated payout: 
       <strong>
-        ${(Number(amount || 0) * 1.95).toFixed(2)}
+        ${(Number(amount || 0) * Number(multiplier || 2) * 1.95).toFixed(2)}
       </strong>
     </div>
 
