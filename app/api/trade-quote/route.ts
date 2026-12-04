@@ -189,7 +189,7 @@ quoteType: "INDICATIVE"
     const result = await db.query(
   `SELECT id, asset, amount, expiry_seconds, created_at,
         contract_type, contract_prediction, direction,
-        entry_price, entry_digit
+        entry_price, entry_digit, selected_digit
        FROM ${table}
        WHERE id::text = $1
          AND user_id = $2
@@ -229,9 +229,9 @@ if (!Number.isFinite(stake) || stake <= 0) {
 
     const entryPrice = Number(trade.entry_price);
     const entryDigit =
-      trade.entry_digit === null
-        ? null
-        : Number(trade.entry_digit);
+      trade.contract_type === "OVER_UNDER"
+        ? (trade.selected_digit == null ? null : Number(trade.selected_digit))
+        : (trade.entry_digit == null ? null : Number(trade.entry_digit));
 
     let winningNow = false;
 
@@ -281,10 +281,11 @@ if (!Number.isFinite(stake) || stake <= 0) {
    const elapsedSeconds =
   (now - new Date(trade.created_at).getTime()) / 1000;
 
-const remainingSeconds = Math.max(
-  0,
-  Number(trade.expiry_seconds) - elapsedSeconds
-);
+const remainingSeconds =
+  trade.contract_type === "EVEN_ODD" ||
+  trade.contract_type === "OVER_UNDER"
+    ? 0
+    : Math.max(0, Number(trade.expiry_seconds) - elapsedSeconds);
 
 const quote = getTradeCashOutQuote({
   stake,
