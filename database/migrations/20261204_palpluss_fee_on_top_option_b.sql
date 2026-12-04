@@ -7,19 +7,8 @@ BEGIN;
 ALTER TABLE public.palpluss_withdrawals
   DROP CONSTRAINT IF EXISTS palpluss_withdrawals_requested_amount_check;
 
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1
-    FROM pg_constraint
-    WHERE conname = 'palpluss_withdrawals_requested_amount_positive_check'
-      AND conrelid = 'public.palpluss_withdrawals'::regclass
-  ) THEN
-    ALTER TABLE public.palpluss_withdrawals
-      ADD CONSTRAINT palpluss_withdrawals_requested_amount_positive_check
-      CHECK (requested_amount_cents > 0);
-  END IF;
-END
-$$;
+ALTER TABLE public.palpluss_withdrawals
+  ADD CONSTRAINT palpluss_withdrawals_requested_amount_positive_check
+  CHECK (requested_amount_cents > 0);
 
 COMMIT;
