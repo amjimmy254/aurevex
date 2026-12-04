@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   getPalplussB2cFeeKES,
   getPalplussB2cWithdrawalBreakdown
-} from "../lib/palpluss-fees";
+} from "../lib/palpluss-fees.ts";
 
 test("Option B preserves the full requested payout and adds the fee", () => {
   assert.deepEqual(getPalplussB2cWithdrawalBreakdown(652), {
