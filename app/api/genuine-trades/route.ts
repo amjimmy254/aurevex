@@ -249,19 +249,31 @@ const expirySeconds = null;
 
   const selectedDigit =
     body.selectedDigit == null ? null : Number(body.selectedDigit);
-  const stopLossUSD = Number(body.stopLossUsd);
-const profitTargetUSD = Number(body.profitTargetUsd);
+  const autoMode = body.autoMode === true;
+  const stopLossUSD =
+    body.stopLossUsd == null ? null : Number(body.stopLossUsd);
+  const profitTargetUSD =
+    body.profitTargetUsd == null ? null : Number(body.profitTargetUsd);
 
-if (
-  !Number.isFinite(stopLossUSD) ||
-  stopLossUSD <= 0 ||
-  Math.round(stopLossUSD * 100) !== stopLossUSD * 100 ||
-  !Number.isFinite(profitTargetUSD) ||
-  profitTargetUSD <= 0 ||
-  Math.round(profitTargetUSD * 100) !== profitTargetUSD * 100
-) {
-  return error("Enter valid Stop Loss and Target Profit amounts.");
-}
+  const validLimit = (value: number | null) =>
+    value !== null &&
+    Number.isFinite(value) &&
+    value > 0 &&
+    Math.round(value * 100) === value * 100;
+
+  if (
+    autoMode &&
+    (!validLimit(stopLossUSD) || !validLimit(profitTargetUSD))
+  ) {
+    return error("Auto Mode requires valid Stop Loss and Target Profit amounts.");
+  }
+
+  if (
+    !autoMode &&
+    (stopLossUSD !== null || profitTargetUSD !== null)
+  ) {
+    return error("Manual Mode cannot include automatic session limits.");
+  }
 
   if (!MARKET_SYMBOLS[asset]) {
     return error("Invalid trading asset.");
@@ -393,8 +405,12 @@ if (previous.rows[0]) {
     Number(metadata.amountUSD) === amountUSD &&
     Number(existing.selected_digit ?? -1) ===
       Number(selectedDigit ?? -1) &&
-    Number(existing.stop_loss_usd) === stopLossUSD &&
-    Number(existing.profit_target_usd) === profitTargetUSD;
+    (existing.stop_loss_usd == null
+      ? stopLossUSD === null
+      : Number(existing.stop_loss_usd) === stopLossUSD) &&
+    (existing.profit_target_usd == null
+      ? profitTargetUSD === null
+      : Number(existing.profit_target_usd) === profitTargetUSD);
 
   if (!sameRequest) {
     await client.query("ROLLBACK");
@@ -613,7 +629,8 @@ JSON.stringify({
           exchangeRateSource: "open.er-api.com",
           entryDigit,
           selectedDigit,
-          expirySeconds
+          expirySeconds,
+          autoMode
         })
       ]
     );
