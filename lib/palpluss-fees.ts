@@ -1,7 +1,11 @@
 /**
- * AUREVEX PalPluss B2C fee schedule.
- * The customer pays the fee: gross withdrawal is debited, and the recipient
- * receives gross minus this fee. Amounts are whole KES.
+ * PalPluss B2C fees are charged from AUREVEX's pre-funded service wallet
+ * based on the actual payout amount sent to the recipient.
+ *
+ * AUREVEX treats the user's entered amount as the maximum gross debit.
+ * The helper finds the largest whole-KES recipient payout whose payout plus
+ * PalPluss's fee fits within that budget. Any unused KES remains in the
+ * customer's available wallet balance.
  */
 export const PALPLUSS_B2C_FEE_SCHEDULE_VERSION = "2026-12-03";
 
@@ -23,16 +27,17 @@ const FIXED_FEE_TIERS: Array<{ max: number; fee: number }> = [
   { max: 249999, fee: 200 }
 ];
 
-export function getPalplussB2cFeeKES(grossAmountKES: number): number {
-  if (!Number.isSafeInteger(grossAmountKES) || grossAmountKES < 1) {
-    throw new Error("Withdrawal amount must be a positive whole KES amount.");
+/** Fee for the exact whole-KES payout amount submitted to PalPluss. */
+export function getPalplussB2cFeeKES(payoutAmountKES: number): number {
+  if (!Number.isSafeInteger(payoutAmountKES) || payoutAmountKES < 1) {
+    throw new Error("Payout amount must be a positive whole KES amount.");
   }
 
-  if (grossAmountKES >= 250000) {
-    return Math.ceil(grossAmountKES * 0.02);
+  if (payoutAmountKES >= 250000) {
+    return Math.ceil(payoutAmountKES * 0.02);
   }
 
-  const tier = FIXED_FEE_TIERS.find(({ max }) => grossAmountKES <= max);
+  const tier = FIXED_FEE_TIERS.find(({ max }) => payoutAmountKES <= max);
   if (!tier) {
     throw new Error("No PalPluss B2C fee tier is configured.");
   }
@@ -40,13 +45,46 @@ export function getPalplussB2cFeeKES(grossAmountKES: number): number {
   return tier.fee;
 }
 
-export function getPalplussB2cWithdrawalBreakdown(grossAmountKES: number) {
-  const feeKES = getPalplussB2cFeeKES(grossAmountKES);
-  const netPayoutKES = grossAmountKES - feeKES;
-
-  if (!Number.isSafeInteger(netPayoutKES) || netPayoutKES < 10) {
-    throw new Error("Withdrawal amount is too small after the PalPluss fee.");
+/**
+ * Calculate the largest payout that fits within the customer's gross budget.
+ * Binary search handles fee-tier jumps without charging the customer more
+ * than the amount they entered or sending an amount whose fee is mispriced.
+ */
+export function getPalplussB2cWithdrawalBreakdown(requestedAmountKES: number) {
+  if (!Number.isSafeInteger(requestedAmountKES) || requestedAmountKES < 10) {
+    throw new Error("Withdrawal budget must be at least KES 10.");
   }
 
-  return { grossAmountKES, feeKES, netPayoutKES };
+  let low = 10;
+  let high = requestedAmountKES;
+  let netPayoutKES = 0;
+
+  while (low <= high) {
+    const candidate = Math.floor((low + high) / 2);
+    const candidateFee = getPalplussB2cFeeKES(candidate);
+    const totalCost = candidate + candidateFee;
+
+    if (totalCost <= requestedAmountKES) {
+      netPayoutKES = candidate;
+      low = candidate + 1;
+    } else {
+      high = candidate - 1;
+    }
+  }
+
+  if (netPayoutKES < 10) {
+    throw new Error("Withdrawal budget cannot cover the PalPluss fee and minimum payout.");
+  }
+
+  const feeKES = getPalplussB2cFeeKES(netPayoutKES);
+  const grossAmountKES = netPayoutKES + feeKES;
+  const unusedAmountKES = requestedAmountKES - grossAmountKES;
+
+  return {
+    requestedAmountKES,
+    grossAmountKES,
+    feeKES,
+    netPayoutKES,
+    unusedAmountKES
+  };
 }
