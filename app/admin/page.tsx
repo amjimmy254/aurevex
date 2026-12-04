@@ -54,6 +54,17 @@ type ProviderReconciliation = {
   };
   deposits: ProviderReconciliationRow[];
   withdrawals: ProviderReconciliationRow[];
+  legacyFeeRecords: {
+    id: string;
+    reference: string;
+    status: string;
+    ledger_status: string;
+    requested_amount_cents: number | string;
+    amount_cents: number | string;
+    fee_cents: number | string | null;
+    net_amount_cents: number | string | null;
+    created_at: string;
+  }[];
 };
 
 type AdminData = {
@@ -556,6 +567,30 @@ setWithdrawals(withdrawalResult.withdrawals || []);
         The B2C payout float is separate from the service wallet and must be checked in the PalPluss Console.
         This screen does not change balances or submit payouts.
       </p>
+
+      {providerReconciliation.legacyFeeRecords.length > 0 && (
+        <div className="mt-5 rounded-lg border border-yellow-700/40 bg-yellow-500/5 p-4">
+          <h3 className="font-semibold text-yellow-200">
+            Historical withdrawals missing fee details ({providerReconciliation.legacyFeeRecords.length})
+          </h3>
+          <p className="mt-1 text-xs text-gray-400">
+            These older records are not changed automatically. Reconcile them against the original provider history before final accounting sign-off.
+          </p>
+          <div className="mt-3 space-y-2">
+            {providerReconciliation.legacyFeeRecords.map((row) => (
+              <div key={row.id} className="rounded-lg bg-black/20 p-3 text-xs">
+                <p className="break-all text-gray-300">{row.reference}</p>
+                <p className="mt-1 text-gray-400">
+                  {row.status} · Ledger {row.ledger_status} · KES {Number(row.amount_cents).toLocaleString()} cents
+                </p>
+                <p className="text-gray-500">
+                  Requested {Number(row.requested_amount_cents).toLocaleString()} cents · Fee {row.fee_cents == null ? "not recorded" : Number(row.fee_cents).toLocaleString()} cents · Net {row.net_amount_cents == null ? "not recorded" : Number(row.net_amount_cents).toLocaleString()} cents
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {[
         { title: "Pending deposits", rows: providerReconciliation.deposits },
