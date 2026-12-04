@@ -1,6 +1,6 @@
 import { sleep } from "workflow";
 
-type TradeMode = "DEMO" | "SIMULATED_REAL";
+type TradeMode = "DEMO" | "SIMULATED_REAL" | "REAL";
 
 type MonitorResult = {
   active: boolean;
