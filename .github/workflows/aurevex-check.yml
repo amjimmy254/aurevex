@@ -33,6 +33,9 @@ jobs:
       - name: Withdrawal fee tests
         run: npm run test:withdrawals
 
+      - name: Real trading core security tests
+        run: npm run test:real-trading-core
+
       - name: Next.js production build
         run: npm run build
         env:
