@@ -1366,7 +1366,7 @@ async function placeTrade(
    setMessage("Stake must be between $1 and $1000 USD.");
     return null;
   }
-  if (accountMode === "REAL") {
+  if (accountMode === "REAL" && tradeMode === "AUTO") {
   const target = Number(profitTarget);
   const stop = Number(stopLoss);
 
@@ -1415,8 +1415,9 @@ isReal
       prediction: selectedPrediction,
       amount: stake,
     
-   stopLossUsd: Number(stopLoss),
-profitTargetUsd: Number(profitTarget),
+   autoMode: tradeMode === "AUTO",
+   stopLossUsd: tradeMode === "AUTO" ? Number(stopLoss) : null,
+   profitTargetUsd: tradeMode === "AUTO" ? Number(profitTarget) : null,
       idempotencyKey: crypto.randomUUID(),
      selectedDigit:
   selectedContract === "OVER_UNDER"
@@ -1605,6 +1606,7 @@ const multiplierValue = Number(multiplier);
 const validatedStopLoss = Number(stopLoss);
 const validatedProfitTarget = Number(profitTarget);
 let currentStake = baseStake;
+let sessionNetProfit = 0;
 
 if (
   !Number.isFinite(baseStake) ||
@@ -1687,6 +1689,20 @@ if (!latestTrade || latestTrade.status === "PENDING") {
   break;
 }
 
+sessionNetProfit = Number((
+  sessionNetProfit + Number(latestTrade.simulated_result ?? 0)
+).toFixed(2));
+
+if (sessionNetProfit <= -validatedStopLoss) {
+  stopAutoTrading("AUTO stopped: session Stop Loss reached.");
+  break;
+}
+
+if (sessionNetProfit >= validatedProfitTarget) {
+  stopAutoTrading("AUTO stopped: session Target Profit reached.");
+  break;
+}
+
 await loadWallet();
     const walletResponse = await fetch("/api/wallet", {
       cache: "no-store"
@@ -1714,6 +1730,11 @@ if (!Number.isFinite(currentBalance) || currentBalance < 0) {
 
 if (currentStake > 100) {
   stopAutoTrading("Multiplier reached the $100 trade limit.");
+  break;
+}
+
+if (currentBalance <= 0) {
+  stopAutoTrading("AUTO stopped: demo balance is zero.");
   break;
 }
 
@@ -2616,7 +2637,7 @@ boxShadow: digit === highestDigit
   </button>
 </div>
         
-           {(tradeMode === "AUTO" || accountMode === "REAL") && (
+           {tradeMode === "AUTO" && (
   <div
     className="auto-controls"
     style={{
