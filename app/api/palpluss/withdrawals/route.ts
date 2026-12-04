@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthenticatedUserId } from "@/lib/auth";
 import { normalizeKenyanPhone } from "@/lib/cyzora";
-import { createPalplussB2cPayout } from "@/lib/palpluss";
+import { createPalplussB2cPayout, PalplussApiError } from "@/lib/palpluss";
 import { getPalplussB2cWithdrawalBreakdown, PALPLUSS_B2C_FEE_SCHEDULE_VERSION } from "@/lib/palpluss-fees";
 
 export const runtime = "nodejs";
@@ -227,6 +227,174 @@ if (marked.rowCount !== 1) {
     if (transactionOpen) {
       await client.query("ROLLBACK");
     }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function releaseRejectedPalplussWithdrawal(input: {
+  userId: string;
+  transactionId: string;
+  grossAmountKES: number;
+  providerCode: string;
+  providerMessage: string;
+}) {
+  const client = await db.connect();
+  let transactionOpen = false;
+
+  try {
+    await client.query("BEGIN");
+    transactionOpen = true;
+
+    // Keep the wallet -> ledger -> payout lock order used by submission.
+    const walletResult = await client.query(
+      `SELECT id
+       FROM real_funds_wallets
+       WHERE user_id = $1
+       FOR UPDATE`,
+      [input.userId]
+    );
+    const wallet = walletResult.rows[0];
+    if (!wallet) throw new Error("PALPLUSS_REJECTED_PAYOUT_WALLET_NOT_FOUND");
+
+    const ledgerResult = await client.query(
+      `SELECT id, status, amount, wallet_id
+       FROM real_funds_transactions
+       WHERE id = $1
+         AND user_id = $2
+         AND transaction_type = 'WITHDRAWAL'
+       FOR UPDATE`,
+      [input.transactionId, input.userId]
+    );
+    const ledger = ledgerResult.rows[0];
+    if (!ledger || ledger.wallet_id !== wallet.id) {
+      throw new Error("PALPLUSS_REJECTED_PAYOUT_LEDGER_NOT_FOUND");
+    }
+
+    const payoutResult = await client.query(
+      `SELECT id, status, payout_id, amount_cents
+       FROM palpluss_withdrawals
+       WHERE transaction_id = $1
+         AND user_id = $2
+       FOR UPDATE`,
+      [input.transactionId, input.userId]
+    );
+    const payout = payoutResult.rows[0];
+
+    if (
+      !payout ||
+      payout.payout_id ||
+      !["PENDING", "PROCESSING"].includes(payout.status) ||
+      ledger.status !== "PENDING" ||
+      Math.round(Number(ledger.amount) * 100) !== input.grossAmountKES * 100 ||
+      Number(payout.amount_cents) !== input.grossAmountKES * 100
+    ) {
+      throw new Error("PALPLUSS_REJECTED_PAYOUT_STATE_MISMATCH");
+    }
+
+    const releaseExisting = await client.query(
+      `SELECT id
+       FROM real_funds_transactions
+       WHERE transaction_type = 'WITHDRAWAL_RELEASE'
+         AND metadata->>'originalWithdrawalId' = $1
+       LIMIT 1
+       FOR UPDATE`,
+      [input.transactionId]
+    );
+
+    if (releaseExisting.rows[0]) {
+      await client.query("COMMIT");
+      transactionOpen = false;
+      return;
+    }
+
+    const walletUpdate = await client.query(
+      `UPDATE real_funds_wallets
+       SET reserved_balance = reserved_balance - $1,
+           available_balance = available_balance + $1,
+           updated_at = NOW()
+       WHERE id = $2
+         AND reserved_balance >= $1
+       RETURNING id`,
+      [input.grossAmountKES, wallet.id]
+    );
+    if (walletUpdate.rowCount !== 1) {
+      throw new Error("PALPLUSS_REJECTED_PAYOUT_RELEASE_FAILED");
+    }
+
+    const ledgerUpdate = await client.query(
+      `UPDATE real_funds_transactions
+       SET status = 'FAILED',
+           metadata = COALESCE(metadata, '{}'::jsonb) || $2::jsonb,
+           updated_at = NOW()
+       WHERE id = $1
+         AND status = 'PENDING'
+       RETURNING id`,
+      [
+        input.transactionId,
+        JSON.stringify({
+          payoutSent: false,
+          providerSubmissionRejected: true,
+          providerErrorCode: input.providerCode,
+          providerErrorMessage: input.providerMessage,
+          providerFeeCharged: false,
+          releasedGrossAmountKES: input.grossAmountKES
+        })
+      ]
+    );
+    if (ledgerUpdate.rowCount !== 1) {
+      throw new Error("PALPLUSS_REJECTED_PAYOUT_LEDGER_UPDATE_FAILED");
+    }
+
+    const payoutUpdate = await client.query(
+      `UPDATE palpluss_withdrawals
+       SET status = 'FAILED',
+           failure_reason = $1,
+           updated_at = NOW()
+       WHERE id = $2
+         AND payout_id IS NULL
+         AND status IN ('PENDING', 'PROCESSING')
+       RETURNING id`,
+      [input.providerMessage.slice(0, 500), payout.id]
+    );
+    if (payoutUpdate.rowCount !== 1) {
+      throw new Error("PALPLUSS_REJECTED_PAYOUT_STATUS_UPDATE_FAILED");
+    }
+
+    const releaseInsert = await client.query(
+      `INSERT INTO real_funds_transactions (
+         user_id, wallet_id, transaction_type, status, amount, currency,
+         source_reference, idempotency_key, metadata
+       )
+       VALUES (
+         $1, $2, 'WITHDRAWAL_RELEASE', 'SUCCEEDED', $3, 'KES',
+         $4, $5, $6::jsonb
+       )
+       RETURNING id`,
+      [
+        input.userId,
+        wallet.id,
+        input.grossAmountKES,
+        `PALPLUSS_WITHDRAWAL_RELEASE:${input.transactionId}`,
+        `palwd_release_${input.transactionId}`,
+        JSON.stringify({
+          provider: "PALPLUSS",
+          originalWithdrawalId: input.transactionId,
+          providerSubmissionRejected: true,
+          providerErrorCode: input.providerCode,
+          providerFeeCharged: false
+        })
+      ]
+    );
+    if (releaseInsert.rowCount !== 1) {
+      throw new Error("PALPLUSS_REJECTED_PAYOUT_RELEASE_LEDGER_FAILED");
+    }
+
+    await client.query("COMMIT");
+    transactionOpen = false;
+  } catch (error) {
+    if (transactionOpen) await client.query("ROLLBACK");
     throw error;
   } finally {
     client.release();
@@ -718,6 +886,36 @@ if (
         error
       );
 
+      if (error instanceof PalplussApiError && !error.retryable) {
+        try {
+          await releaseRejectedPalplussWithdrawal({
+            userId,
+            transactionId: withdrawalId,
+            grossAmountKES,
+            providerCode: error.code,
+            providerMessage: error.message
+          });
+
+          return NextResponse.json({
+            success: true,
+            withdrawalId,
+            status: "FAILED",
+            payoutId: null,
+            amount: grossAmountKES,
+            requestedAmount: requestedAmountKES,
+            fee: 0,
+            netPayout: grossAmountKES,
+            unusedAmount: unusedAmountKES,
+            currency: "KES",
+            payoutSent: false,
+            feeCharged: false,
+            message: "PalPluss rejected the payout before processing. The full withdrawal amount has been returned to your wallet."
+          });
+        } catch (releaseError) {
+          console.error("Rejected PalPluss payout release requires review:", releaseError);
+        }
+      }
+
       return NextResponse.json(
         {
           success: true,
@@ -725,8 +923,10 @@ if (
           status: "PENDING",
           payoutId: null,
           amount: grossAmountKES,
+          requestedAmount: requestedAmountKES,
           fee: feeKES,
           netPayout: netPayoutKES,
+          unusedAmount: unusedAmountKES,
           currency: "KES",
           payoutSent: false,
           message: "Withdrawal recorded. Provider payout status needs confirmation."
