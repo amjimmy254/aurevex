@@ -50,6 +50,7 @@ type DemoTradeCashOutRow = {
   direction: string;
   entry_price: number | string | null;
   entry_digit: number | null;
+  selected_digit: number | null;
   auto_mode: boolean;
   stop_loss: number | string | null;
   profit_target: number | string | null;
@@ -169,7 +170,7 @@ async function settleAutoTrades(userId: string) {
       const locked = await client.query(
         `SELECT id, asset, amount, expiry_seconds,
                 created_at, contract_type, contract_prediction,
-                direction, entry_price, entry_digit,
+                direction, entry_price, entry_digit, selected_digit,
                 auto_mode, stop_loss, profit_target
          FROM demo_trades
          WHERE id = $1
