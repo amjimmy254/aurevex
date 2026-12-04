@@ -132,6 +132,7 @@ export async function GET(request: NextRequest) {
          currency,
          expiry_seconds,
          multiplier,
+         risk_multiplier,
          entry_digit,
          expiry_digit,
          selected_digit,
@@ -762,7 +763,7 @@ JSON.stringify({
       [
         userId,
         wallet.id,
-        amountKES.toFixed(2),
+        exposureKES.toFixed(2),
         stakeReference,
         JSON.stringify({
           tradeId,
@@ -770,6 +771,8 @@ JSON.stringify({
           contractType,
           prediction,
           expirySeconds,
+          riskMultiplier,
+          exposureKES,
           roundId: round.id
         })
       ]
