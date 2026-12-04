@@ -512,7 +512,9 @@ if (previous.rows[0]) {
     existing.contract_type === contractType &&
     existing.direction === prediction &&
     Number(metadata.amountUSD) === amountUSD &&
-     (metadata.autoMode === true) === autoMode &&
+      Number(metadata.riskMultiplier ?? 1) === riskMultiplier &&
+      Number(existing.expiry_seconds) === expirySeconds &&
+      (metadata.autoMode === true) === autoMode &&
     Number(existing.selected_digit ?? -1) ===
       Number(selectedDigit ?? -1) &&
     (existing.stop_loss_usd == null
