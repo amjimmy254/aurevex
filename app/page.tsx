@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { getPalplussB2cWithdrawalBreakdown } from "@/lib/palpluss-fees";
 
 
 const ASSETS = [
@@ -804,10 +805,14 @@ try {
     }
 
     setPalplussMessage(
-      data.message ||
-      (action === "DEPOSIT"
-        ? "STK payment request submitted. Check your M-Pesa phone."
-        : "Withdrawal submitted. Awaiting provider confirmation.")
+      action === "WITHDRAWAL" &&
+      Number.isFinite(Number(data.fee)) &&
+      Number.isFinite(Number(data.netPayout))
+        ? `${data.message || "Withdrawal submitted."} Gross: KES ${Number(data.amount).toLocaleString("en-KE")}; fee: KES ${Number(data.fee).toLocaleString("en-KE")}; M-Pesa payout: KES ${Number(data.netPayout).toLocaleString("en-KE")}.`
+        : data.message ||
+          (action === "DEPOSIT"
+            ? "STK payment request submitted. Check your M-Pesa phone."
+            : "Withdrawal submitted. Awaiting provider confirmation.")
     );
 
     if (response.status !== 202) {
@@ -3452,6 +3457,24 @@ boxShadow: digit === highestDigit
     Conversion uses the latest available exchange rate.
   </small>
 </div>
+
+{Number(palplussAmount) >= 5 && usdPerKes && usdPerKes > 0 && (
+  <div className="notice-card">
+    <strong>Estimated withdrawal breakdown</strong>
+    {(() => {
+      const grossKES = Math.ceil(Number(palplussAmount) / usdPerKes);
+      const breakdown = getPalplussB2cWithdrawalBreakdown(grossKES);
+      return (
+        <>
+          <p>Amount deducted: KES {breakdown.grossAmountKES.toLocaleString("en-KE")}</p>
+          <p>PalPluss fee: KES {breakdown.feeKES.toLocaleString("en-KE")}</p>
+          <p>Recipient receives: KES {breakdown.netPayoutKES.toLocaleString("en-KE")}</p>
+        </>
+      );
+    })()}
+    <small>The fee is deducted from the requested withdrawal; the recipient receives the amount after the fee.</small>
+  </div>
+)}
 
     <button
       className="trade-submit"
