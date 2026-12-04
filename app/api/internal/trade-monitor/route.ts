@@ -292,10 +292,8 @@ export async function POST(request: NextRequest) {
     });
     const stake = calculateBinaryExposure(Number(trade.amount), Number(trade.risk_multiplier ?? 1));
     const finalCashOutAmount =
-      trade.contract_type === "EVEN_ODD"
-        ? winningNow
-          ? calculateBinaryPayout(stake, true)
-          : 0
+      remainingSeconds <= 0 || trade.contract_type === "EVEN_ODD"
+        ? calculateBinaryPayout(stake, winningNow)
         : quote.cashOutAmount;
     const finalNetResult = Number(
       (finalCashOutAmount - stake).toFixed(2)
