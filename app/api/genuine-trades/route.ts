@@ -591,11 +591,12 @@ if (previous.rows[0]) {
       return error("No active market round is available for this asset.", 409);
     }
 
-   const entryMovementIndex = getRoundMovementCount(
-  clockResult.rows[0].epoch_started_at,
-  round.starts_at,
-  now
-);
+   const { entryMovementIndex, expiryMovementIndex } = getTimedTradeMovementIndexes(
+      clockResult.rows[0].epoch_started_at,
+      round.starts_at,
+      now,
+      expirySeconds
+    );
 
 if (
   entryMovementIndex < 1 ||
@@ -700,18 +701,19 @@ if (
 selected_digit,
 stop_loss_usd,
 profit_target_usd,
+risk_multiplier,
 metadata
        )
        VALUES (
          $1, $2, $3, $4, $4, $5, $6, $6,
          $7, 'KES', $8, 1.95, $9, 'OPEN',
-        $10, $11, $12, $13, $14, $15, $16, $17, $18::jsonb
+        $10, $11, $12, $13, $14, $15, $16, $17, $18, $19::jsonb
        )
        RETURNING
          id, asset, contract_type, direction, amount, currency,
          expiry_seconds, multiplier, entry_digit, status,
          round_id, entry_movement_index, expiry_movement_index,
-     selected_digit, stop_loss_usd, profit_target_usd, created_at`,
+     selected_digit, stop_loss_usd, profit_target_usd, risk_multiplier, created_at`,
       [
         tradeId,
         userId,
@@ -726,19 +728,26 @@ metadata
         usdPerKes,
         round.id,
        entryMovementIndex,
-null,
+expiryMovementIndex,
       selectedDigit,
 stopLossUSD,
 profitTargetUSD,
+riskMultiplier,
 JSON.stringify({
           fundsMode: "GENUINE",
           amountUSD,
           amountKES,
+          exposureUSD,
+          exposureKES,
+          riskMultiplier,
+          payoutMultiplier: 1.95,
           usdPerKes,
           exchangeRateSource: "open.er-api.com",
           entryDigit,
           selectedDigit,
           expirySeconds,
+          riskMultiplier,
+          exposureKES,
           autoMode
         })
       ]
