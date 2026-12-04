@@ -340,7 +340,8 @@ export async function POST(request: NextRequest) {
       const locked = await client.query(
         `SELECT id, asset, amount, expiry_seconds,
                 created_at, contract_type, contract_prediction,
-                direction, entry_price, entry_digit, selected_digit
+                direction, entry_price, entry_digit, selected_digit,
+         risk_multiplier
          FROM demo_trades
          WHERE id::text = $1
            AND user_id = $2
@@ -637,7 +638,8 @@ return NextResponse.json({
         market.providerSymbol,
         autoMode,
         stopLoss,
-        profitTarget
+        profitTarget,
+      riskMultiplier
       ]
     );
     await client.query(
@@ -646,8 +648,8 @@ return NextResponse.json({
        VALUES ($1, 'MAIN', 'DEMO_DEBIT', $2, $3)`,
       [
         userId,
-        amount.toFixed(2),
-        `Demo ${contractType} contract stake`
+        exposure.toFixed(2),
+        `Demo ${contractType} contract exposure (${riskMultiplier}x)`
       ]
     );
 
