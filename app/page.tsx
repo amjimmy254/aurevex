@@ -1332,9 +1332,8 @@ return matchingTrade.status === "PENDING" ? current : null;
   void placeTrade(
     selectedContract,
     selectedPrediction,
-    Number(amount),
-    false
-  );
+    Number(amount)
+   );
 }
 
 
@@ -1722,8 +1721,7 @@ multiplierValue > 10 ||
   selectedContract,
   selectedPrediction,
   currentStake,
-  true,
-  {
+   {
      stopLoss: validatedStopLoss,
      profitTarget: validatedProfitTarget,
      riskMultiplier: multiplierValue
