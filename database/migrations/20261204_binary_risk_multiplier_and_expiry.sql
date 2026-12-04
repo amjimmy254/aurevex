@@ -10,6 +10,22 @@ ALTER TABLE public.real_trades
   ADD CONSTRAINT real_trades_risk_multiplier_check
   CHECK (risk_multiplier BETWEEN 1 AND 10 AND risk_multiplier = trunc(risk_multiplier));
 
+ALTER TABLE public.real_trades
+  DROP CONSTRAINT IF EXISTS real_trades_close_reason_check;
+
+ALTER TABLE public.real_trades
+  ADD CONSTRAINT real_trades_close_reason_check
+  CHECK (
+    close_reason IS NULL
+    OR close_reason IN (
+      'MANUAL_CASH_OUT',
+      'PROFIT_TARGET',
+      'STOP_LOSS',
+      'ZERO_BALANCE',
+      'EXPIRY'
+    )
+  );
+
 ALTER TABLE public.demo_trades
   ADD COLUMN IF NOT EXISTS risk_multiplier NUMERIC(4,2) NOT NULL DEFAULT 1;
 
