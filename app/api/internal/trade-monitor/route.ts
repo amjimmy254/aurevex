@@ -10,17 +10,29 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 function authorized(request: NextRequest) {
-  const secret = process.env.AUREVEX_TRADE_MONITOR_SECRET;
   const supplied = request.headers
     .get("authorization")
     ?.replace(/^Bearer\s+/i, "");
-  if (!secret || !supplied) return false;
-  const expectedBuffer = Buffer.from(secret);
-  const suppliedBuffer = Buffer.from(supplied);
-  return (
-    expectedBuffer.length === suppliedBuffer.length &&
-    timingSafeEqual(expectedBuffer, suppliedBuffer)
+
+  if (!supplied) return false;
+
+  const secrets = [
+    process.env.AUREVEX_RAILWAY_MONITOR_SECRET,
+    process.env.AUREVEX_TRADE_MONITOR_SECRET
+  ].filter(
+    (secret): secret is string =>
+      typeof secret === "string" && secret.length > 0
   );
+
+  return secrets.some((secret) => {
+    const expectedBuffer = Buffer.from(secret);
+    const suppliedBuffer = Buffer.from(supplied);
+
+    return (
+      expectedBuffer.length === suppliedBuffer.length &&
+      timingSafeEqual(expectedBuffer, suppliedBuffer)
+    );
+  });
 }
 function getPriceDigit(asset: string, price: number) {
   return Number(
@@ -299,10 +311,28 @@ export async function POST(request: NextRequest) {
       (finalCashOutAmount - stake).toFixed(2)
     );
     const expiryReached = elapsedSeconds >= expirySeconds;
-    // Demo AUTO applies session Stop Loss and Target Profit in the
-    // dashboard loop after each expiring demo contract is settled.
-    const stopReached = false;
-    const targetReached = false;
+    const autoMode = trade.auto_mode === true;
+    const stopLoss = Number(trade.stop_loss);
+    const profitTarget = Number(trade.profit_target);
+
+    if (
+      autoMode &&
+      (
+        !Number.isFinite(stopLoss) ||
+        stopLoss <= 0 ||
+        !Number.isFinite(profitTarget) ||
+        profitTarget <= 0
+      )
+    ) {
+      throw new Error("Invalid AUTO trade limits.");
+    }
+
+    // AUTO limits are evaluated against the current net cash-out result on
+    // every monitor cycle, independently of dashboard/API traffic.
+    const stopReached =
+      autoMode && finalNetResult <= -stopLoss;
+    const targetReached =
+      autoMode && finalNetResult >= profitTarget;
     if (!expiryReached && !stopReached && !targetReached) {
       await client.query("COMMIT");
       return NextResponse.json({ active: true });

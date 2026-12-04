@@ -27,6 +27,9 @@ jobs:
       - name: Production dependency security audit
         run: npm audit --omit=dev --audit-level=high
 
+      - name: Check Railway worker syntax
+        run: node --check workers/trade-monitor.mjs
+
       - name: TypeScript check
         run: npx tsc --noEmit
 
