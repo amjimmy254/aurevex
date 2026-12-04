@@ -1584,10 +1584,56 @@ async function runAutoTrading(
       true
     );
 
-    if (tradeId) {
-      setAutoMessage(
-        "REAL AUTO session active. It continues until a closing condition is reached or you cash out."
-      );
+    if (!tradeId) return;
+
+    autoTradingRef.current = true;
+    setAutoTrading(true);
+    setAutoContract(selectedContract);
+    setAutoPrediction(selectedPrediction);
+    setAutoMessage(
+      "REAL AUTO session active. It continues until Stop Loss, Target Profit, insufficient funds, or Cash Out."
+    );
+
+    try {
+      while (autoTradingRef.current) {
+        const response = await fetch("/api/genuine-trades", {
+          cache: "no-store"
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || "Could not monitor REAL AUTO session.");
+        }
+
+        const latestTrades = Array.isArray(data.trades) ? data.trades : [];
+        setRealTrades(latestTrades);
+
+        const activeTrade = latestTrades.find(
+          (trade: any) => String(trade.id) === String(tradeId)
+        );
+
+        if (!activeTrade || activeTrade.status !== "OPEN") {
+          autoTradingRef.current = false;
+          setAutoMessage(
+            activeTrade?.close_reason === "STOP_LOSS"
+              ? "REAL AUTO session stopped: Stop Loss reached."
+              : activeTrade?.close_reason === "PROFIT_TARGET"
+                ? "REAL AUTO session stopped: Target Profit reached."
+                : activeTrade?.close_reason === "ZERO_BALANCE"
+                  ? "REAL AUTO session stopped: insufficient balance for the next stake."
+                  : "REAL AUTO session closed."
+          );
+          break;
+        }
+
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      }
+    } catch (error: any) {
+      autoTradingRef.current = false;
+      setAutoMessage(error.message || "REAL AUTO monitoring stopped.");
+    } finally {
+      setAutoTrading(false);
+      await loadRealTrades();
     }
 
     return;
