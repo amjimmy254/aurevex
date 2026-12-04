@@ -3425,15 +3425,6 @@ boxShadow: digit === highestDigit
    
     </div>
 
-    <div className="notice-card">
-     
-      <p>
-        Deposits use M-Pesa STK Push.
-        Withdrawals use PalPluss B2C payouts.
-        Deposits are credited after verified provider confirmation.
-      </p>
-    </div>
-
     <h3>M-Pesa phone number</h3>
 
     <input
