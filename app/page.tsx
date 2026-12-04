@@ -3470,24 +3470,6 @@ boxShadow: digit === highestDigit
   </small>
 </div>
 
-{Number(palplussAmount) >= 5 && usdPerKes && usdPerKes > 0 && (
-  <div className="notice-card">
-    <strong>Estimated withdrawal breakdown</strong>
-    {(() => {
-      const requestedPayoutKES = Math.ceil(Number(palplussAmount) / usdPerKes);
-      const breakdown = getPalplussB2cWithdrawalBreakdown(requestedPayoutKES);
-      return (
-        <>
-          <p>Requested M-Pesa payout: KES {breakdown.netPayoutKES.toLocaleString("en-KE")}</p>
-          <p>PalPluss fee: KES {breakdown.feeKES.toLocaleString("en-KE")}</p>
-          <p><strong>Total deducted from wallet: KES {breakdown.grossAmountKES.toLocaleString("en-KE")}</strong></p>
-        </>
-      );
-    })()}
-    <small>The PalPluss fee is added on top of the requested payout. The recipient receives the full requested amount.</small>
-  </div>
-)}
-
     <button
       className="trade-submit"
       disabled={palplussLoading}
