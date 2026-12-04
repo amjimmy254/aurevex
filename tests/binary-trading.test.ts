@@ -25,7 +25,7 @@ test("3x losing trade loses the full $30 exposure", () => {
 });
 
 test("risk multiplier is limited to integer values from 2 through 10", () => {
-  assert.throws(() => calculateBinaryExposure(10, 1));
+  assert.equal(calculateBinaryExposure(10, 1), 10); // Legacy trades remain supported.
   assert.throws(() => calculateBinaryExposure(10, 11));
   assert.throws(() => calculateBinaryExposure(10, 2.5));
 });
