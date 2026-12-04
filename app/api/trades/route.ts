@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getAuthenticatedUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { calculateBinaryExposure, calculateBinaryPayout } from "@/lib/binary-trading";
 import {
   getAssetDecimals,
   getMarketSeries,
@@ -63,7 +64,7 @@ function getDemoCashOutQuote(
 ) {
   const baseStake = Number(trade.amount);
   const riskMultiplier = Number(trade.risk_multiplier ?? 1);
-  const stake = Number((baseStake * riskMultiplier).toFixed(2));
+  const stake = calculateBinaryExposure(baseStake, riskMultiplier);
   if (!Number.isFinite(stake) || stake <= 0 || !Number.isFinite(riskMultiplier)) {
     throw new Error("Invalid trade data.");
   }
@@ -140,7 +141,7 @@ function getDemoCashOutQuote(
   const cashOutAmount =
     trade.contract_type === "EVEN_ODD"
       ? winningNow
-        ? Number((stake * PAYOUT).toFixed(2))
+        ? calculateBinaryPayout(stake, true)
         : 0
       : quote.cashOutAmount;
   const netResult = Number(
