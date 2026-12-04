@@ -718,12 +718,12 @@ t.transaction_type
       const walletUpdate = await client.query(
         `UPDATE real_funds_wallets
          SET reserved_balance = reserved_balance - $1,
-             available_balance = available_balance + $2,
+             available_balance = available_balance + $1,
              updated_at = NOW()
-         WHERE id = $3
+         WHERE id = $2
            AND reserved_balance >= $1
          RETURNING id`,
-        [grossAmountKES, amountKES, wallet.id]
+        [grossAmountKES, wallet.id]
       );
 
       if (walletUpdate.rowCount !== 1) {
