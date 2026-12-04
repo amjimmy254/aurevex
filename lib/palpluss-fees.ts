@@ -65,3 +65,30 @@ export function getPalplussB2cWithdrawalBreakdown(requestedAmountKES: number) {
     unusedAmountKES: 0
   };
 }
+
+/**
+ * When PalPluss confirms a payout failed after processing, return the net
+ * payout to the customer while retaining the provider fee charged for the
+ * attempted payout. Pre-submission rejections use the separate full-release
+ * path in the withdrawal endpoint.
+ */
+export function getPalplussB2cProviderFailureSettlement(
+  grossAmountKES: number,
+  feeKES: number,
+  netPayoutKES: number
+) {
+  if (
+    !Number.isSafeInteger(grossAmountKES) || grossAmountKES < 10 ||
+    !Number.isSafeInteger(feeKES) || feeKES < 0 ||
+    !Number.isSafeInteger(netPayoutKES) || netPayoutKES < 10 ||
+    grossAmountKES !== feeKES + netPayoutKES
+  ) {
+    throw new Error("Invalid PalPluss failed-payout settlement amounts.");
+  }
+
+  return {
+    reservedAmountKES: grossAmountKES,
+    refundAmountKES: netPayoutKES,
+    retainedFeeKES: feeKES
+  };
+}
