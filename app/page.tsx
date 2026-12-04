@@ -592,7 +592,7 @@ const autoTradingRef = useRef(false);
 
   const [stopLoss, setStopLoss] = useState("999");
   const [profitTarget, setProfitTarget] = useState("100");
- const [multiplier, setMultiplier] = useState("1.95");
+ const [multiplier, setMultiplier] = useState("2");
   const [walletModal, setWalletModal] = useState(false);
   
   const [profileName, setProfileName] = useState("real Trader");
@@ -1365,16 +1365,20 @@ async function placeTrade(
   autoSettings?: {
     stopLoss: number;
     profitTarget: number;
+    riskMultiplier?: number;
   }
 ): Promise<string | null> {
   setMessage("");
 
   const stake = selectedAmount;
+  const riskMultiplier = Number(autoSettings?.riskMultiplier ?? multiplier);
+  const exposure = Number((stake * riskMultiplier).toFixed(2));
 
   if (
     !Number.isFinite(stake) ||
     stake < 1 ||
-    stake > 100
+    stake > 100 ||
+    !Number.isFinite(riskMultiplier) || riskMultiplier < 2 || riskMultiplier > 10
   ) {
    setMessage("Stake must be between $1 and $1000 USD.");
     return null;
@@ -1400,7 +1404,7 @@ async function placeTrade(
       return null;
     }
 
-    if (walletBalance === null || stake > walletBalance) {
+    if (walletBalance === null || exposure > walletBalance) {
       setMessage("Insufficient virtual demo balance.");
       return null;
     }
@@ -1427,6 +1431,7 @@ isReal
       contractType: selectedContract,
       prediction: selectedPrediction,
       amount: stake,
+       riskMultiplier,
     
    autoMode: tradeMode === "AUTO",
    stopLossUsd: tradeMode === "AUTO" ? Number(stopLoss) : null,
@@ -1434,9 +1439,7 @@ isReal
       idempotencyKey: crypto.randomUUID(),
      selectedDigit:
   selectedContract === "OVER_UNDER"
-    ? selectedPrediction === "OVER"
-      ? 4
-      : 5
+    ? selectedPrediction === "OVER" ? 5 : 4
     : null
     }
            : {
@@ -1444,6 +1447,7 @@ isReal
     contractType: selectedContract,
     prediction: selectedPrediction,
     amount: stake,
+       riskMultiplier,
     expirySeconds: holdOpen
       ? 86400
       : Number(expiry),
@@ -1453,9 +1457,7 @@ isReal
     targetPrice: null,
               selectedDigit:
   selectedContract === "OVER_UNDER"
-    ? selectedPrediction === "OVER"
-      ? 4
-      : 5
+    ? selectedPrediction === "OVER" ? 5 : 4
     : selectedContract === "MATCHES_DIFFERS"
       ? Number(selectedDigit)
       : null
@@ -1597,7 +1599,8 @@ async function runAutoTrading(
       true,
       {
         stopLoss: validatedStopLoss,
-        profitTarget: validatedProfitTarget
+        profitTarget: validatedProfitTarget,
+        riskMultiplier: Number(multiplier)
       }
     );
 
@@ -1676,7 +1679,7 @@ if (
   baseStake < 1 ||
   baseStake > 100 ||
  !Number.isFinite(multiplierValue) ||
-multiplierValue < 1 ||
+multiplierValue < 2 ||
 multiplierValue > 10 ||
   !Number.isFinite(validatedStopLoss) ||
   validatedStopLoss <= 0 ||
@@ -1700,10 +1703,11 @@ multiplierValue > 10 ||
   currentStake,
   true,
   {
-    stopLoss: validatedStopLoss,
-    profitTarget: validatedProfitTarget
-  }
-);
+     stopLoss: validatedStopLoss,
+     profitTarget: validatedProfitTarget,
+     riskMultiplier: multiplierValue
+   }
+ );
     if (!placedTradeId) {
       stopAutoTrading("AUTO stopped because the trade could not be placed.");
       break;
@@ -2737,12 +2741,12 @@ boxShadow: digit === highestDigit
       />
     </div>
 
-    {accountMode === "DEMO" && (
+    {true && (
      <input
   type="number"
-  min="1"
+  min="2"
   max="10"
-  step="0.01"
+  step="1"
   value={multiplier}
   onChange={(e) => setMultiplier(e.target.value)}
   placeholder="Multiplier"
@@ -2947,8 +2951,8 @@ boxShadow: digit === highestDigit
         onClick={() => handleTradeButtonClick("OVER_UNDER", "OVER")}
         disabled={loading && !autoTrading}
       >
-        OVER 4
-        <small>5, 6, 7, 8, 9 win</small>
+        OVER 5
+        <small>6, 7, 8, 9 win</small>
       </button>
 
       <button
@@ -2965,8 +2969,8 @@ boxShadow: digit === highestDigit
         onClick={() => handleTradeButtonClick("OVER_UNDER", "UNDER")}
         disabled={loading && !autoTrading}
       >
-        UNDER 5
-        <small>0, 1, 2, 3, 4 win</small>
+        UNDER 4
+        <small>0, 1, 2, 3 win</small>
       </button>
     </div>
 
@@ -2996,7 +3000,7 @@ boxShadow: digit === highestDigit
     <div className="ou-payout">
       Estimated payout: 
       <strong>
-        ${(Number(amount || 0) * 1.95).toFixed(2)}
+        ${(Number(amount || 0) * Number(multiplier || 2) * 1.95).toFixed(2)}
       </strong>
     </div>
 
