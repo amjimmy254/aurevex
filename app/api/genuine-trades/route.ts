@@ -1,5 +1,3 @@
-import { start } from "workflow/api";
-import { monitorTrade } from "@/workflows/monitor-trade";
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 
@@ -789,15 +787,6 @@ JSON.stringify({
     );
 
     await client.query("COMMIT");
-
-    // The committed trade is valid even if workflow startup is temporarily
-    // unavailable. The round scheduler and authenticated market sync remain
-    // settlement fallbacks; never report an opened trade as failed here.
-    try {
-      await start(monitorTrade, [tradeId, "REAL"]);
-    } catch (monitorError) {
-      console.error("REAL trade monitor workflow did not start:", monitorError);
-    }
 
     return NextResponse.json(
       {
