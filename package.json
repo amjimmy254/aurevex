@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test:withdrawals": "tsc --noEmit false --module commonjs --target ES2020 --moduleResolution node --esModuleInterop --skipLibCheck --outDir .test-build lib/palpluss-fees.ts tests/palpluss-fees.test.ts && node --test .test-build/tests/palpluss-fees.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
