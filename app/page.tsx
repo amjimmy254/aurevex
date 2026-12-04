@@ -808,7 +808,7 @@ try {
       action === "WITHDRAWAL" &&
       Number.isFinite(Number(data.fee)) &&
       Number.isFinite(Number(data.netPayout))
-        ? `${data.message || "Withdrawal submitted."} Gross: KES ${Number(data.amount).toLocaleString("en-KE")}; fee: KES ${Number(data.fee).toLocaleString("en-KE")}; M-Pesa payout: KES ${Number(data.netPayout).toLocaleString("en-KE")}.`
+        ? `${data.message || "Withdrawal submitted."} Debited: KES ${Number(data.amount).toLocaleString("en-KE")}; fee: KES ${Number(data.fee).toLocaleString("en-KE")}; M-Pesa payout: KES ${Number(data.netPayout).toLocaleString("en-KE")}; remaining from budget: KES ${Number(data.unusedAmount || 0).toLocaleString("en-KE")}.`
         : data.message ||
           (action === "DEPOSIT"
             ? "STK payment request submitted. Check your M-Pesa phone."
@@ -3470,9 +3470,13 @@ boxShadow: digit === highestDigit
       const breakdown = getPalplussB2cWithdrawalBreakdown(grossKES);
       return (
         <>
+          <p>Maximum budget: KES {breakdown.requestedAmountKES.toLocaleString("en-KE")}</p>
           <p>Amount deducted: KES {breakdown.grossAmountKES.toLocaleString("en-KE")}</p>
           <p>PalPluss fee: KES {breakdown.feeKES.toLocaleString("en-KE")}</p>
           <p>Recipient receives: KES {breakdown.netPayoutKES.toLocaleString("en-KE")}</p>
+          {breakdown.unusedAmountKES > 0 && (
+            <p>Remaining in wallet: KES {breakdown.unusedAmountKES.toLocaleString("en-KE")}</p>
+          )}
         </>
       );
     })()}
