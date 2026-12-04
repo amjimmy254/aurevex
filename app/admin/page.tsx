@@ -581,10 +581,10 @@ setWithdrawals(withdrawalResult.withdrawals || []);
               <div key={row.id} className="rounded-lg bg-black/20 p-3 text-xs">
                 <p className="break-all text-gray-300">{row.reference}</p>
                 <p className="mt-1 text-gray-400">
-                  {row.status} · Ledger {row.ledger_status} · KES {Number(row.amount_cents).toLocaleString()} cents
+                  {row.status} · Ledger {row.ledger_status} · KES {(Number(row.amount_cents) / 100).toLocaleString()}
                 </p>
                 <p className="text-gray-500">
-                  Requested {Number(row.requested_amount_cents).toLocaleString()} cents · Fee {row.fee_cents == null ? "not recorded" : Number(row.fee_cents).toLocaleString()} cents · Net {row.net_amount_cents == null ? "not recorded" : Number(row.net_amount_cents).toLocaleString()} cents
+                  Requested KES {(Number(row.requested_amount_cents) / 100).toLocaleString()} · Fee {row.fee_cents == null ? "not recorded" : `KES ${(Number(row.fee_cents) / 100).toLocaleString()}`} · Net {row.net_amount_cents == null ? "not recorded" : `KES ${(Number(row.net_amount_cents) / 100).toLocaleString()}`}
                 </p>
               </div>
             ))}
