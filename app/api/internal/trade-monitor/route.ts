@@ -10,17 +10,29 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 function authorized(request: NextRequest) {
-  const secret = process.env.AUREVEX_TRADE_MONITOR_SECRET;
   const supplied = request.headers
     .get("authorization")
     ?.replace(/^Bearer\s+/i, "");
-  if (!secret || !supplied) return false;
-  const expectedBuffer = Buffer.from(secret);
-  const suppliedBuffer = Buffer.from(supplied);
-  return (
-    expectedBuffer.length === suppliedBuffer.length &&
-    timingSafeEqual(expectedBuffer, suppliedBuffer)
+
+  if (!supplied) return false;
+
+  const secrets = [
+    process.env.AUREVEX_RAILWAY_MONITOR_SECRET,
+    process.env.AUREVEX_TRADE_MONITOR_SECRET
+  ].filter(
+    (secret): secret is string =>
+      typeof secret === "string" && secret.length > 0
   );
+
+  return secrets.some((secret) => {
+    const expectedBuffer = Buffer.from(secret);
+    const suppliedBuffer = Buffer.from(supplied);
+
+    return (
+      expectedBuffer.length === suppliedBuffer.length &&
+      timingSafeEqual(expectedBuffer, suppliedBuffer)
+    );
+  });
 }
 function getPriceDigit(asset: string, price: number) {
   return Number(
