@@ -744,6 +744,9 @@ t.transaction_type
             provider: "PALPLUSS",
             providerTransactionId: transaction.id,
             verified: true,
+            grossAmountKES,
+            feeKES,
+            netAmountKES: amountKES,
             failureReason: verified.result_desc ?? providerStatus
           })
         ]
