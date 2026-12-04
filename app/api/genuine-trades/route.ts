@@ -749,9 +749,7 @@ JSON.stringify({
           entryDigit,
           selectedDigit,
           expirySeconds,
-          riskMultiplier,
-          exposureKES,
-          autoMode
+           autoMode
         })
       ]
     );
