@@ -10,7 +10,7 @@ export function calculateBinaryExposure(
     !Number.isFinite(baseStake) ||
     baseStake <= 0 ||
     !Number.isInteger(riskMultiplier) ||
-    riskMultiplier < MIN_RISK_MULTIPLIER ||
+    (riskMultiplier !== 1 && riskMultiplier < MIN_RISK_MULTIPLIER) ||
     riskMultiplier > MAX_RISK_MULTIPLIER
   ) {
     throw new Error("Invalid stake or risk multiplier.");
