@@ -126,7 +126,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const [depositRows, withdrawalRows] = await Promise.all([
+    const [depositRows, withdrawalRows, legacyFeeRows] = await Promise.all([
       db.query(
         `SELECT
            d.id,
@@ -162,6 +162,26 @@ export async function GET(request: NextRequest) {
            AND t.transaction_type = 'WITHDRAWAL'
            AND t.metadata->>'provider' = 'PALPLUSS'
          ORDER BY w.created_at ASC
+         LIMIT 200`
+      ),
+      db.query(
+        `SELECT
+           w.id,
+           t.source_reference AS reference,
+           w.status,
+           t.status AS ledger_status,
+           w.requested_amount_cents,
+           w.amount_cents,
+           w.fee_cents,
+           w.net_amount_cents,
+           t.created_at
+         FROM palpluss_withdrawals w
+         JOIN real_funds_transactions t
+           ON t.id = w.transaction_id
+          AND t.user_id = w.user_id
+         WHERE w.fee_cents IS NULL
+            OR w.net_amount_cents IS NULL
+         ORDER BY t.created_at ASC
          LIMIT 200`
       )
     ]);
@@ -215,6 +235,7 @@ export async function GET(request: NextRequest) {
         provider: "PALPLUSS",
         serviceWalletBalance,
         serviceWalletBalanceError,
+        legacyFeeRecords: legacyFeeRows.rows,
         paginationComplete: {
           stk: stk.complete,
           b2c: b2c.complete
