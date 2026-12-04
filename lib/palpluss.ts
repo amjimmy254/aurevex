@@ -363,6 +363,60 @@ export async function getPalplussTransaction(
 }
 
 // ================================
+// SERVICE WALLET BALANCE
+// ================================
+
+export type PalplussServiceWalletBalance = {
+  walletId?: string;
+  tenantId?: string;
+  currency?: string;
+  availableBalance?: number;
+  ledgerBalance?: number;
+  updatedAt?: string;
+};
+
+export async function getPalplussServiceWalletBalance(): Promise<PalplussServiceWalletBalance> {
+  const { apiKey } = getCredentials();
+
+  const envelope = await palplussFetch(
+    `${PALPLUSS_BASE_URL}/wallets/service/balance`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: palplussAuthorization(apiKey),
+        Accept: "application/json",
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    },
+    "service wallet balance"
+  );
+
+  if (
+    typeof envelope !== "object" ||
+    envelope === null ||
+    !("data" in envelope) ||
+    typeof envelope.data !== "object" ||
+    envelope.data === null
+  ) {
+    throw new Error("PalPluss returned an unexpected service wallet response.");
+  }
+
+  const data = envelope.data as PalplussServiceWalletBalance;
+  if (
+    typeof data.availableBalance !== "number" ||
+    !Number.isFinite(data.availableBalance) ||
+    typeof data.ledgerBalance !== "number" ||
+    !Number.isFinite(data.ledgerBalance) ||
+    typeof data.currency !== "string"
+  ) {
+    throw new Error("PalPluss returned an invalid service wallet balance.");
+  }
+
+  return data;
+}
+
+// ================================
 // B2C PAYOUTS
 // ================================
 
