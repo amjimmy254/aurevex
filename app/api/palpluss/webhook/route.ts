@@ -794,7 +794,7 @@ t.transaction_type
   [
     withdrawal.user_id,
     withdrawal.wallet_id,
-    amountKES,
+    grossAmountKES,
     `PALPLUSS_WITHDRAWAL_RELEASE:${withdrawal.transaction_id}`,
     `palwd_release_${withdrawal.transaction_id}`,
     JSON.stringify({
