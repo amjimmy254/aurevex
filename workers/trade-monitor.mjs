@@ -1,5 +1,5 @@
 const baseUrl = process.env.AUREVEX_INTERNAL_BASE_URL;
-const secret = process.env.AUREVEX_TRADE_MONITOR_SECRET;
+const secret = process.env.AUREVEX_RAILWAY_MONITOR_SECRET;
 const configuredPollInterval = Number(
   process.env.AUREVEX_MONITOR_POLL_MS || 1000
 );
@@ -17,7 +17,7 @@ const concurrency =
 
 if (!baseUrl || !secret) {
   throw new Error(
-    "AUREVEX_INTERNAL_BASE_URL and AUREVEX_TRADE_MONITOR_SECRET are required."
+    "AUREVEX_INTERNAL_BASE_URL and AUREVEX_RAILWAY_MONITOR_SECRET are required."
   );
 }
 
