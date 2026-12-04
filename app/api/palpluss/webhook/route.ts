@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { reconcilePalplussStkDeposit } from "@/lib/palpluss-stk-reconciliation";
 import { db } from "@/lib/db";
 import { getPalplussSdkTransaction } from "@/lib/palpluss-sdk";
+import { getPalplussB2cProviderFailureSettlement } from "@/lib/palpluss-fees";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const runtime = "nodejs";
@@ -715,6 +716,12 @@ t.transaction_type
     }
 
     if (isFailure) {
+      const failureSettlement = getPalplussB2cProviderFailureSettlement(
+        grossAmountKES,
+        feeKES,
+        amountKES
+      );
+
       const walletUpdate = await client.query(
         `UPDATE real_funds_wallets
          SET reserved_balance = reserved_balance - $1,
@@ -723,7 +730,7 @@ t.transaction_type
          WHERE id = $3
            AND reserved_balance >= $1
          RETURNING id`,
-        [grossAmountKES, amountKES, wallet.id]
+        [failureSettlement.reservedAmountKES, failureSettlement.refundAmountKES, wallet.id]
       );
 
       if (walletUpdate.rowCount !== 1) {
@@ -797,7 +804,7 @@ t.transaction_type
   [
     withdrawal.user_id,
     withdrawal.wallet_id,
-     amountKES,
+     failureSettlement.refundAmountKES,
      `PALPLUSS_WITHDRAWAL_RELEASE:${withdrawal.transaction_id}`,
     `palwd_release_${withdrawal.transaction_id}`,
     JSON.stringify({
@@ -805,9 +812,9 @@ t.transaction_type
       originalWithdrawalId: withdrawal.transaction_id,
       providerTransactionId: transaction.id,
       verified: true,
-      grossAmountKES,
-      refundedAmountKES: amountKES,
-      retainedProviderFeeKES: feeKES,
+      grossAmountKES: failureSettlement.reservedAmountKES,
+      refundedAmountKES: failureSettlement.refundAmountKES,
+      retainedProviderFeeKES: failureSettlement.retainedFeeKES,
       providerFeeRetainedOnFailure: true,
       failureReason: verified.result_desc ?? providerStatus
     })
