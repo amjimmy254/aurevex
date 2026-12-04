@@ -7,6 +7,8 @@ type Withdrawal = {
   email: string;
   display_name: string;
   amount: string;
+  fee_amount: string | number | null;
+  net_payout_amount: string | number | null;
   currency: string;
   status: string;
   phone: string | null;
@@ -462,7 +464,13 @@ setWithdrawals(withdrawalResult.withdrawals || []);
 
             <div className="text-left sm:text-right">
               <p className="text-2xl font-bold text-cyan-300">
-                KES {Number(withdrawal.amount).toLocaleString()}
+                Gross: KES {Number(withdrawal.amount).toLocaleString()}
+              </p>
+              <p className="text-sm text-gray-300">
+                PalPluss fee: KES {Number(withdrawal.fee_amount ?? 0).toLocaleString()}
+              </p>
+              <p className="text-sm text-green-300">
+                Recipient: KES {Number(withdrawal.net_payout_amount ?? withdrawal.amount).toLocaleString()}
               </p>
               <p className="text-sm text-yellow-300">
                 {withdrawal.status}
