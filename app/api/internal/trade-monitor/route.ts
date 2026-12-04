@@ -299,10 +299,28 @@ export async function POST(request: NextRequest) {
       (finalCashOutAmount - stake).toFixed(2)
     );
     const expiryReached = elapsedSeconds >= expirySeconds;
-    // Demo AUTO applies session Stop Loss and Target Profit in the
-    // dashboard loop after each expiring demo contract is settled.
-    const stopReached = false;
-    const targetReached = false;
+    const autoMode = trade.auto_mode === true;
+    const stopLoss = Number(trade.stop_loss);
+    const profitTarget = Number(trade.profit_target);
+
+    if (
+      autoMode &&
+      (
+        !Number.isFinite(stopLoss) ||
+        stopLoss <= 0 ||
+        !Number.isFinite(profitTarget) ||
+        profitTarget <= 0
+      )
+    ) {
+      throw new Error("Invalid AUTO trade limits.");
+    }
+
+    // AUTO limits are evaluated against the current net cash-out result on
+    // every monitor cycle, independently of dashboard/API traffic.
+    const stopReached =
+      autoMode && finalNetResult <= -stopLoss;
+    const targetReached =
+      autoMode && finalNetResult >= profitTarget;
     if (!expiryReached && !stopReached && !targetReached) {
       await client.query("COMMIT");
       return NextResponse.json({ active: true });
