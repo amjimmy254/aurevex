@@ -693,7 +693,9 @@ if (
           withdrawalId,
           status: "PENDING",
           payoutId: null,
-          amount: amountKES,
+          amount: grossAmountKES,
+          fee: feeKES,
+          netPayout: netPayoutKES,
           currency: "KES",
           payoutSent: false,
           message: "Withdrawal recorded. Provider payout status needs confirmation."
