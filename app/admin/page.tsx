@@ -19,6 +19,44 @@ type Withdrawal = {
   reversal_due: string | null;
 };
 
+type ProviderMatch = {
+  transactionId: string;
+  status: string;
+  amount: number;
+  currency: string;
+  phone: string;
+  externalReference: string | null;
+};
+
+type ProviderReconciliationRow = {
+  id: string;
+  reference?: string;
+  localStatus: string;
+  ledgerStatus: string;
+  matchStatus: string;
+  candidates: ProviderMatch[];
+};
+
+type ProviderReconciliation = {
+  readOnly: boolean;
+  serviceWalletBalance: {
+    availableBalance: number;
+    ledgerBalance: number;
+    currency: string;
+    updatedAt: string | null;
+  } | null;
+  serviceWalletBalanceError: string | null;
+  paginationComplete: { stk: boolean; b2c: boolean };
+  summary: {
+    depositsChecked: number;
+    withdrawalsChecked: number;
+    depositMatches: number;
+    withdrawalMatches: number;
+  };
+  deposits: ProviderReconciliationRow[];
+  withdrawals: ProviderReconciliationRow[];
+};
+
 type AdminData = {
   stats: {
     total_users: number;
@@ -72,6 +110,10 @@ export default function AdminPage() {
   const [data, setData] = useState<AdminData | null>(null);
   const [activity, setActivity] = useState<ActivityData | null>(null);
   const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
+  const [providerReconciliation, setProviderReconciliation] =
+    useState<ProviderReconciliation | null>(null);
+  const [providerReconciliationError, setProviderReconciliationError] = useState("");
+  const [checkingProvider, setCheckingProvider] = useState(false);
 const [withdrawalError, setWithdrawalError] = useState("");
 const [reviewingId, setReviewingId] = useState("");
   const [error, setError] = useState("");
@@ -132,6 +174,31 @@ setWithdrawals(withdrawalResult.withdrawals || []);
 
     loadDashboard();
  }, []);
+
+  async function inspectPalplussReconciliation() {
+    setCheckingProvider(true);
+    setProviderReconciliationError("");
+
+    try {
+      const response = await fetch("/api/admin/palpluss/reconcile", {
+        credentials: "include",
+        cache: "no-store"
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "Could not inspect PalPluss records.");
+      }
+
+      setProviderReconciliation(result);
+    } catch (err) {
+      setProviderReconciliationError(
+        err instanceof Error ? err.message : "PalPluss reconciliation failed."
+      );
+    } finally {
+      setCheckingProvider(false);
+    }
+  }
 
   async function rejectWithdrawal(withdrawalId: string) {
     const reason = window.prompt(
@@ -420,6 +487,119 @@ setWithdrawals(withdrawalResult.withdrawals || []);
     <p className="text-gray-400">Loading trading activity...</p>
   )}
 </section>
+            <section className="mt-10 rounded-xl border border-cyan-900/60 bg-[#0d1726] p-5">
+  <div className="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 className="text-xl font-bold">PalPluss Provider Reconciliation</h2>
+      <p className="mt-1 text-sm text-gray-400">
+        Read-only comparison of pending AUREVEX records against PalPluss transactions
+      </p>
+    </div>
+    <button
+      type="button"
+      onClick={inspectPalplussReconciliation}
+      disabled={checkingProvider}
+      className="rounded-lg bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-50"
+    >
+      {checkingProvider ? "Checking provider..." : "Check PalPluss records"}
+    </button>
+  </div>
+
+  {providerReconciliationError && (
+    <p className="mt-4 rounded-lg bg-red-500/10 p-3 text-sm text-red-300">
+      {providerReconciliationError}
+    </p>
+  )}
+
+  {providerReconciliation && (
+    <>
+      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-lg bg-black/20 p-3">
+          <p className="text-xs text-gray-400">Service wallet available</p>
+          <p className="mt-1 text-lg font-bold text-cyan-300">
+            {providerReconciliation.serviceWalletBalance
+              ? `${providerReconciliation.serviceWalletBalance.currency} ${providerReconciliation.serviceWalletBalance.availableBalance.toLocaleString()}`
+              : "Unavailable"}
+          </p>
+          {providerReconciliation.serviceWalletBalanceError && (
+            <p className="mt-1 text-xs text-yellow-300">
+              {providerReconciliation.serviceWalletBalanceError}
+            </p>
+          )}
+        </div>
+        <div className="rounded-lg bg-black/20 p-3">
+          <p className="text-xs text-gray-400">Pending deposits checked</p>
+          <p className="mt-1 text-lg font-bold">
+            {providerReconciliation.summary.depositsChecked}
+          </p>
+          <p className="text-xs text-green-300">
+            {providerReconciliation.summary.depositMatches} exact matches
+          </p>
+        </div>
+        <div className="rounded-lg bg-black/20 p-3">
+          <p className="text-xs text-gray-400">Pending withdrawals checked</p>
+          <p className="mt-1 text-lg font-bold">
+            {providerReconciliation.summary.withdrawalsChecked}
+          </p>
+          <p className="text-xs text-green-300">
+            {providerReconciliation.summary.withdrawalMatches} exact matches
+          </p>
+        </div>
+        <div className="rounded-lg bg-black/20 p-3">
+          <p className="text-xs text-gray-400">Provider history coverage</p>
+          <p className="mt-1 text-sm font-semibold">
+            STK {providerReconciliation.paginationComplete.stk ? "Complete" : "Partial"} · B2C {providerReconciliation.paginationComplete.b2c ? "Complete" : "Partial"}
+          </p>
+        </div>
+      </div>
+
+      <p className="mt-4 text-xs text-gray-400">
+        The B2C payout float is separate from the service wallet and must be checked in the PalPluss Console.
+        This screen does not change balances or submit payouts.
+      </p>
+
+      {[
+        { title: "Pending deposits", rows: providerReconciliation.deposits },
+        { title: "Pending withdrawals", rows: providerReconciliation.withdrawals }
+      ].map((group) => (
+        <div key={group.title} className="mt-5">
+          <h3 className="mb-2 font-semibold">{group.title}</h3>
+          {group.rows.length === 0 ? (
+            <p className="text-sm text-gray-500">No pending records.</p>
+          ) : (
+            <div className="space-y-2">
+              {group.rows.map((row) => (
+                <div key={row.id} className="rounded-lg border border-gray-800 bg-black/20 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="break-all text-xs text-gray-400">
+                      {row.reference || row.id}
+                    </span>
+                    <span className={
+                      row.matchStatus === "EXACT_MATCH"
+                        ? "text-xs font-semibold text-green-300"
+                        : "text-xs font-semibold text-yellow-300"
+                    }>
+                      {row.matchStatus}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-gray-400">
+                    Local: {row.localStatus} · Ledger: {row.ledgerStatus}
+                  </p>
+                  {row.candidates.map((candidate) => (
+                    <p key={candidate.transactionId} className="mt-1 break-all text-xs text-gray-300">
+                      Provider: {candidate.transactionId} · {candidate.status} · {candidate.amount} {candidate.currency}
+                    </p>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+    </>
+  )}
+</section>
+
             <section className="mt-10">
   <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
     <h2 className="text-xl font-bold">
