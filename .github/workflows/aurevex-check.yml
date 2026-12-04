@@ -27,6 +27,9 @@ jobs:
       - name: TypeScript check
         run: npx tsc --noEmit
 
+      - name: Withdrawal fee tests
+        run: npm run test:withdrawals
+
       - name: Next.js production build
         run: npm run build
         env:
