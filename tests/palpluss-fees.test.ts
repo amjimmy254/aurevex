@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import {
   getPalplussB2cFeeKES,
   getPalplussB2cWithdrawalBreakdown
-} from "../lib/palpluss-fees.ts";
+} from "../lib/palpluss-fees";
 
-test("Option B preserves the full requested payout and adds the fee", () => {
+test("customer budget covers the exact payout and PalPluss fee", () => {
   assert.deepEqual(getPalplussB2cWithdrawalBreakdown(652), {
     requestedAmountKES: 652,
-    grossAmountKES: 670,
+    grossAmountKES: 652,
     feeKES: 18,
-    netPayoutKES: 652,
+    netPayoutKES: 634,
     unusedAmountKES: 0
   });
 });
@@ -59,14 +59,22 @@ test("large withdrawals use the 2 percent fee rounded up", () => {
   assert.equal(getPalplussB2cFeeKES(250001), 5001);
 });
 
-test("withdrawal breakdown always balances gross = fee + recipient payout", () => {
-  for (const amount of [10, 49, 50, 652, 999, 1000, 1499, 2500, 249999, 250000, 500001]) {
+test("withdrawal breakdown never exceeds the customer's requested budget", () => {
+  for (const amount of [16, 49, 50, 652, 999, 1000, 1499, 2500, 249999, 250000, 255000, 500001]) {
     const result = getPalplussB2cWithdrawalBreakdown(amount);
     assert.equal(result.grossAmountKES, result.feeKES + result.netPayoutKES);
-    assert.equal(result.netPayoutKES, amount);
+    assert.ok(result.grossAmountKES <= amount);
     assert.equal(result.requestedAmountKES, amount);
-    assert.equal(result.unusedAmountKES, 0);
+    assert.equal(result.unusedAmountKES, amount - result.grossAmountKES);
   }
+
+  assert.deepEqual(getPalplussB2cWithdrawalBreakdown(255000), {
+    requestedAmountKES: 255000,
+    grossAmountKES: 255000,
+    feeKES: 5000,
+    netPayoutKES: 250000,
+    unusedAmountKES: 0
+  });
 });
 
 test("invalid, fractional, and unsafe amounts are rejected", () => {
