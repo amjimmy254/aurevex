@@ -750,12 +750,20 @@ async function submitWalletAction(action: "DEPOSIT" | "WITHDRAWAL") {
     return;
   }
 
-  if (
-    action === "WITHDRAWAL" &&
-    (realWalletBalance === null || amountKES > realWalletBalance)
-  ) {
-    setPalplussMessage("Insufficient genuine-funds balance.");
-    return;
+  if (action === "WITHDRAWAL") {
+    let requiredDebitKES = amountKES;
+    try {
+      requiredDebitKES =
+        getPalplussB2cWithdrawalBreakdown(amountKES).grossAmountKES;
+    } catch {
+      setPalplussMessage("The withdrawal amount cannot cover the PalPluss fee and minimum payout.");
+      return;
+    }
+
+    if (realWalletBalance === null || requiredDebitKES > realWalletBalance) {
+      setPalplussMessage("Insufficient genuine-funds balance.");
+      return;
+    }
   }
 
 setPalplussLoading(true);
