@@ -3223,7 +3223,9 @@ boxShadow: digit === highestDigit
 )}
 
 {filteredRealTrades.map((trade: any) => {
-  const stakeKES = Number(trade.amount ?? 0);
+  const baseStakeKES = Number(trade.amount ?? 0);
+  const riskMultiplier = Number(trade.risk_multiplier ?? 1);
+  const stakeKES = baseStakeKES * riskMultiplier;
   const payoutKES = Number(trade.payout ?? 0);
   const profitKES = Number(trade.profit ?? 0);
 
@@ -3268,6 +3270,7 @@ boxShadow: digit === highestDigit
           Entry digit: {trade.entry_digit ?? "—"} ·
           Final digit: {trade.expiry_digit ?? "—"}
         </small>
+        <small>Multiplier: {riskMultiplier}× · Base stake: KES {baseStakeKES.toFixed(2)}</small>
       </div>
 
       <div>
