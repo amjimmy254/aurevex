@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getAuthenticatedUserId } from "@/lib/auth";
 import { normalizeKenyanPhone } from "@/lib/cyzora";
 import { createPalplussB2cPayout } from "@/lib/palpluss";
+import { getPalplussB2cWithdrawalBreakdown, PALPLUSS_B2C_FEE_SCHEDULE_VERSION } from "@/lib/palpluss-fees";
 
 export const runtime = "nodejs";
 
@@ -12,7 +13,9 @@ async function submitPalplussPayout(input: {
   userId: string;
   transactionId: string;
   phone: string;
-  amountKES: number;
+  grossAmountKES: number;
+  feeKES: number;
+  netAmountKES: number;
   reference: string;
   idempotencyKey: string;
   callbackUrl: string;
@@ -59,7 +62,8 @@ async function submitPalplussPayout(input: {
 
     // Lock the PalPluss payout record third.
     const payoutLock = await guard.query(
-      `SELECT id, status, payout_id, idempotency_key
+      `SELECT id, status, payout_id, idempotency_key,
+              amount_cents, fee_cents, net_amount_cents
        FROM palpluss_withdrawals
        WHERE transaction_id = $1
          AND user_id = $2
@@ -69,15 +73,22 @@ async function submitPalplussPayout(input: {
 
   const payoutRecord = payoutLock.rows[0];
 
+const payoutAmountsMatch =
+  Number(payoutRecord?.amount_cents) === input.grossAmountKES * 100 &&
+  Number(payoutRecord?.fee_cents) === input.feeKES * 100 &&
+  Number(payoutRecord?.net_amount_cents) === input.netAmountKES * 100;
+
 const safeNewSubmission =
   payoutRecord?.status === "PENDING" &&
   !payoutRecord.payout_id &&
-  payoutRecord.idempotency_key === input.idempotencyKey;
+  payoutRecord.idempotency_key === input.idempotencyKey &&
+  payoutAmountsMatch;
 
 const safeRetry =
   payoutRecord?.status === "PROCESSING" &&
   !payoutRecord.payout_id &&
   payoutRecord.idempotency_key === input.idempotencyKey &&
+  payoutAmountsMatch &&
   ledger.metadata?.providerSubmissionStarted === true;
 
 if (!safeNewSubmission && !safeRetry) {
@@ -126,7 +137,7 @@ if (marked.rowCount !== 1) {
   }
   const payout = await createPalplussB2cPayout({
     phone: input.phone,
-    amount: input.amountKES,
+    amount: input.netAmountKES,
     reference: input.reference,
     idempotencyKey: input.idempotencyKey,
     callbackUrl: input.callbackUrl
@@ -186,7 +197,11 @@ if (marked.rowCount !== 1) {
         JSON.stringify({
           provider: "PALPLUSS",
           providerRequestAccepted: true,
-          providerTransactionId: payout.transactionId
+          providerTransactionId: payout.transactionId,
+          grossAmountKES: input.grossAmountKES,
+          feeKES: input.feeKES,
+          netAmountKES: input.netAmountKES,
+          feeScheduleVersion: PALPLUSS_B2C_FEE_SCHEDULE_VERSION
         }),
         input.userId
       ]
@@ -309,6 +324,16 @@ export async function POST(request: NextRequest) {
   }
 
   const amountKES = amount / 100;
+  let withdrawalBreakdown: ReturnType<typeof getPalplussB2cWithdrawalBreakdown>;
+  try {
+    withdrawalBreakdown = getPalplussB2cWithdrawalBreakdown(amountKES);
+  } catch {
+    return NextResponse.json(
+      { error: "The withdrawal amount cannot cover the PalPluss fee." },
+      { status: 400 }
+    );
+  }
+  const { grossAmountKES, feeKES, netPayoutKES } = withdrawalBreakdown;
   const idempotencyKey = `palwd_${userId}_${clientKey}`;
   const sourceReference = `PALPLUSS_WITHDRAWAL:${userId}:${clientKey}`;
 const callbackUrl = process.env.PALPLUSS_CALLBACK_URL;
@@ -379,7 +404,19 @@ if (
            FROM palpluss_withdrawals w
            WHERE w.transaction_id = t.id
            LIMIT 1
-         ) AS payout_id
+         ) AS payout_id,
+         (
+           SELECT w.amount_cents FROM palpluss_withdrawals w
+           WHERE w.transaction_id = t.id LIMIT 1
+         ) AS payout_amount_cents,
+         (
+           SELECT w.fee_cents FROM palpluss_withdrawals w
+           WHERE w.transaction_id = t.id LIMIT 1
+         ) AS fee_cents,
+         (
+           SELECT w.net_amount_cents FROM palpluss_withdrawals w
+           WHERE w.transaction_id = t.id LIMIT 1
+         ) AS net_amount_cents
        FROM real_funds_transactions t
        WHERE t.idempotency_key = $1
        FOR UPDATE OF t`,
@@ -434,6 +471,39 @@ if (
         });
       }
 
+      if (previous.fee_cents == null || previous.net_amount_cents == null) {
+        await client.query("COMMIT");
+        transactionOpen = false;
+        return NextResponse.json(
+          {
+            success: true,
+            withdrawalId: previous.id,
+            status: previousStatus,
+            payoutId: previous.payout_id ?? null,
+            amount: grossAmountKES,
+            fee: null,
+            netPayout: null,
+            currency: "KES",
+            payoutSent: Boolean(previous.payout_id),
+            message: "This older withdrawal has no saved fee breakdown. It remains pending reconciliation; no duplicate payout was submitted."
+          },
+          { status: 202 }
+        );
+      }
+
+      if (
+        Number(previous.payout_amount_cents) !== amount ||
+        Number(previous.fee_cents) !== feeKES * 100 ||
+        Number(previous.net_amount_cents) !== netPayoutKES * 100
+      ) {
+        await client.query("ROLLBACK");
+        transactionOpen = false;
+        return NextResponse.json(
+          { error: "This request key was created with a different withdrawal fee calculation." },
+          { status: 409 }
+        );
+      }
+
       await client.query("COMMIT");
       transactionOpen = false;
 
@@ -442,7 +512,9 @@ if (
           userId,
           transactionId: previous.id,
           phone,
-          amountKES,
+          grossAmountKES,
+          feeKES,
+          netAmountKES: netPayoutKES,
           reference: sourceReference,
           idempotencyKey,
           callbackUrl
@@ -453,7 +525,9 @@ if (
           withdrawalId: previous.id,
           status: payout.status,
           payoutId: payout.payoutId,
-          amount: amountKES,
+          amount: grossAmountKES,
+          fee: feeKES,
+          netPayout: netPayoutKES,
           currency: "KES",
           payoutSent: true,
           message: "PalPluss payout request accepted. Awaiting provider confirmation."
@@ -538,6 +612,10 @@ if (
       provider: "PALPLUSS",
       phone,
       amountCents: amount,
+      grossAmountKES,
+      feeKES,
+      netPayoutKES,
+      feeScheduleVersion: PALPLUSS_B2C_FEE_SCHEDULE_VERSION,
       mode: "palpluss_b2c",
       payoutSent: false
     })
@@ -554,15 +632,19 @@ if (
          idempotency_key,
          destination_phone,
          amount_cents,
+         fee_cents,
+         net_amount_cents,
          status
        )
-       VALUES ($1, $2, $3, $4, $5, 'PENDING')`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING')`,
       [
         userId,
         ledgerResult.rows[0].id,
         idempotencyKey,
         phone,
-        amount
+        amount,
+        feeKES * 100,
+        netPayoutKES * 100
       ]
     );
 
@@ -576,7 +658,9 @@ if (
         userId,
         transactionId: withdrawalId,
         phone,
-        amountKES,
+        grossAmountKES,
+        feeKES,
+        netAmountKES: netPayoutKES,
         reference: sourceReference,
         idempotencyKey,
         callbackUrl
@@ -588,7 +672,9 @@ if (
           withdrawalId,
           status: payout.status,
           payoutId: payout.payoutId,
-          amount: amountKES,
+          amount: grossAmountKES,
+          fee: feeKES,
+          netPayout: netPayoutKES,
           currency: "KES",
           payoutSent: true,
           message: "PalPluss payout request accepted. Awaiting provider confirmation."
