@@ -22,10 +22,9 @@ type Withdrawal = {
 type ProviderMatch = {
   transactionId: string;
   status: string;
+  type: string;
   amount: number;
   currency: string;
-  phone: string;
-  externalReference: string | null;
 };
 
 type ProviderReconciliationRow = {
