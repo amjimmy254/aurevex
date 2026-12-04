@@ -133,6 +133,7 @@ export async function GET(request: NextRequest) {
          expiry_seconds,
          multiplier,
          risk_multiplier,
+         usd_per_kes,
          entry_digit,
          expiry_digit,
          selected_digit,
