@@ -1377,9 +1377,9 @@ async function placeTrade(
     !Number.isFinite(stake) ||
     stake < 1 ||
     stake > 100 ||
-    !Number.isFinite(riskMultiplier) || riskMultiplier < 2 || riskMultiplier > 10
+    !Number.isInteger(riskMultiplier) || riskMultiplier < 2 || riskMultiplier > 10
   ) {
-   setMessage("Stake must be between $1 and $1000 USD.");
+   setMessage("Base stake must be $1–$100 with a whole-number multiplier from 2× to 10×.");
     return null;
   }
   if (accountMode === "REAL" && tradeMode === "AUTO") {
@@ -2780,6 +2780,13 @@ boxShadow: digit === highestDigit
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                 />
+              </div>
+
+              <div className="trade-exposure-summary" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "6px", margin: "8px 0", fontSize: "12px" }}>
+                <span>Exposure: <strong>${(Number(amount || 0) * Number(multiplier || 2)).toFixed(2)}</strong></span>
+                <span>Winning return: <strong>${(Number(amount || 0) * Number(multiplier || 2) * 1.95).toFixed(2)}</strong></span>
+                <span>Net win: <strong>${(Number(amount || 0) * Number(multiplier || 2) * 0.95).toFixed(2)}</strong></span>
+                <span>Possible loss: <strong>-${(Number(amount || 0) * Number(multiplier || 2)).toFixed(2)}</strong></span>
               </div>
 
               <div className="quick-amounts">
