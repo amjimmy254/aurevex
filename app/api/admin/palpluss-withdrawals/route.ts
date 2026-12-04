@@ -60,16 +60,20 @@ export async function GET(request: NextRequest) {
          u.email,
          u.display_name,
          t.amount::text AS amount,
+         w.fee_cents::numeric / 100 AS fee_amount,
+         w.net_amount_cents::numeric / 100 AS net_payout_amount,
          t.currency,
          t.status,
          t.metadata->>'phone' AS phone,
          t.created_at,
-         w.reserved_balance::text AS reserved_balance,
-         w.is_frozen,
-         w.reversal_due::text AS reversal_due
+         f.reserved_balance::text AS reserved_balance,
+         f.is_frozen,
+         f.reversal_due::text AS reversal_due
        FROM real_funds_transactions t
        JOIN app_users u ON u.id = t.user_id
-       LEFT JOIN real_funds_wallets w ON w.user_id = t.user_id
+       LEFT JOIN real_funds_wallets f ON f.user_id = t.user_id
+       LEFT JOIN palpluss_withdrawals w
+         ON w.transaction_id = t.id AND w.user_id = t.user_id
        WHERE t.transaction_type = 'WITHDRAWAL'
          AND t.status = 'PENDING'
          AND t.metadata->>'provider' = 'PALPLUSS'
