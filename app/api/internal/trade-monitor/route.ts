@@ -28,6 +28,128 @@ function getPriceDigit(asset: string, price: number) {
       .slice(-1)
   );
 }
+
+async function postInternal(
+  origin: string,
+  path: string,
+  secret: string,
+  body: Record<string, string>
+) {
+  const response = await fetch(new URL(path, origin), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${secret}`
+    },
+    body: JSON.stringify(body),
+    cache: "no-store"
+  });
+  const payload = await response.json().catch(() => ({}));
+  return { ok: response.ok, status: response.status, payload };
+}
+
+async function monitorRealTrade(request: NextRequest, tradeId: string) {
+  const current = await db.query(
+    `SELECT status, close_reason, asset
+     FROM public.real_trades
+     WHERE id = $1
+     LIMIT 1`,
+    [tradeId]
+  );
+  const trade = current.rows[0];
+
+  if (!trade || trade.status !== "OPEN") {
+    return NextResponse.json({
+      active: false,
+      status: trade?.close_reason || trade?.status || "CLOSED"
+    });
+  }
+
+  const creatorSecret = process.env.AUREVEX_ROUND_CREATOR_SECRET;
+  const settlementSecret = process.env.AUREVEX_ROUND_SETTLEMENT_SECRET;
+  if (!creatorSecret || !settlementSecret) {
+    throw new Error("REAL trade round automation is not configured.");
+  }
+
+  const origin = request.nextUrl.origin;
+  let active = await db.query(
+    `SELECT id
+     FROM public.market_rounds
+     WHERE asset = $1
+       AND status = 'ACTIVE'
+     ORDER BY starts_at DESC
+     LIMIT 1`,
+    [trade.asset]
+  );
+
+  if (!active.rows[0]) {
+    const created = await postInternal(
+      origin,
+      "/api/internal/rounds/create",
+      creatorSecret,
+      { asset: trade.asset }
+    );
+    if (!created.ok && created.status !== 409) {
+      throw new Error("Could not create the next REAL market round.");
+    }
+    active = await db.query(
+      `SELECT id
+       FROM public.market_rounds
+       WHERE asset = $1
+         AND status = 'ACTIVE'
+       ORDER BY starts_at DESC
+       LIMIT 1`,
+      [trade.asset]
+    );
+  }
+
+  const roundId = active.rows[0]?.id;
+  if (!roundId) {
+    return NextResponse.json({ active: true, status: "OPEN" });
+  }
+
+  const advanced = await postInternal(
+    origin,
+    "/api/internal/rounds/advance",
+    settlementSecret,
+    { roundId: String(roundId) }
+  );
+
+  if (!advanced.ok) {
+    throw new Error("Could not advance the REAL market round.");
+  }
+
+  const advancement = advanced.payload as {
+    settled?: boolean;
+    alreadySettled?: boolean;
+  };
+
+  if (advancement.settled || advancement.alreadySettled) {
+    const created = await postInternal(
+      origin,
+      "/api/internal/rounds/create",
+      creatorSecret,
+      { asset: trade.asset }
+    );
+    if (!created.ok && created.status !== 409) {
+      throw new Error("Could not prepare the next REAL market round.");
+    }
+  }
+
+  const latest = await db.query(
+    `SELECT status, close_reason
+     FROM public.real_trades
+     WHERE id = $1
+     LIMIT 1`,
+    [tradeId]
+  );
+  const latestTrade = latest.rows[0];
+
+  return NextResponse.json({
+    active: latestTrade?.status === "OPEN",
+    status: latestTrade?.close_reason || latestTrade?.status || "CLOSED"
+  });
+}
 export async function POST(request: NextRequest) {
   if (!authorized(request)) {
     return NextResponse.json(
@@ -47,7 +169,7 @@ export async function POST(request: NextRequest) {
   const tradeId = String(body.tradeId || "").trim();
   if (
     !tradeId ||
-    body.mode !== "DEMO" ||
+    !["DEMO", "REAL"].includes(body.mode ?? "") ||
     !/^[0-9a-f-]{36}$/i.test(tradeId)
   ) {
     return NextResponse.json(
@@ -55,6 +177,18 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
+  if (body.mode === "REAL") {
+    try {
+      return await monitorRealTrade(request, tradeId);
+    } catch (error) {
+      console.error("REAL trade monitor error:", error);
+      return NextResponse.json(
+        { error: "REAL trade monitoring failed." },
+        { status: 500 }
+      );
+    }
+  }
+
   const client = await db.connect();
   try {
     await client.query("BEGIN");
