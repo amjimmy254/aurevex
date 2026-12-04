@@ -1335,6 +1335,15 @@ function isAutoStopButton(
     autoPrediction === selectedPrediction
   );
 }
+  function isSelectedOption(
+  selectedContract: string,
+  selectedPrediction: string
+) {
+  return (
+    contract === selectedContract &&
+    prediction === selectedPrediction
+  );
+}
 async function placeTrade(
   selectedContract: string = contract,
   selectedPrediction: string = prediction,
