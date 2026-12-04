@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
     const result = await client.query(
       `SELECT id, user_id, asset, amount, expiry_seconds,
               created_at, contract_type, contract_prediction,
-              direction, entry_price, entry_digit,
+              direction, entry_price, entry_digit, selected_digit,
               auto_mode, stop_loss, profit_target
        FROM demo_trades
        WHERE id = $1
@@ -154,9 +154,9 @@ export async function POST(request: NextRequest) {
       currentPrice,
       winningNow,
       entryDigit:
-        trade.entry_digit == null
-          ? null
-          : Number(trade.entry_digit),
+         trade.contract_type === "OVER_UNDER"
+           ? (trade.selected_digit == null ? null : Number(trade.selected_digit))
+           : (trade.entry_digit == null ? null : Number(trade.entry_digit)),
       currentDigit,
       remainingSeconds
     });
