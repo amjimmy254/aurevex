@@ -1432,6 +1432,7 @@ isReal
       prediction: selectedPrediction,
       amount: stake,
        riskMultiplier,
+       expirySeconds: Number(expiry),
     
    autoMode: tradeMode === "AUTO",
    stopLossUsd: tradeMode === "AUTO" ? Number(stopLoss) : null,
@@ -1448,9 +1449,7 @@ isReal
     prediction: selectedPrediction,
     amount: stake,
        riskMultiplier,
-    expirySeconds: holdOpen
-      ? 86400
-      : Number(expiry),
+    expirySeconds: Number(expiry),
     autoMode: Boolean(autoSettings),
     stopLoss: autoSettings?.stopLoss,
     profitTarget: autoSettings?.profitTarget,
