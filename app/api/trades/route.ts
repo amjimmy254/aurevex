@@ -91,14 +91,14 @@ function getDemoCashOutQuote(
             : false;
       break;
     case "OVER_UNDER":
-      if (trade.entry_digit === null) {
+      if (trade.selected_digit === null) {
         throw new Error("Missing selected digit.");
       }
       winningNow =
         prediction === "OVER"
-          ? currentDigit > trade.entry_digit
+          ? currentDigit > trade.selected_digit
           : prediction === "UNDER"
-            ? currentDigit < trade.entry_digit
+            ? currentDigit < trade.selected_digit
             : false;
       break;
     case "MATCHES_DIFFERS":
@@ -130,7 +130,9 @@ function getDemoCashOutQuote(
     currentPrice,
     winningNow,
     entryDigit:
-      trade.entry_digit == null ? null : Number(trade.entry_digit),
+      trade.contract_type === "OVER_UNDER"
+        ? (trade.selected_digit == null ? null : Number(trade.selected_digit))
+        : (trade.entry_digit == null ? null : Number(trade.entry_digit)),
     currentDigit,
     remainingSeconds,
   });
@@ -337,7 +339,7 @@ export async function POST(request: NextRequest) {
       const locked = await client.query(
         `SELECT id, asset, amount, expiry_seconds,
                 created_at, contract_type, contract_prediction,
-                direction, entry_price, entry_digit
+                direction, entry_price, entry_digit, selected_digit
          FROM demo_trades
          WHERE id::text = $1
            AND user_id = $2
