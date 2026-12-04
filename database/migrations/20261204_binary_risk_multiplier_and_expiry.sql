@@ -117,6 +117,12 @@ BEGIN
     RAISE EXCEPTION 'Exit movement is unavailable or predates trade entry';
   END IF;
 
+  IF p_close_reason = 'MANUAL_CASH_OUT'
+     AND v_trade.round_id = p_exit_round_id
+     AND p_exit_movement_index <= v_trade.entry_movement_index THEN
+    RAISE EXCEPTION 'Cash Out requires a movement after entry';
+  END IF;
+
   IF p_close_reason = 'EXPIRY'
      AND NOT (
        (v_trade.round_id = p_exit_round_id
