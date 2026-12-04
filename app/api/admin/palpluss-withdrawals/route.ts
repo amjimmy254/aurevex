@@ -60,6 +60,7 @@ export async function GET(request: NextRequest) {
          u.email,
          u.display_name,
          t.amount::text AS amount,
+         w.requested_amount_cents::numeric / 100 AS requested_amount,
          w.fee_cents::numeric / 100 AS fee_amount,
          w.net_amount_cents::numeric / 100 AS net_payout_amount,
          t.currency,
