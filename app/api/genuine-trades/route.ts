@@ -19,6 +19,97 @@ function error(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status });
 }
 
+async function synchronizeTradeMarket(
+  request: NextRequest,
+  asset: string
+) {
+  const creatorSecret = process.env.AUREVEX_ROUND_CREATOR_SECRET;
+  const settlementSecret = process.env.AUREVEX_ROUND_SETTLEMENT_SECRET;
+
+  if (!creatorSecret || !settlementSecret) {
+    throw new Error("Market round synchronization is not configured.");
+  }
+
+  const origin = request.nextUrl.origin;
+  const postInternal = async (
+    path: string,
+    secret: string,
+    body: Record<string, string>
+  ) => {
+    const response = await fetch(new URL(path, origin), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${secret}`
+      },
+      body: JSON.stringify(body),
+      cache: "no-store"
+    });
+    const payload = await response.json().catch(() => ({}));
+    return { ok: response.ok, status: response.status, payload };
+  };
+
+  let active = await db.query(
+    `SELECT id
+     FROM public.market_rounds
+     WHERE asset = $1
+       AND status = 'ACTIVE'
+     ORDER BY starts_at DESC
+     LIMIT 1`,
+    [asset]
+  );
+
+  if (!active.rows[0]) {
+    const created = await postInternal(
+      "/api/internal/rounds/create",
+      creatorSecret,
+      { asset }
+    );
+    if (!created.ok && created.status !== 409) {
+      throw new Error("Could not create the current market round.");
+    }
+    active = await db.query(
+      `SELECT id
+       FROM public.market_rounds
+       WHERE asset = $1
+         AND status = 'ACTIVE'
+       ORDER BY starts_at DESC
+       LIMIT 1`,
+      [asset]
+    );
+  }
+
+  const roundId = active.rows[0]?.id;
+  if (!roundId) {
+    throw new Error("No active market round is available.");
+  }
+
+  const advanced = await postInternal(
+    "/api/internal/rounds/advance",
+    settlementSecret,
+    { roundId: String(roundId) }
+  );
+  if (!advanced.ok) {
+    throw new Error("Could not synchronize current market movements.");
+  }
+
+  const result = advanced.payload as {
+    settled?: boolean;
+    alreadySettled?: boolean;
+  };
+
+  if (result.settled || result.alreadySettled) {
+    const created = await postInternal(
+      "/api/internal/rounds/create",
+      creatorSecret,
+      { asset }
+    );
+    if (!created.ok && created.status !== 409) {
+      throw new Error("Could not prepare the next market round.");
+    }
+  }
+}
+
 function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
@@ -353,6 +444,13 @@ const expirySeconds = null;
 
   if (!Number.isFinite(amountKES) || amountKES <= 0) {
     return error("Invalid converted stake.");
+  }
+
+  try {
+    await synchronizeTradeMarket(request, asset);
+  } catch (syncError) {
+    console.error("Genuine trade market synchronization error:", syncError);
+    return error("Market is preparing the next verified movement. Retry shortly.", 503);
   }
 
   const client = await db.connect();
