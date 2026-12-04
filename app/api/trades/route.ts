@@ -518,10 +518,9 @@ return NextResponse.json({
 
   if (
     !Number.isInteger(selectedDigit) ||
-    selectedDigit! < 0 ||
-    selectedDigit! > 9
+     selectedDigit !== (prediction === "OVER" ? 5 : 4)
   ) {
-    return error("Select a digit from 0 to 9.");
+    return error("OVER is strictly above 5 and UNDER is strictly below 4.");
   }
 }
 
