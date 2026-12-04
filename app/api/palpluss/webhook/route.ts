@@ -669,10 +669,10 @@ t.transaction_type
         `UPDATE real_funds_wallets
          SET reserved_balance = reserved_balance - $1,
              updated_at = NOW()
-         WHERE id = $2
+         WHERE id = $3
            AND reserved_balance >= $1
          RETURNING id`,
-        [grossAmountKES, wallet.id]
+        [grossAmountKES, amountKES, wallet.id]
       );
 
       if (walletUpdate.rowCount !== 1) {
@@ -718,7 +718,7 @@ t.transaction_type
       const walletUpdate = await client.query(
         `UPDATE real_funds_wallets
          SET reserved_balance = reserved_balance - $1,
-             available_balance = available_balance + $1,
+             available_balance = available_balance + $2,
              updated_at = NOW()
          WHERE id = $2
            AND reserved_balance >= $1
@@ -797,7 +797,7 @@ t.transaction_type
   [
     withdrawal.user_id,
     withdrawal.wallet_id,
-     grossAmountKES,
+     amountKES,
      `PALPLUSS_WITHDRAWAL_RELEASE:${withdrawal.transaction_id}`,
     `palwd_release_${withdrawal.transaction_id}`,
     JSON.stringify({
