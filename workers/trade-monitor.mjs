@@ -1,18 +1,29 @@
 const baseUrl = process.env.AUREVEX_INTERNAL_BASE_URL;
 const secret = process.env.AUREVEX_TRADE_MONITOR_SECRET;
-const pollIntervalMs = Math.max(
-  250,
-  Number(process.env.AUREVEX_MONITOR_POLL_MS || 1000)
+const configuredPollInterval = Number(
+  process.env.AUREVEX_MONITOR_POLL_MS || 1000
 );
-const concurrency = Math.max(
-  1,
-  Math.min(32, Number(process.env.AUREVEX_MONITOR_CONCURRENCY || 12))
+const configuredConcurrency = Number(
+  process.env.AUREVEX_MONITOR_CONCURRENCY || 12
 );
+const pollIntervalMs =
+  Number.isFinite(configuredPollInterval) && configuredPollInterval > 0
+    ? Math.max(250, configuredPollInterval)
+    : 1000;
+const concurrency =
+  Number.isInteger(configuredConcurrency) && configuredConcurrency > 0
+    ? Math.min(32, configuredConcurrency)
+    : 12;
 
 if (!baseUrl || !secret) {
   throw new Error(
     "AUREVEX_INTERNAL_BASE_URL and AUREVEX_TRADE_MONITOR_SECRET are required."
   );
+}
+
+const parsedBaseUrl = new URL(baseUrl);
+if (parsedBaseUrl.protocol !== "https:") {
+  throw new Error("AUREVEX_INTERNAL_BASE_URL must use HTTPS.");
 }
 
 const headers = {
