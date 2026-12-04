@@ -110,52 +110,80 @@ const action = String(body.action || "").toUpperCase();
     try {
       await client.query("BEGIN");
 
-      const tradeResult = await client.query(
-        `SELECT id, asset, amount, currency, usd_per_kes
-         FROM public.real_trades
-         WHERE id = $1
-           AND user_id = $2
-           AND status = 'OPEN'
-         LIMIT 1`,
-        [tradeId, userId]
-      );
+     const tradeResult = await client.query(
+  `SELECT
+     id,
+     asset,
+     amount,
+     currency,
+     usd_per_kes,
+     status,
+     round_id,
+     entry_movement_index,
+     exit_movement_index
+   FROM public.real_trades
+   WHERE id = $1
+     AND user_id = $2
+   LIMIT 1`,
+  [tradeId, userId]
+);
 
-      const trade = tradeResult.rows[0];
+const trade = tradeResult.rows[0];
 
-      if (!trade) {
-        await client.query("ROLLBACK");
-        return error("No open genuine trade was found.", 404);
-      }
+if (!trade) {
+  await client.query("ROLLBACK");
+  return error("Genuine trade was not found.", 404);
+}
 
-      const roundResult = await client.query(
-        `SELECT id, movement_count
-         FROM public.market_rounds
-         WHERE asset = $1
-           AND status = 'ACTIVE'
-           AND movement_count >= 1
-         ORDER BY starts_at DESC
-         LIMIT 1`,
-        [trade.asset]
-      );
+let exitRoundId = trade.round_id;
+let exitMovementIndex = Number(
+  trade.exit_movement_index ?? trade.entry_movement_index
+);
 
-      const round = roundResult.rows[0];
+if (trade.status === "OPEN") {
+  const roundResult = await client.query(
+    `SELECT id, movement_count
+     FROM public.market_rounds
+     WHERE asset = $1
+       AND status = 'ACTIVE'
+       AND movement_count >= 1
+     ORDER BY starts_at DESC
+     LIMIT 1`,
+    [trade.asset]
+  );
 
-      if (!round) {
-        await client.query("ROLLBACK");
-        return error("No active market movement is available. Retry shortly.", 409);
-      }
+  const round = roundResult.rows[0];
 
-      const settlementResult = await client.query(
-        `SELECT *
-         FROM public.aurevex_close_real_trade(
-           $1::uuid,
-           $2::uuid,
-           $3::integer,
-           'MANUAL_CASH_OUT'
-         )`,
-        [tradeId, round.id, Number(round.movement_count)]
-      );
+  if (!round) {
+    await client.query("ROLLBACK");
+    return error(
+      "No active market movement is available. Retry shortly.",
+      409
+    );
+  }
 
+  exitRoundId = round.id;
+  exitMovementIndex = Number(round.movement_count);
+}
+
+if (!exitRoundId || !Number.isInteger(exitMovementIndex)) {
+  await client.query("ROLLBACK");
+  return error(
+    "Saved trade settlement details are unavailable.",
+    409
+  );
+}
+
+const settlementResult = await client.query(
+  `SELECT *
+   FROM public.aurevex_close_real_trade(
+     $1::uuid,
+     $2::uuid,
+     $3::integer,
+     'MANUAL_CASH_OUT'
+   )`,
+  [tradeId, exitRoundId, exitMovementIndex]
+);
       const settlement = settlementResult.rows[0];
 
       if (!settlement) {
