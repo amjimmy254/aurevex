@@ -1967,14 +1967,17 @@ const latestResultAmount = latestTradeResult
     ? Number(
         latestTradeResult.payout ??
         (
-          Number(latestTradeResult.amount) +
+          Number(latestTradeResult.amount) *
+          Number(latestTradeResult.risk_multiplier ?? 1) +
           Number(latestTradeResult.profit ?? 0)
         )
       )
     : latestTradeResult.status === "WON"
-      ? Number(latestTradeResult.amount) * 1.952
+      ? Number(latestTradeResult.amount) *
+        Number(latestTradeResult.risk_multiplier ?? 1) * 1.95
       : latestTradeResult.status === "CASHED_OUT"
-        ? Number(latestTradeResult.amount) +
+        ? Number(latestTradeResult.amount) *
+          Number(latestTradeResult.risk_multiplier ?? 1) +
           Number(latestTradeResult.simulated_result ?? 0)
         : 0
   : 0;
@@ -2881,7 +2884,7 @@ boxShadow: digit === highestDigit
   ) : (
     <span>
       {Number(amount) > 0
-        ? `$${(Number(amount) * 1.952).toFixed(2)}`
+        ? `${(Number(amount) * Number(multiplier || 2) * 1.95).toFixed(2)}`
         : ""}
     </span>
   )}
@@ -3199,9 +3202,9 @@ boxShadow: digit === highestDigit
            <strong>
   {usdPerKes === null
     ? "Loading rate..."
-    : `$${(Number(trade.amount) * usdPerKes).toFixed(2)}`}
+    : `${(Number(trade.amount) * Number(trade.risk_multiplier ?? 1) * usdPerKes).toFixed(2)}`}
 </strong>
-           <small>OPEN-ENDED · No expiry</small>
+           <small>BINARY CONTRACT · Fixed expiry</small>
           </div>
          <button
   className="direction even pending"
