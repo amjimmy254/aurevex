@@ -138,10 +138,8 @@ function getDemoCashOutQuote(
     remainingSeconds,
   });
   const cashOutAmount =
-    trade.contract_type === "EVEN_ODD"
-      ? winningNow
-        ? calculateBinaryPayout(stake, true)
-        : 0
+    remainingSeconds <= 0 || trade.contract_type === "EVEN_ODD"
+      ? calculateBinaryPayout(stake, winningNow)
       : quote.cashOutAmount;
   const netResult = Number(
     (cashOutAmount - stake).toFixed(2)
