@@ -1,18 +1,37 @@
--- Persist the Option B withdrawal breakdown without rewriting legacy records.
--- amount_cents is the total amount reserved from the customer's wallet.
--- net_amount_cents is the exact amount sent to the customer's M-Pesa number.
--- fee_cents is the tiered fee charged on top of the requested payout.
--- requested_amount_cents preserves the amount entered by the customer.
+-- Keep the requested recipient payout explicit for Option B.
+-- Existing records are backfilled from their recorded net payout; this does not
+-- change historical wallet balances, provider payout amounts, or fee values.
 
 ALTER TABLE public.palpluss_withdrawals
-  ADD COLUMN IF NOT EXISTS net_amount_cents BIGINT,
   ADD COLUMN IF NOT EXISTS requested_amount_cents BIGINT;
 
-ALTER TABLE public.palpluss_withdrawals
-  ADD CONSTRAINT palpluss_withdrawals_net_amount_cents_check
-    CHECK (net_amount_cents IS NULL OR net_amount_cents >= 1000),
-  ADD CONSTRAINT palpluss_withdrawals_requested_amount_cents_check
-    CHECK (requested_amount_cents IS NULL OR requested_amount_cents >= 1000);
+UPDATE public.palpluss_withdrawals
+SET requested_amount_cents = net_amount_cents
+WHERE requested_amount_cents IS NULL;
 
--- Keep existing fee_cents nullable: historical rows do not reliably record
--- whether a provider fee was included, so their financial history is not guessed.
+ALTER TABLE public.palpluss_withdrawals
+  ALTER COLUMN requested_amount_cents SET NOT NULL;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'palpluss_withdrawals_requested_amount_positive_check'
+      AND conrelid = 'public.palpluss_withdrawals'::regclass
+  ) THEN
+    ALTER TABLE public.palpluss_withdrawals
+      ADD CONSTRAINT palpluss_withdrawals_requested_amount_positive_check
+      CHECK (requested_amount_cents > 0);
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'palpluss_withdrawals_requested_matches_net_check'
+      AND conrelid = 'public.palpluss_withdrawals'::regclass
+  ) THEN
+    ALTER TABLE public.palpluss_withdrawals
+      ADD CONSTRAINT palpluss_withdrawals_requested_matches_net_check
+      CHECK (requested_amount_cents = net_amount_cents);
+  END IF;
+END
+$$;
