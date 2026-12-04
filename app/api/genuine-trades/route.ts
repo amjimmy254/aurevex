@@ -451,7 +451,7 @@ const expirySeconds = Number(body.expirySeconds);
     Math.round((amountUSD / usdPerKes) * 100) / 100;
   const exposureKES = Math.round((amountKES * riskMultiplier) * 100) / 100;
 
-  if (!Number.isFinite(amountKES) || amountKES <= 0) {
+  if (!Number.isFinite(amountKES) || amountKES <= 0 || !Number.isFinite(exposureKES) || exposureKES <= 0) {
     return error("Invalid converted stake.");
   }
 
@@ -806,6 +806,9 @@ JSON.stringify({
         trade: tradeResult.rows[0],
         amountUSD,
         amountKES,
+        exposureUSD,
+        exposureKES,
+        riskMultiplier,
         usdPerKes,
         genuine: true
       },
