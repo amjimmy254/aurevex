@@ -171,6 +171,27 @@ export async function GET(request: NextRequest) {
       listTransactions("B2C")
     ]);
 
+    let serviceWalletBalance: {
+      availableBalance: number;
+      ledgerBalance: number;
+      currency: string;
+      updatedAt: string | null;
+    } | null = null;
+    let serviceWalletBalanceError: string | null = null;
+
+    try {
+      const balance = await getPalplussClient().getServiceBalance();
+      serviceWalletBalance = {
+        availableBalance: Number(balance.availableBalance),
+        ledgerBalance: Number(balance.ledgerBalance),
+        currency: String(balance.currency),
+        updatedAt: balance.updatedAt ?? null
+      };
+    } catch (error) {
+      console.error("PalPluss service wallet balance lookup failed:", error);
+      serviceWalletBalanceError = "Service wallet balance could not be checked.";
+    }
+
     const deposits = depositRows.rows.map((row) => ({
       id: row.id,
       localStatus: row.status,
@@ -190,6 +211,8 @@ export async function GET(request: NextRequest) {
         success: true,
         readOnly: true,
         provider: "PALPLUSS",
+        serviceWalletBalance,
+        serviceWalletBalanceError,
         paginationComplete: {
           stk: stk.complete,
           b2c: b2c.complete
