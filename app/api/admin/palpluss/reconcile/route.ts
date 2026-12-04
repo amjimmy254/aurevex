@@ -194,6 +194,7 @@ export async function GET(request: NextRequest) {
 
     const deposits = depositRows.rows.map((row) => ({
       id: row.id,
+      reference: row.reference,
       localStatus: row.status,
       ledgerStatus: row.ledger_status,
       ...matchTransaction(row, stk.transactions)
@@ -201,6 +202,7 @@ export async function GET(request: NextRequest) {
 
     const withdrawals = withdrawalRows.rows.map((row) => ({
       id: row.id,
+      reference: row.reference,
       localStatus: row.status,
       ledgerStatus: row.ledger_status,
       ...matchTransaction(row, b2c.transactions)
