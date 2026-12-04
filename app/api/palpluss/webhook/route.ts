@@ -284,6 +284,8 @@ if (verified.type === "B2C") {
          w.payout_id,
          w.destination_phone,
          w.amount_cents,
+         w.fee_cents,
+         w.net_amount_cents,
          w.status,
          t.status AS ledger_status,
         t.amount AS ledger_amount,
@@ -306,8 +308,8 @@ t.transaction_type
       !withdrawal ||
       withdrawal.transaction_type !== "WITHDRAWAL" ||
       withdrawal.currency !== "KES" ||
-      Number(withdrawal.amount_cents) !== amountCents ||
-      Math.round(Number(withdrawal.ledger_amount) * 100) !== amountCents ||
+      Number(withdrawal.net_amount_cents) !== amountCents ||
+      Math.round(Number(withdrawal.ledger_amount) * 100) !== Number(withdrawal.amount_cents) ||
       withdrawal.destination_phone !== verified.phone_number
     ) {
       await reversalClient.query("ROLLBACK");
@@ -559,6 +561,8 @@ t.transaction_type
          w.payout_id,
          w.destination_phone,
          w.amount_cents,
+         w.fee_cents,
+         w.net_amount_cents,
          w.status,
          t.status AS ledger_status,
          t.amount AS ledger_amount,
@@ -581,8 +585,8 @@ t.transaction_type
       !withdrawal ||
       withdrawal.transaction_type !== "WITHDRAWAL" ||
       withdrawal.currency !== "KES" ||
-      Number(withdrawal.amount_cents) !== amountCents ||
-      Math.round(Number(withdrawal.ledger_amount) * 100) !== amountCents ||
+      Number(withdrawal.net_amount_cents) !== amountCents ||
+      Math.round(Number(withdrawal.ledger_amount) * 100) !== Number(withdrawal.amount_cents) ||
       withdrawal.destination_phone !== verified.phone_number
     ) {
       await client.query("ROLLBACK");
@@ -657,6 +661,8 @@ t.transaction_type
     }
 
     const amountKES = amountCents / 100;
+    const grossAmountKES = Number(withdrawal.amount_cents) / 100;
+    const feeKES = Number(withdrawal.fee_cents ?? 0) / 100;
 
     if (isSuccess) {
       const walletUpdate = await client.query(
@@ -666,7 +672,7 @@ t.transaction_type
          WHERE id = $2
            AND reserved_balance >= $1
          RETURNING id`,
-        [amountKES, wallet.id]
+        [grossAmountKES, wallet.id]
       );
 
       if (walletUpdate.rowCount !== 1) {
@@ -686,7 +692,10 @@ t.transaction_type
             payoutSent: true,
             provider: "PALPLUSS",
             providerTransactionId: transaction.id,
-            verified: true
+            verified: true,
+            grossAmountKES,
+            feeKES,
+            netAmountKES: amountKES
           })
         ]
       );
@@ -714,7 +723,7 @@ t.transaction_type
          WHERE id = $2
            AND reserved_balance >= $1
          RETURNING id`,
-        [amountKES, wallet.id]
+        [grossAmountKES, wallet.id]
       );
 
       if (walletUpdate.rowCount !== 1) {
