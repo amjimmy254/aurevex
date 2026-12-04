@@ -886,7 +886,7 @@ if (
         error
       );
 
-      if (error instanceof PalplussApiError && !error.retryable) {
+      if (error instanceof PalplussApiError && (!error.retryable || error.status === 429)) {
         try {
           await releaseRejectedPalplussWithdrawal({
             userId,
