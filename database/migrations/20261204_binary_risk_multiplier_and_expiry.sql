@@ -102,15 +102,30 @@ BEGIN
   END IF;
 
   IF p_close_reason = 'EXPIRY'
-     AND v_recorded_at < v_trade.created_at
-       + make_interval(secs => COALESCE(v_trade.expiry_seconds, 0)) THEN
+     AND NOT (
+       (v_trade.round_id = p_exit_round_id
+        AND v_trade.expiry_movement_index IS NOT NULL
+        AND p_exit_movement_index >= v_trade.expiry_movement_index)
+       OR
+       (v_trade.round_id <> p_exit_round_id
+        AND v_trade.expiry_seconds IS NOT NULL
+        AND v_recorded_at >= v_trade.created_at
+          + make_interval(secs => v_trade.expiry_seconds))
+     ) THEN
     RAISE EXCEPTION 'Contract has not reached expiry';
   END IF;
 
   IF p_close_reason = 'MANUAL_CASH_OUT'
-     AND v_trade.expiry_seconds IS NOT NULL
-     AND v_recorded_at >= v_trade.created_at
-       + make_interval(secs => v_trade.expiry_seconds) THEN
+     AND (
+       (v_trade.round_id = p_exit_round_id
+        AND v_trade.expiry_movement_index IS NOT NULL
+        AND p_exit_movement_index >= v_trade.expiry_movement_index)
+       OR
+       (v_trade.round_id <> p_exit_round_id
+        AND v_trade.expiry_seconds IS NOT NULL
+        AND v_recorded_at >= v_trade.created_at
+          + make_interval(secs => v_trade.expiry_seconds))
+     ) THEN
     RAISE EXCEPTION 'Contract has expired; automatic settlement is required';
   END IF;
 
@@ -305,8 +320,15 @@ BEGIN
       v_net_usd := (v_payout - v_exposure) * COALESCE(v_trade.usd_per_kes, 0);
 
       v_expired := v_trade.expiry_seconds IS NOT NULL
-        AND v_move.recorded_at >= v_trade.created_at
-          + make_interval(secs => v_trade.expiry_seconds);
+        AND (
+          (v_trade.round_id = p_round_id
+           AND v_trade.expiry_movement_index IS NOT NULL
+           AND v_move.movement_index >= v_trade.expiry_movement_index)
+          OR
+          (v_trade.round_id <> p_round_id
+           AND v_move.recorded_at >= v_trade.created_at
+             + make_interval(secs => v_trade.expiry_seconds))
+        );
 
       v_reason := NULL;
       IF NOT v_expired
