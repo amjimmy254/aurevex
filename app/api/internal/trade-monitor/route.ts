@@ -193,7 +193,7 @@ export async function POST(request: NextRequest) {
   try {
     await client.query("BEGIN");
     const result = await client.query(
-      `SELECT id, user_id, asset, amount, expiry_seconds,
+      `SELECT id, user_id, asset, amount, risk_multiplier, expiry_seconds,
               created_at, contract_type, contract_prediction,
               direction, entry_price, entry_digit, selected_digit,
               auto_mode, stop_loss, profit_target
@@ -275,7 +275,7 @@ export async function POST(request: NextRequest) {
         throw new Error("Unsupported contract type.");
     }
     const quote = getTradeCashOutQuote({
-      stake: Number(trade.amount),
+      stake: Number(trade.amount) * Number(trade.risk_multiplier ?? 1),
       contractType: trade.contract_type,
       direction: prediction,
       asset: trade.asset,
@@ -289,7 +289,7 @@ export async function POST(request: NextRequest) {
       currentDigit,
       remainingSeconds
     });
-    const stake = Number(trade.amount);
+    const stake = Number(trade.amount) * Number(trade.risk_multiplier ?? 1);
     const finalCashOutAmount =
       trade.contract_type === "EVEN_ODD"
         ? winningNow
