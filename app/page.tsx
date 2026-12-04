@@ -1589,63 +1589,87 @@ async function runAutoTrading(
       return;
     }
 
-    setAutoMessage("Opening your REAL AUTO session...");
-
-    const tradeId = await placeTrade(
-      selectedContract,
-      selectedPrediction,
-      baseStake,
-      true,
-      {
-        stopLoss: validatedStopLoss,
-        profitTarget: validatedProfitTarget,
-        riskMultiplier: Number(multiplier)
-      }
-    );
-
-    if (!tradeId) return;
-
     autoTradingRef.current = true;
     setAutoTrading(true);
     setAutoContract(selectedContract);
     setAutoPrediction(selectedPrediction);
-    setAutoMessage(
-      "REAL AUTO session active. It continues until Stop Loss, Target Profit, insufficient funds, or Cash Out."
-    );
+    setAutoMessage("REAL AUTO binary trading started.");
 
+    let sessionNetProfitUSD = 0;
     try {
       while (autoTradingRef.current) {
-        const response = await fetch("/api/genuine-trades", {
-          cache: "no-store"
-        });
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.error || "Could not monitor REAL AUTO session.");
-        }
-
-        const latestTrades = Array.isArray(data.trades) ? data.trades : [];
-        setRealTrades(latestTrades);
-
-        const activeTrade = latestTrades.find(
-          (trade: any) => String(trade.id) === String(tradeId)
+        const tradeId = await placeTrade(
+          selectedContract,
+          selectedPrediction,
+          baseStake,
+          true,
+          {
+            stopLoss: validatedStopLoss,
+            profitTarget: validatedProfitTarget,
+            riskMultiplier: Number(multiplier)
+          }
         );
 
-        if (!activeTrade || activeTrade.status !== "OPEN") {
-          autoTradingRef.current = false;
-          setAutoMessage(
-            activeTrade?.close_reason === "STOP_LOSS"
-              ? "REAL AUTO session stopped: Stop Loss reached."
-              : activeTrade?.close_reason === "PROFIT_TARGET"
-                ? "REAL AUTO session stopped: Target Profit reached."
-                : activeTrade?.close_reason === "ZERO_BALANCE"
-                  ? "REAL AUTO session stopped: insufficient balance for the next stake."
-                  : "REAL AUTO session closed."
-          );
+        if (!tradeId) {
+          stopAutoTrading("REAL AUTO stopped: the next contract could not be opened.");
           break;
         }
 
-        await new Promise(resolve => setTimeout(resolve, 1000));
+        let settledTrade: any = null;
+        while (autoTradingRef.current) {
+          const response = await fetch("/api/genuine-trades", { cache: "no-store" });
+          const data = await response.json();
+          if (!response.ok) {
+            throw new Error(data.error || "Could not monitor the REAL contract.");
+          }
+
+          const latestTrades = Array.isArray(data.trades) ? data.trades : [];
+          setRealTrades(latestTrades);
+          settledTrade = latestTrades.find(
+            (trade: any) => String(trade.id) === String(tradeId)
+          ) ?? null;
+
+          if (!settledTrade) {
+            throw new Error("The active REAL contract could not be found.");
+          }
+          if (settledTrade.status !== "OPEN") break;
+          await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+
+        if (!autoTradingRef.current) break;
+        if (!settledTrade || settledTrade.status === "OPEN") {
+          stopAutoTrading("REAL AUTO stopped: settlement could not be verified.");
+          break;
+        }
+
+        if (settledTrade.close_reason === "MANUAL_CASH_OUT") {
+          stopAutoTrading("REAL AUTO stopped: you cashed out manually.");
+          break;
+        }
+        if (settledTrade.close_reason === "STOP_LOSS") {
+          stopAutoTrading("REAL AUTO stopped: Stop Loss reached.");
+          break;
+        }
+        if (settledTrade.close_reason === "PROFIT_TARGET") {
+          stopAutoTrading("REAL AUTO stopped: Target Profit reached.");
+          break;
+        }
+
+        const tradeProfitUSD =
+          Number(settledTrade.profit || 0) * Number(settledTrade.usd_per_kes || 0);
+        if (!Number.isFinite(tradeProfitUSD)) {
+          throw new Error("Could not verify the settled REAL trade result.");
+        }
+        sessionNetProfitUSD = Number((sessionNetProfitUSD + tradeProfitUSD).toFixed(2));
+
+        if (sessionNetProfitUSD <= -validatedStopLoss) {
+          stopAutoTrading("REAL AUTO stopped: session Stop Loss reached.");
+          break;
+        }
+        if (sessionNetProfitUSD >= validatedProfitTarget) {
+          stopAutoTrading("REAL AUTO stopped: session Target Profit reached.");
+          break;
+        }
       }
     } catch (error: any) {
       autoTradingRef.current = false;
