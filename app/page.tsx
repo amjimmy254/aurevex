@@ -2727,10 +2727,7 @@ boxShadow: digit === highestDigit
     className="auto-controls"
     style={{
       display: "grid",
-      gridTemplateColumns:
-        accountMode === "REAL"
-          ? "repeat(2, minmax(0, 1fr))"
-          : "repeat(3, minmax(0, 1fr))",
+      gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
       gap: "8px",
       margin: "12px 0"
     }}
