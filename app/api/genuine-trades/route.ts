@@ -1,3 +1,5 @@
+import { start } from "workflow/api";
+import { monitorTrade } from "@/workflows/monitor-trade";
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 
@@ -669,6 +671,9 @@ JSON.stringify({
     );
 
     await client.query("COMMIT");
+
+    // Keep the REAL session running and settling even after the browser closes.
+    await start(monitorTrade, [tradeId, "REAL"]);
 
     return NextResponse.json(
       {
