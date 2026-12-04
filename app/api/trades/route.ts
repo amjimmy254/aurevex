@@ -283,7 +283,7 @@ export async function GET(request: NextRequest) {
   try {
  
     const result = await db.query(
-      `SELECT id, asset, direction, amount,
+      `SELECT id, asset, direction, amount, risk_multiplier,
        expiry_seconds, status, simulated_result,
        created_at, settled_at, contract_type,
        contract_prediction, target_price,
