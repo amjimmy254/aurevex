@@ -2818,6 +2818,9 @@ boxShadow: digit === highestDigit
     style={{ width: "84px" }}
   />
 </div>
+<p role="status" aria-live="polite" style={{ fontSize: "11px", opacity: 0.8, margin: "4px 0 10px" }}>
+  {autoSettingsStatus}
+</p>
                 
 
               <div className="amount-input">
