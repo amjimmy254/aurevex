@@ -8,7 +8,8 @@
     "start": "next start",
     "test:withdrawals": "node --experimental-strip-types --test tests/palpluss-fees.test.ts tests/palpluss-reconciliation.test.ts",
     "test:real-trading-core": "node --experimental-strip-types --test tests/real-trading-core.test.ts tests/binary-trading.test.ts",
-    "worker:trade-monitor": "node workers/trade-monitor.mjs"
+    "worker:trade-monitor": "node workers/trade-monitor.mjs",
+    "test:auto-settings": "node --test tests/auto-settings.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
