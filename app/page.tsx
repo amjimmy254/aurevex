@@ -593,6 +593,54 @@ const autoTradingRef = useRef(false);
   const [stopLoss, setStopLoss] = useState("999");
   const [profitTarget, setProfitTarget] = useState("100");
  const [multiplier, setMultiplier] = useState("2");
+  const [autoSettingsLoaded, setAutoSettingsLoaded] = useState(false);
+  const [autoSettingsStatus, setAutoSettingsStatus] = useState("");
+
+useEffect(() => {
+  let cancelled = false;
+  async function loadAutoSettings() {
+    try {
+      const response = await fetch("/api/auto-settings", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not load AUTO settings.");
+      if (cancelled) return;
+      setStopLoss(String(data.settings.stopLoss));
+      setProfitTarget(String(data.settings.profitTarget));
+      setMultiplier(String(data.settings.multiplier));
+      setAutoSettingsStatus("AUTO settings loaded.");
+      setAutoSettingsLoaded(true);
+    } catch (error) {
+      if (!cancelled) setAutoSettingsStatus(error instanceof Error ? error.message : "AUTO settings unavailable.");
+    }
+  }
+  void loadAutoSettings();
+  return () => { cancelled = true; };
+}, []);
+
+useEffect(() => {
+  if (!autoSettingsLoaded) return;
+  const timeout = setTimeout(async () => {
+    setAutoSettingsStatus("Saving AUTO settings…");
+    try {
+      const response = await fetch("/api/auto-settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          stopLoss: Number(stopLoss),
+          profitTarget: Number(profitTarget),
+          multiplier: Number(multiplier)
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save AUTO settings.");
+      setAutoSettingsStatus("AUTO settings saved.");
+    } catch (error) {
+      setAutoSettingsStatus(error instanceof Error ? error.message : "AUTO settings could not be saved.");
+    }
+  }, 500);
+  return () => clearTimeout(timeout);
+}, [autoSettingsLoaded, stopLoss, profitTarget, multiplier]);
+
   const [walletModal, setWalletModal] = useState(false);
   
   const [profileName, setProfileName] = useState("real Trader");
@@ -2770,6 +2818,9 @@ boxShadow: digit === highestDigit
     style={{ width: "84px" }}
   />
 </div>
+<p role="status" aria-live="polite" style={{ fontSize: "11px", opacity: 0.8, margin: "4px 0 10px" }}>
+  {autoSettingsStatus}
+</p>
                 
 
               <div className="amount-input">
