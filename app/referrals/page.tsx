@@ -189,9 +189,6 @@ export default function ReferralsPage() {
                   <span>{step}</span>
                 </div>
               ))}
-              <p style={{ color: "#8190a5", fontSize: 12, lineHeight: 1.5, marginBottom: 0 }}>
-                Commission entries are subject to reconciliation, eligibility checks and the published referral terms. No commission is currently paid automatically.
-              </p>
             </section>
 
             <section style={{
