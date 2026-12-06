@@ -2278,65 +2278,59 @@ const animatedPriceLabelText = selectedPriceLabelText;
 
 const rightSideIndicatorDigit = currentPriceDigit ?? 0;
 
-const liveEvenOddTradePrediction =
-  (accountMode === "REAL" ? realTrades : trades).find((trade: any) =>
-    trade.contract_type === "EVEN_ODD" &&
-    (trade.status === "OPEN" || trade.status === "PENDING")
-  )?.prediction ??
-  (accountMode === "DEMO" ? activeEvenOddTrade?.prediction : null);
-
-const liveDigitParityMatches =
-  liveEvenOddTradePrediction === "EVEN"
-    ? rightSideIndicatorDigit % 2 === 0
-    : liveEvenOddTradePrediction === "ODD"
-      ? rightSideIndicatorDigit % 2 === 1
-      : null;
-
-const liveDigitGlowColor =
-  liveDigitParityMatches === null ? null : liveDigitParityMatches ? "#00ff66" : "#ff1744";
-
 const liveSoundTrade = (accountMode === "REAL" ? realTrades : trades).find((trade: any) =>
   trade.contract_type === "EVEN_ODD" &&
   (trade.status === "OPEN" || trade.status === "PENDING") &&
   (trade.prediction === "EVEN" || trade.prediction === "ODD")
-) ?? (accountMode === "DEMO" && activeEvenOddTrade
-  ? activeEvenOddTrade
-  : null);
+) ?? null;
 
-const previousLiveSoundMovementRef = useRef<{ tradeKey: string; price: number } | null>(null);
+const liveSettlementIndex = Number(liveSoundTrade?.last_settlement_index ?? 0);
+const liveSettlementDigit =
+  liveSoundTrade?.last_settlement_digit == null
+    ? null
+    : Number(liveSoundTrade.last_settlement_digit);
+const liveSettlementOutcome =
+  liveSoundTrade?.last_settlement_outcome === "WIN" ||
+  liveSoundTrade?.last_settlement_outcome === "LOSS"
+    ? liveSoundTrade.last_settlement_outcome
+    : null;
+
+const liveDigitGlowColor =
+  liveSettlementOutcome === "WIN"
+    ? "#00ff66"
+    : liveSettlementOutcome === "LOSS"
+      ? "#ff1744"
+      : null;
+
+const previousLiveSettlementRef = useRef<{
+  tradeKey: string;
+  settlementIndex: number;
+} | null>(null);
 
 useEffect(() => {
   const tradeKey = liveSoundTrade
-    ? `${accountMode}:${liveSoundTrade.id ?? liveEvenOddTradePrediction}`
+    ? `${accountMode}:${liveSoundTrade.id}`
     : null;
 
-  if (
-    !tradeKey ||
-    displayedPrice === null ||
-    !Number.isFinite(displayedPrice) ||
-    liveDigitParityMatches === null
-  ) {
-    previousLiveSoundMovementRef.current = null;
+  if (!tradeKey || liveSettlementIndex < 1 || !liveSettlementOutcome) {
+    previousLiveSettlementRef.current = null;
     return;
   }
 
-  const previousMovement = previousLiveSoundMovementRef.current;
-  previousLiveSoundMovementRef.current = {
-    tradeKey,
-    price: displayedPrice
-  };
+  const previous = previousLiveSettlementRef.current;
+  previousLiveSettlementRef.current = { tradeKey, settlementIndex: liveSettlementIndex };
 
-  // Establish a baseline when a trade opens; play only for subsequent price movements.
-  if (!previousMovement || previousMovement.tradeKey !== tradeKey) return;
-  if (previousMovement.price === displayedPrice) return;
+  // The first observed result establishes a baseline; only a newer confirmed
+  // interval for the same trade can trigger sound.
+  if (!previous || previous.tradeKey !== tradeKey) return;
+  if (liveSettlementIndex <= previous.settlementIndex) return;
 
-  playTradeOutcomeSound(liveDigitParityMatches ? "WIN" : "LOSS");
+  playTradeOutcomeSound(liveSettlementOutcome);
 }, [
   accountMode,
-  displayedPrice,
-  liveDigitParityMatches,
   liveSoundTrade?.id,
-  liveEvenOddTradePrediction,
+  liveSettlementIndex,
+  liveSettlementOutcome,
   soundEnabled
 ]);
 
@@ -2978,7 +2972,7 @@ fontWeight="400"
     width: "100%",
     height: "100%",
     borderRadius: "50%",
-    background: liveDigitGlowColor !== null && rightSideIndicatorDigit === digit
+    background: liveDigitGlowColor !== null && liveSettlementDigit === digit
       ? liveDigitGlowColor
       : outcomeDigitHighlight?.digit === digit
         ? outcomeDigitHighlight.outcome === "WIN" ? "#00ff66" : "#ff1744"
