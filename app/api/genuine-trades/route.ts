@@ -245,7 +245,7 @@ if (!trade) {
 
 if (trade.status === "OPEN") {
   const roundResult = await client.query(
-    "SELECT id FROM public.market_rounds WHERE asset = $1 AND status = 'ACTIVE' ORDER BY starts_at DESC LIMIT 1",
+    "SELECT id, movement_count FROM public.market_rounds WHERE asset = $1 AND status = 'ACTIVE' ORDER BY starts_at DESC LIMIT 1",
     [trade.asset]
   );
   const activeRound = roundResult.rows[0];
@@ -285,10 +285,10 @@ if (refreshedTrade.status !== "OPEN") {
   });
 }
 
-const exitRoundId = refreshedTrade.last_checked_round_id || refreshedTrade.round_id;
-const exitMovementIndex = Number(
-  refreshedTrade.last_checked_movement_index ?? refreshedTrade.entry_movement_index
-);
+// The close function requires the current active round snapshot. It
+// processes any remaining movements idempotently before releasing the reserve.
+const exitRoundId = activeRound.id;
+const exitMovementIndex = Number(activeRound.movement_count);
 
 const settlementResult = await client.query(
   "SELECT * FROM public.aurevex_close_real_trade($1::uuid, $2::uuid, $3::integer, 'MANUAL_CASH_OUT')",
