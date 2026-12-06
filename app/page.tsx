@@ -1943,7 +1943,7 @@ if (currentStake > currentBalance) {
 
  const quoteInterval = setInterval(() => {
   void refreshLiveTradeQuote(mode, tradeId);
-}, 250);
+}, 1000);
 
   return () => clearInterval(quoteInterval);
 }, [accountMode, activeCashOutTrade?.id]);
@@ -3052,47 +3052,21 @@ boxShadow: digit === highestDigit
     color:
       activeCashOutTrade &&
       liveTradeQuote?.tradeId === String(activeCashOutTrade.id)
-        ? liveTradeQuote.winningNow === true
+        ? Number(liveTradeQuote.netResult) >= 0
           ? "#34d9a3"
-          : liveTradeQuote.winningNow === false
-            ? "#fb668b"
-            : "#fbbf24"
+          : "#fb668b"
         : "#fbbf24"
   }}
 >
   {activeCashOutTrade &&
   liveTradeQuote?.tradeId === String(activeCashOutTrade.id) ? (
-  <>
-  <span>
-    {liveTradeQuote.winningNow === true
-      ? "WINNING"
-      : liveTradeQuote.winningNow === false
-        ? "LOSING"
-        : "CHECKING..."}
-  </span>
-
-  <span>
-    LIVE P/L:{" "}
-    {Number(liveTradeQuote.netResult) >= 0 ? "+" : "-"}$
-    {Math.abs(Number(liveTradeQuote.netResult)).toFixed(2)}
-  </span>
-
-  <span>
-    CASH OUT: $
-    {Number(liveTradeQuote.cashOutAmount).toFixed(2)}
-  </span>
-</>
-  ) : activeCashOutTrade ? (
-    <span>CHECKING TRADE...</span>
-  ) : latestTradeResult ? (
-    <span>${latestResultAmount.toFixed(2)}</span>
-  ) : (
     <span>
-      {Number(amount) > 0
-        ? `${(Number(amount) * Number(multiplier || 2) * 1.95).toFixed(2)}`
-        : ""}
+      LIVE P/L: {Number(liveTradeQuote.netResult) >= 0 ? "+" : "-"}$
+      {Math.abs(Number(liveTradeQuote.netResult)).toFixed(2)}
     </span>
-  )}
+  ) : activeCashOutTrade ? (
+    <span>CALCULATING LIVE P/L...</span>
+  ) : null}
 </div>
   </div>
 )}
@@ -3392,7 +3366,7 @@ boxShadow: digit === highestDigit
     ? "Loading rate..."
     : `${(Number(trade.amount) * Number(trade.risk_multiplier ?? 1) * usdPerKes).toFixed(2)}`}
 </strong>
-           <small>BINARY CONTRACT · Fixed expiry</small>
+           <small>CUMULATIVE SESSION · Per-second settlement</small>
           </div>
          <button
   className="direction even pending"
