@@ -126,6 +126,7 @@ export async function GET(request: NextRequest) {
          contract_type,
          direction,
          contract_prediction,
+         COALESCE(contract_prediction, direction) AS prediction,
          amount,
          currency,
          expiry_seconds,
