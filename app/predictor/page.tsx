@@ -11,6 +11,7 @@ const ASSETS = [
 
 export default function PredictorPage() {
   const [phone, setPhone] = useState("");
+  const [plan, setPlan] = useState<"weekly" | "monthly">("weekly");
   const [asset, setAsset] = useState(ASSETS[0]);
   const [subscription, setSubscription] = useState<any>(null);
   const [prediction, setPrediction] = useState<any>(null);
@@ -44,7 +45,7 @@ export default function PredictorPage() {
       const idempotencyKey = "aip_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
       const response = await fetch("/api/ai-predictor/checkout", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone, idempotencyKey })
+        body: JSON.stringify({ phone, plan, idempotencyKey })
       });
       const data = await response.json();
       if (!response.ok && response.status !== 202) throw new Error(data.error || "Payment request failed.");
@@ -72,11 +73,11 @@ export default function PredictorPage() {
         {!subscription?.active ? (
           <section style={{ background: "#111a27", border: "1px solid #263448", borderRadius: 16, padding: 22 }}>
             <h2 style={{ marginTop: 0 }}>Unlock AI Predictor</h2>
-            <div style={{ fontSize: 36, fontWeight: 800 }}>$20 <span style={{ fontSize: 16, color: "#9aabbd" }}>/ 7 days</span></div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 10, margin: "16px 0" }}><button type="button" onClick={() => setPlan("weekly")} style={{ padding: 14, borderRadius: 10, border: plan === "weekly" ? "2px solid #32c98b" : "1px solid #34445a", background: plan === "weekly" ? "#10291f" : "#080f19", color: "white", textAlign: "left" }}><strong style={{ display: "block", fontSize: 24 }}>$10</strong><span>7 days · Weekly</span></button><button type="button" onClick={() => setPlan("monthly")} style={{ padding: 14, borderRadius: 10, border: plan === "monthly" ? "2px solid #32c98b" : "1px solid #34445a", background: plan === "monthly" ? "#10291f" : "#080f19", color: "white", textAlign: "left" }}><strong style={{ display: "block", fontSize: 24 }}>$30</strong><span>30 days · Monthly</span></button></div>
             <p style={{ color: "#aab6c5" }}>Pay with M-Pesa. Access starts only after PalPluss verifies payment.</p>
             <label htmlFor="predictor-phone" style={{ display: "block", margin: "16px 0 6px" }}>M-Pesa phone number</label>
             <input id="predictor-phone" value={phone} onChange={e => setPhone(e.target.value)} placeholder="07XXXXXXXX" style={{ width: "100%", boxSizing: "border-box", padding: 13, borderRadius: 9, border: "1px solid #34445a", background: "#080f19", color: "white" }} />
-            <button disabled={checkoutBusy || !phone.trim()} onClick={subscribe} style={{ width: "100%", marginTop: 14, padding: 14, border: 0, borderRadius: 9, background: "#32c98b", color: "#06130d", fontWeight: 800, opacity: checkoutBusy || !phone.trim() ? .6 : 1 }}>{checkoutBusy ? "Sending M-Pesa prompt…" : "Pay $20 and unlock for 7 days"}</button>
+            <button disabled={checkoutBusy || !phone.trim()} onClick={subscribe} style={{ width: "100%", marginTop: 14, padding: 14, border: 0, borderRadius: 9, background: "#32c98b", color: "#06130d", fontWeight: 800, opacity: checkoutBusy || !phone.trim() ? .6 : 1 }}>{checkoutBusy ? "Sending M-Pesa prompt…" : "Pay ${plan === "weekly" ? "10" : "30"} and unlock for {plan === "weekly" ? "7 days" : "30 days"}"}</button>
             <button onClick={loadSubscription} style={{ width: "100%", marginTop: 10, padding: 12, border: "1px solid #34445a", borderRadius: 9, background: "transparent", color: "white" }}>I've paid — check access</button>
           </section>
         ) : (
