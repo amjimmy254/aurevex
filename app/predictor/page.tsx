@@ -66,7 +66,7 @@ export default function PredictorPage() {
         <header style={{ margin: "24px 0" }}>
           <div style={{ color: "#55d6a3", fontSize: 12, letterSpacing: 2, fontWeight: 700 }}>AUREVEX PREMIUM</div>
           <h1 style={{ fontSize: 32, margin: "8px 0" }}>AI Predictor</h1>
-          <p style={{ color: "#aab6c5" }}>Historical outcome analysis for AUREVEX markets.</p>
+          <p style={{ color: "#aab6c5" }}>Live market analysis with measured historical prediction accuracy. 60% is the performance target, not a promised result.</p>
         </header>
 
         {!subscription?.active ? (
@@ -91,23 +91,23 @@ export default function PredictorPage() {
             {prediction?.ready ? (
               <>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12, marginTop: 18 }}>
-                  <article style={{ background: "#080f19", borderRadius: 12, padding: 16 }}><small style={{ color: "#91a4b8" }}>MOST FREQUENT RECENT DIGIT</small><div style={{ fontSize: 34, fontWeight: 800 }}>{prediction.digit.prediction}</div><small>Observed {prediction.digit.observedFrequency}% in last 50</small></article>
-                  <article style={{ background: "#080f19", borderRadius: 12, padding: 16 }}><small style={{ color: "#91a4b8" }}>EVEN / ODD</small><div style={{ fontSize: 25, fontWeight: 800 }}>{prediction.evenOdd.prediction}</div><small>Observed {prediction.evenOdd.observedFrequency}% in last 50</small></article>
-                  <article style={{ background: "#080f19", borderRadius: 12, padding: 16 }}><small style={{ color: "#91a4b8" }}>OVER / UNDER</small><div style={{ fontSize: 22, fontWeight: 800 }}>{prediction.overUnder.prediction}</div><small>Observed {prediction.overUnder.observedFrequency}% in last 50</small></article>
+                  <article style={{ background: "#080f19", borderRadius: 12, padding: 16 }}><small style={{ color: "#91a4b8" }}>MOST FREQUENT RECENT DIGIT</small><div style={{ fontSize: 34, fontWeight: 800 }}>{prediction.digit.prediction}</div><small>Backtested accuracy: {prediction.digit.accuracy}%</small><small style={{ display: "block", color: "#91a4b8" }}>{prediction.testedPredictions} past predictions tested</small></article>
+                  <article style={{ background: "#080f19", borderRadius: 12, padding: 16 }}><small style={{ color: "#91a4b8" }}>EVEN / ODD</small><div style={{ fontSize: 25, fontWeight: 800 }}>{prediction.evenOdd.prediction}</div><small>Backtested accuracy: {prediction.evenOdd.accuracy}%</small><small style={{ display: "block", color: "#91a4b8" }}>{prediction.testedPredictions} past predictions tested</small></article>
+                  <article style={{ background: "#080f19", borderRadius: 12, padding: 16 }}><small style={{ color: "#91a4b8" }}>OVER / UNDER</small><div style={{ fontSize: 22, fontWeight: 800 }}>{prediction.overUnder.prediction}</div><small>Backtested accuracy: {prediction.overUnder.accuracy}%</small><small style={{ display: "block", color: "#91a4b8" }}>{prediction.testedPredictions} past predictions tested</small></article>
                 </div>
                 <h3>Digit frequency</h3>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 8 }}>
                   {prediction.counts.map((item: any) => <div key={item.digit} style={{ background: "#080f19", borderRadius: 8, padding: 10, textAlign: "center" }}><strong>{item.digit}</strong><div style={{ color: "#55d6a3" }}>{item.percentage}%</div></div>)}
                 </div>
                 <p style={{ color: "#aab6c5" }}>Last 20 digits: {prediction.recentDigits.join(" · ")}</p>
-                <p style={{ color: "#91a4b8" }}>Sample size: {prediction.sampleSize} outcomes</p>
+                <p style={{ color: "#91a4b8" }}>Sample: {prediction.sampleSize} outcomes · Target accuracy: 60%</p>
                 <p style={{ color: "#f4c77b", fontSize: 13 }}>{prediction.disclaimer}</p>
               </>
             ) : prediction && <p style={{ color: "#aab6c5" }}>{prediction.message}</p>}
           </section>
         )}
         {message && <p role="status" style={{ marginTop: 14, color: "#f4c77b" }}>{message}</p>}
-        <p style={{ color: "#718297", fontSize: 12, marginTop: 24 }}>Historical frequencies are descriptive, not reliable forecasts or verified win probabilities. Outcomes may be random. Never stake money based only on this analysis.</p>
+        <p style={{ color: "#718297", fontSize: 12, marginTop: 24 }}>Accuracy is calculated from historical walk-forward testing. It can be below or above 60% and does not guarantee future results.</p>
       </div>
     </main>
   );
