@@ -257,7 +257,7 @@ if (trade.status === "OPEN") {
 
   // Process every due two-second settlement before closing the session.
   await client.query(
-    "SELECT public.aurevex_settle_due_real_trades($1::uuid)",
+    "SELECT public.aurevex_settle_due_real_trades_v2($1::uuid)",
     [activeRound.id]
   );
 }
@@ -292,7 +292,7 @@ const pendingResult = await client.query(
   `SELECT
      floor(extract(epoch FROM (clock_timestamp() - created_at)) / 2)::BIGINT
        AS due_settlement_count,
-     COALESCE(processed_movement_count, 0)::BIGINT
+     COALESCE(processed_settlement_count, 0)::BIGINT
        AS processed_settlement_count
    FROM public.real_trades
    WHERE id = $1
@@ -805,12 +805,13 @@ selected_digit,
 stop_loss_usd,
 profit_target_usd,
 risk_multiplier,
+         settlement_interval_seconds,
 metadata
        )
        VALUES (
          $1, $2, $3, $4, $4, $5, $6, $6,
          $7, 'KES', $8, 1.95, $9, 'OPEN',
-        $10, $11, $12, $13, $14, $15, $16, $17, $18, $19::jsonb
+        $10, $11, $12, $13, $14, $15, $16, $17, $18, 2, $19::jsonb
        )
        RETURNING
          id, asset, contract_type, direction, amount, currency,
