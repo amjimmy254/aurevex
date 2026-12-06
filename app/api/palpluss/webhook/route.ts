@@ -863,7 +863,7 @@ if (typeof verified.external_reference === "string" &&
       currency: verified.currency,
       phone_number: verified.phone_number,
       status: verified.status,
-      mpesa_receipt: verified.mpesa_receipt ?? null
+      mpesa_receipt: (verified as unknown as { mpesa_receipt?: string | null }).mpesa_receipt ?? null
     });
     return NextResponse.json(reconciliation);
   } catch (error) {
