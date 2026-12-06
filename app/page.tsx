@@ -2298,6 +2298,13 @@ let path = `M ${points[0].x},${points[0].y}`;
               <span>✦</span> AUREVEX AI
             </button>
 
+            <button onClick={() => {
+  setMenuOpen(false);
+  window.location.href = "/predictor";
+}}>
+              <span>✧</span> AI Predictor · $20/week
+            </button>
+
             <button onClick={() => goTo("WALLET")}>
               <span>◉</span> Demo Wallet
             </button>
