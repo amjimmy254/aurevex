@@ -404,7 +404,10 @@ BEGIN
     RAISE EXCEPTION 'Exit round asset does not match trade';
   END IF;
 
-  v_exposure := round(v_trade.amount * COALESCE(v_trade.risk_multiplier, 1), 2);
+  v_exposure := round(
+    v_trade.amount * COALESCE(v_trade.risk_multiplier, 1),
+    2
+  );
 
   SELECT *
   INTO v_wallet
