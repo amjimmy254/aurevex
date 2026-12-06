@@ -3156,7 +3156,6 @@ boxShadow: digit === highestDigit
               percentage price movement from their latest chart history.
             </p>
             <p className="empty-state">
-              Uses AUREVEX's simulated market feed, not an external live broker feed.
               Results describe recent volatility, not guaranteed trade direction or profit.
             </p>
             <button className="primary-button" onClick={runVolatilityScan} style={{ width: "100%", margin: "12px 0" }}>
