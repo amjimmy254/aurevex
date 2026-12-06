@@ -25,14 +25,10 @@ export async function POST(request: NextRequest) {
       [userId]
     );
 
-    // Remove this user's previous Demo records.
+    // Close out only currently open Demo positions during a wallet reset.
+    // Keep completed trade history and the Demo transaction ledger.
     await client.query(
-      "DELETE FROM demo_trades WHERE user_id = $1",
-      [userId]
-    );
-
-    await client.query(
-      "DELETE FROM demo_transactions WHERE user_id = $1",
+      "DELETE FROM demo_trades WHERE user_id = $1 AND status = 'PENDING'",
       [userId]
     );
 
