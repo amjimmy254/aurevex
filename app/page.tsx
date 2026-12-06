@@ -2792,12 +2792,12 @@ boxShadow: digit === highestDigit
   </button>
 </div>
         
-           {tradeMode === "AUTO" && (
+           {tradeMode === "AUTO" ? (
   <div
     className="auto-controls"
     style={{
       display: "grid",
-      gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+      gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
       gap: "8px",
       margin: "12px 0"
     }}
@@ -2825,22 +2825,36 @@ boxShadow: digit === highestDigit
         disabled={autoTrading}
       />
     </div>
+
+    <div className="multiplier-control">
+      <label style={{ color: "#facc15" }}>Multiplier (2×–10×)</label>
+      <input
+        type="number"
+        min="2"
+        max="10"
+        step="1"
+        value={multiplier}
+        onChange={(e) => setMultiplier(e.target.value)}
+        disabled={autoTrading}
+        style={{ width: "100%", color: "#facc15", borderColor: "#d4a017", accentColor: "#facc15" }}
+      />
+    </div>
+  </div>
+) : (
+  <div className="multiplier-control" style={{ display: "grid", gridTemplateColumns: "1fr auto", alignItems: "center", gap: "10px", margin: "10px 0" }}>
+    <label style={{ color: "#facc15" }}>Multiplier (2×–10×)</label>
+    <input
+      type="number"
+      min="2"
+      max="10"
+      step="1"
+      value={multiplier}
+      onChange={(e) => setMultiplier(e.target.value)}
+      disabled={autoTrading}
+      style={{ width: "84px", color: "#facc15", borderColor: "#d4a017", accentColor: "#facc15" }}
+    />
   </div>
 )}
-
-<div className="multiplier-control" style={{ display: "grid", gridTemplateColumns: "1fr auto", alignItems: "center", gap: "10px", margin: "10px 0" }}>
-  <label>Risk Multiplier (2×–10×)</label>
-  <input
-    type="number"
-    min="2"
-    max="10"
-    step="1"
-    value={multiplier}
-    onChange={(e) => setMultiplier(e.target.value)}
-    disabled={autoTrading}
-    style={{ width: "84px" }}
-  />
-</div>
                 
 
               <div className="amount-input">
@@ -2852,13 +2866,6 @@ boxShadow: digit === highestDigit
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                 />
-              </div>
-
-              <div className="trade-exposure-summary" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "6px", margin: "8px 0", fontSize: "12px" }}>
-                <span>Exposure: <strong>${(Number(amount || 0) * Number(multiplier || 2)).toFixed(2)}</strong></span>
-                <span>Winning return: <strong>${(Number(amount || 0) * Number(multiplier || 2) * 1.95).toFixed(2)}</strong></span>
-                <span>Net win: <strong>${(Number(amount || 0) * Number(multiplier || 2) * 0.95).toFixed(2)}</strong></span>
-                <span>Possible loss: <strong>-${(Number(amount || 0) * Number(multiplier || 2)).toFixed(2)}</strong></span>
               </div>
 
               <div className="quick-amounts">
