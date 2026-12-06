@@ -98,6 +98,11 @@ function providerErrorResponse(error: unknown, reference: string) {
 }
 
 export async function POST(request: NextRequest) {
+  return NextResponse.json(
+    { error: "AUREVEX is operating in demo-only mode. Deposits are unavailable." },
+    { status: 410, headers: { "Cache-Control": "no-store" } }
+  );
+
   if (!PALPLUSS_DEPOSITS_ENABLED) {
     return NextResponse.json(
       { error: "Palpluss deposits are not enabled yet." },
