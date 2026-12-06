@@ -559,7 +559,10 @@ if (previous.rows[0]) {
 
   return NextResponse.json({
     trade: existing,
-    alreadyCreated: true
+    alreadyCreated: true,
+    platformFeeRate: Number(metadata.platformFeeRate ?? 0.01),
+    platformFeeKES: Number(metadata.platformFeeKES ?? 0),
+    platformFeeUSD: Number(metadata.platformFeeUSD ?? 0)
   });
 }
     // Enforce one active trade across Demo and Real accounts.
