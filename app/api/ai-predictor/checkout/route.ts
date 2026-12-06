@@ -8,7 +8,7 @@ import { AI_PREDICTOR_WEEKLY_PRICE_USD } from "@/lib/ai-predictor";
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
-  if (process.env.PALPLUSS_DEPOSITS_ENABLED !== "true") {
+  if (process.env.AI_PREDICTOR_PAYMENTS_ENABLED !== "true") {
     return NextResponse.json({ error: "M-Pesa payments are currently unavailable." }, { status: 503 });
   }
   const userId = await getAuthenticatedUserId(request);
