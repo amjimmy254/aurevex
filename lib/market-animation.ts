@@ -149,3 +149,44 @@ export function getAnimationMovementTimestamp(
     MOVEMENT_OFFSETS_MS[offsetIndex]
   );
 }
+
+export function getTradeSettlementBoundary(
+  entryTime: Date | string,
+  settlementNumber: number,
+  intervalSeconds = 2
+): Date {
+  const entryMs = new Date(entryTime).getTime();
+
+  if (!Number.isFinite(entryMs)) {
+    throw new Error("Invalid trade entry time.");
+  }
+  if (!Number.isSafeInteger(settlementNumber) || settlementNumber < 1) {
+    throw new Error("Invalid settlement number.");
+  }
+  if (!Number.isSafeInteger(intervalSeconds) || intervalSeconds < 1) {
+    throw new Error("Invalid settlement interval.");
+  }
+
+  return new Date(entryMs + settlementNumber * intervalSeconds * 1000);
+}
+
+export function getDueTradeSettlementCount(
+  entryTime: Date | string,
+  currentTime: Date | string = new Date(),
+  intervalSeconds = 2
+): number {
+  const entryMs = new Date(entryTime).getTime();
+  const currentMs = new Date(currentTime).getTime();
+
+  if (!Number.isFinite(entryMs) || !Number.isFinite(currentMs)) {
+    throw new Error("Invalid trade settlement timestamp.");
+  }
+  if (!Number.isSafeInteger(intervalSeconds) || intervalSeconds < 1) {
+    throw new Error("Invalid settlement interval.");
+  }
+
+  return Math.max(
+    0,
+    Math.floor((currentMs - entryMs) / (intervalSeconds * 1000))
+  );
+}
