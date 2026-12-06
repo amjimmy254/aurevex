@@ -3374,7 +3374,7 @@ boxShadow: digit === highestDigit
 
     <div>
       <strong>${trade.amount}</strong>
-      <small>{trade.expiry_seconds / 60} min</small>
+      <small>Open until cash out or AUTO limit</small>
     </div>
 
     <button
