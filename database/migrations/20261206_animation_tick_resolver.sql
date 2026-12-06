@@ -47,8 +47,8 @@ BEGIN
   FROM unnest(ARRAY[
     1000, 2000, 3000, 3500, 4000, 4500, 5000, 5500,
     6000, 7000, 8000, 8500, 9000, 9500, 10000, 10500, 11000
-  ]) AS movement_offset
-  WHERE movement_offset <= v_remainder_ms;
+  ]) AS offsets(offset_ms)
+  WHERE offset_ms <= v_remainder_ms;
 
   RETURN v_cycle_index * 17 + v_tick_count;
 END;
@@ -86,5 +86,8 @@ $function$;
 
 CREATE INDEX IF NOT EXISTS market_rounds_asset_id_idx
   ON public.market_rounds (asset, id);
+
+CREATE INDEX IF NOT EXISTS market_round_movements_tick_round_idx
+  ON public.market_round_movements (animation_tick_index, round_id);
 
 COMMIT;
