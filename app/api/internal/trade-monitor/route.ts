@@ -333,7 +333,7 @@ export async function POST(request: NextRequest) {
     if (processedThisCall > 0) {
       await client.query(
         "UPDATE demo_trades SET simulated_result = $2, processed_movement_count = $3, last_processed_at = to_timestamp($4 / 1000.0), expiry_price = $5, expiry_digit = $6 WHERE id = $1 AND status = 'PENDING'",
-        [trade.id, sessionNet.toFixed(2), processedCount, nextTick - 1000, closePrice, closeDigit]
+        [trade.id, sessionNet.toFixed(2), processedCount, nextTick - 2000, closePrice, closeDigit]
       );
     }
     await client.query("COMMIT");
