@@ -40,30 +40,23 @@ DECLARE
   v_trade public.real_trades%ROWTYPE;
   v_round public.market_rounds%ROWTYPE;
   v_wallet public.real_funds_wallets%ROWTYPE;
+  v_digit SMALLINT;
+  v_exposure NUMERIC(18,2);
   v_reference TEXT;
 BEGIN
-  IF p_close_reason <> 'MANUAL_CASH_OUT' THEN
-    RAISE EXCEPTION 'Only manual session cash-out is supported here';
+  IF p_close_reason IS DISTINCT FROM 'MANUAL_CASH_OUT' THEN
+    RAISE EXCEPTION 'Only manual session cash-out is handled by this function';
   END IF;
 
   SELECT *
   INTO v_round
   FROM public.market_rounds
   WHERE id = p_exit_round_id
-    AND status = 'ACTIVE'
   FOR UPDATE;
 
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'Exit market round is not active';
+    RAISE EXCEPTION 'Cash-out market round was not found';
   END IF;
-
-  IF p_exit_movement_index IS NULL
-     OR p_exit_movement_index <> v_round.movement_count THEN
-    RAISE EXCEPTION 'Market movement changed; refresh and retry';
-  END IF;
-
-  -- Process any recorded movements before closing the session.
-  PERFORM public.aurevex_settle_due_real_trades(p_exit_round_id);
 
   SELECT *
   INTO v_trade
@@ -72,12 +65,43 @@ BEGIN
   FOR UPDATE;
 
   IF NOT FOUND OR v_trade.status <> 'OPEN' THEN
-    RAISE EXCEPTION 'Trade is no longer open';
+    RAISE EXCEPTION 'Trade is not open';
   END IF;
 
-  IF v_trade.asset <> v_round.asset THEN
-    RAISE EXCEPTION 'Exit round asset does not match trade';
+  IF v_round.asset <> v_trade.asset THEN
+    RAISE EXCEPTION 'Cash-out market does not match the trade asset';
   END IF;
+
+  IF p_exit_movement_index IS NULL
+     OR p_exit_movement_index < 1
+     OR p_exit_movement_index > v_round.movement_count THEN
+    RAISE EXCEPTION 'Cash-out movement is unavailable';
+  END IF;
+
+  IF v_trade.last_checked_round_id IS NOT NULL THEN
+    IF p_exit_round_id <> v_trade.last_checked_round_id
+       OR p_exit_movement_index <> v_trade.last_checked_movement_index THEN
+      RAISE EXCEPTION 'Cash-out must use the latest settled session movement';
+    END IF;
+  ELSIF p_exit_round_id <> v_trade.round_id
+     OR p_exit_movement_index <> v_trade.entry_movement_index THEN
+    RAISE EXCEPTION 'Trade has no recorded session movement after entry';
+  END IF;
+
+  SELECT digit
+  INTO v_digit
+  FROM public.market_round_movements
+  WHERE round_id = p_exit_round_id
+    AND movement_index = p_exit_movement_index;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Cash-out digit is unavailable';
+  END IF;
+
+  v_exposure := round(
+    v_trade.amount * COALESCE(v_trade.risk_multiplier, 1),
+    2
+  );
 
   SELECT *
   INTO v_wallet
@@ -87,76 +111,43 @@ BEGIN
     AND currency = v_trade.currency
   FOR UPDATE;
 
-  IF NOT FOUND
-     OR v_wallet.reserved_balance < v_trade.amount THEN
-    RAISE EXCEPTION 'Session stake reservation is invalid';
+  IF NOT FOUND OR v_wallet.reserved_balance < v_exposure THEN
+    RAISE EXCEPTION 'The current session stake reserve is invalid';
   END IF;
 
-  v_reference :=
-    'aurevex-session-cashout:' || v_trade.id::text;
-
-  -- Release the unused next-movement stake.
+  -- Completed movement P/L is already reflected in the wallet.
+  -- Cash Out releases only the unused stake reserved for the next movement.
   UPDATE public.real_funds_wallets
-  SET
-    reserved_balance = reserved_balance - v_trade.amount,
-    available_balance = available_balance + v_trade.amount,
-    updated_at = NOW()
+  SET available_balance = available_balance + v_exposure,
+      reserved_balance = reserved_balance - v_exposure,
+      updated_at = NOW()
   WHERE id = v_trade.wallet_id
     AND user_id = v_trade.user_id;
 
-  -- Record the release for audit and reconciliation.
-  INSERT INTO public.real_funds_transactions (
-    user_id,
-    wallet_id,
-    transaction_type,
-    status,
-    amount,
-    currency,
-    source_reference,
-    idempotency_key,
-    metadata
-  )
-  VALUES (
-    v_trade.user_id,
-    v_trade.wallet_id,
-    'TRADE_REFUND',
-    'SUCCEEDED',
-    v_trade.amount,
-    v_trade.currency,
-    v_reference,
-    v_reference,
-    jsonb_build_object(
-      'tradeId', v_trade.id,
-      'reason', 'MANUAL_CASH_OUT',
-      'type', 'UNUSED_SESSION_STAKE_RELEASE'
-    )
-  );
+  v_reference := 'aurevex-session-cashout:' || v_trade.id::text;
 
   UPDATE public.real_trades
-  SET
-    status = 'CASHED_OUT',
-    close_reason = 'MANUAL_CASH_OUT',
-    exit_round_id = COALESCE(last_checked_round_id, round_id),
-    exit_movement_index = COALESCE(
-      last_checked_movement_index,
-      entry_movement_index
-    ),
-    settlement_reference = v_reference,
-    settled_at = NOW(),
-    updated_at = NOW()
+  SET status = 'CASHED_OUT',
+      exit_round_id = p_exit_round_id,
+      exit_movement_index = p_exit_movement_index,
+      expiry_digit = v_digit,
+      close_reason = 'MANUAL_CASH_OUT',
+      settlement_reference = v_reference,
+      settled_at = NOW(),
+      updated_at = NOW()
   WHERE id = v_trade.id
     AND status = 'OPEN';
 
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'Session could not be closed';
+    RAISE EXCEPTION 'Trade could not be closed';
   END IF;
 
   RETURN QUERY
   SELECT
     v_trade.id,
     'CASHED_OUT'::TEXT,
-    v_trade.payout,
-    v_trade.profit;
+    0::NUMERIC,
+    COALESCE(v_trade.profit, 0);
 END;
 $function$;
 COMMIT;
