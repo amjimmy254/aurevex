@@ -22,7 +22,7 @@ BEGIN
 END;
 $constraint$;
 
-CREATE INDEX IF NOT EXISTS real_trade_settlements_latest_idx
-  ON public.real_trade_settlements (trade_id, settlement_index DESC);
+-- The real settlement ledger is created by the later, alphabetically ordered
+-- 20261206_real_trade_two_second_settlement_ledger.sql migration.
 
 COMMIT;
