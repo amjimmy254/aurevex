@@ -558,6 +558,19 @@ useEffect(() => {
   const [activeTab, setActiveTab] = useState("TRADE");
   const [menuOpen, setMenuOpen] = useState(false);
  const [accountMode, setAccountMode] = useState<"DEMO" | "REAL">("REAL");
+useEffect(() => {
+  let active = true;
+  fetch("/api/account-mode", { cache: "no-store" })
+    .then(async (response) => {
+      const data = await response.json();
+      if (active && response.ok && (data.mode === "REAL" || data.mode === "DEMO")) {
+        setAccountMode(data.mode);
+      }
+    })
+    .catch((error) => console.error("Account mode load failed:", error));
+  return () => { active = false; };
+}, []);
+
   const [theme, setTheme] = useState<"DARK" | "LIGHT">("DARK");
 
 useEffect(() => {
@@ -2210,7 +2223,21 @@ let path = `M ${points[0].x},${points[0].y}`;
           <div style={{ display: "flex", gap: "6px" }}>
             <div style={{ display: "flex", gap: "6px" }}>
   <button
-    onClick={() => setAccountMode("REAL")}
+    onClick={async () => {
+      try {
+        const response = await fetch("/api/account-mode", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode: "REAL" }),
+          cache: "no-store"
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not switch to REAL mode.");
+        setAccountMode("REAL");
+      } catch (error: any) {
+        setWalletError(error.message || "Could not switch to REAL mode.");
+      }
+    }}
     style={{
       padding: "8px 12px",
       borderRadius: "8px",
@@ -2248,6 +2275,20 @@ let path = `M ${points[0].x},${points[0].y}`;
       setWalletError(error.message || "Demo reset failed.");
       return;
     }
+  }
+
+  try {
+    const modeResponse = await fetch("/api/account-mode", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "DEMO" }),
+      cache: "no-store"
+    });
+    const modeData = await modeResponse.json();
+    if (!modeResponse.ok) throw new Error(modeData.error || "Could not switch to DEMO mode.");
+  } catch (error: any) {
+    setWalletError(error.message || "Could not switch to DEMO mode.");
+    return;
   }
 
   setAccountMode("DEMO");
