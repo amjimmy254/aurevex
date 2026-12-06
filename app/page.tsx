@@ -5921,6 +5921,91 @@ overscroll-behavior-x: none;
   }
   footer { margin: 0 !important; padding: 0 !important; }
 }
+
+/* ADAPTIVE PHONE LAYOUT: chart absorbs available space; controls sit directly above nav */
+@media (max-width: 600px) {
+  .aurevex {
+    height: 100dvh !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+
+  .topbar {
+    flex: 0 0 62px !important;
+  }
+
+  .dashboard,
+  .dashboard:has(.chart-card.trade-card) {
+    display: flex !important;
+    flex: 1 1 0 !important;
+    flex-direction: column !important;
+    min-height: 0 !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 6px calc(58px + env(safe-area-inset-bottom)) !important;
+    gap: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .chart-card.trade-card {
+    display: flex !important;
+    flex: 1 0 auto !important;
+    flex-direction: column !important;
+    min-height: 100% !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 5px !important;
+    overflow: visible !important;
+  }
+
+  .chart-content-scroll {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    flex-direction: column !important;
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    gap: 0 !important;
+  }
+
+  .chart {
+    flex: 1 1 180px !important;
+    width: 100% !important;
+    height: clamp(100px, 24dvh, 280px) !important;
+    min-height: 100px !important;
+    max-height: none !important;
+    margin: 2px 0 4px !important;
+  }
+
+  .chart-content-scroll > section {
+    flex: 0 0 auto !important;
+  }
+
+  .direction-grid {
+    flex: 0 0 auto !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+  }
+
+  .even-odd-grid {
+    margin-bottom: 0 !important;
+    gap: 6px !important;
+  }
+
+  .bottom-nav {
+    position: fixed !important;
+    z-index: 100 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+  }
+}
+
       `}
 </style>
     </main>
