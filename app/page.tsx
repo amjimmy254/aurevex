@@ -2637,6 +2637,24 @@ let path = `M ${points[0].x},${points[0].y}`;
       )}
 
       <div className="dashboard">
+        <div
+          role="note"
+          aria-label="Platform fee and referral notice"
+          style={{
+            gridColumn: "1 / -1",
+            padding: "7px 10px",
+            margin: "0 0 2px",
+            border: "1px solid #59417e",
+            borderRadius: 7,
+            background: "#111827",
+            color: "#c7b8e8",
+            fontSize: 10,
+            lineHeight: 1.5,
+            textAlign: "center"
+          }}
+        >
+          Proposed real-trade platform fee: 1% · Referral rewards: 10% of collected platform fees.
+        </div>
         {activeTab === "TRADE" && (
           <>
             <section className="chart-card trade-card">
