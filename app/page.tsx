@@ -2216,8 +2216,31 @@ useEffect(() => {
 
   const mode = accountMode;
   const tradeId = String(activeCashOutTrade.id);
-  void refreshLiveTradeQuote(mode, tradeId);
-}, [accountMode, activeCashOutTrade?.id, displayedPrice]);
+  let cancelled = false;
+  let refreshing = false;
+
+  const refreshQuote = async () => {
+    if (cancelled || refreshing) return;
+    refreshing = true;
+    try {
+      await refreshLiveTradeQuote(mode, tradeId);
+    } finally {
+      refreshing = false;
+    }
+  };
+
+  // Refresh more frequently than the one-second market movement clock,
+  // so each committed movement is reflected as soon as it is processed.
+  void refreshQuote();
+  const quoteInterval = setInterval(() => {
+    void refreshQuote();
+  }, 500);
+
+  return () => {
+    cancelled = true;
+    clearInterval(quoteInterval);
+  };
+}, [accountMode, activeCashOutTrade?.id]);
 
 const displayedPreviousPrice =
   accountMode === "REAL"
