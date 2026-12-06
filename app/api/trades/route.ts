@@ -7,7 +7,6 @@ import {
   getAssetDecimals,
   getMarketSeries,
   getSimulatedPrice,
-  getTradeCashOutQuote,
   MARKET_SYMBOLS
 } from "@/lib/market-data";
 export const runtime = "nodejs";
@@ -117,31 +116,10 @@ function getDemoCashOutQuote(
             : false;
       break;
   }
-  const elapsedSeconds =
-    (now - new Date(trade.created_at).getTime()) / 1000;
-  const remainingSeconds = Math.max(
-    0,
-    Number(trade.expiry_seconds) - elapsedSeconds
-  );
-  const quote = getTradeCashOutQuote({
-    stake,
-    contractType: trade.contract_type,
-    direction: prediction,
-    asset: trade.asset,
-    entryPrice: Number(trade.entry_price),
-    currentPrice,
-    winningNow,
-    entryDigit:
-      trade.contract_type === "OVER_UNDER"
-        ? (trade.selected_digit == null ? null : Number(trade.selected_digit))
-        : (trade.entry_digit == null ? null : Number(trade.entry_digit)),
-    currentDigit,
-    remainingSeconds,
-  });
-  const cashOutAmount =
-    remainingSeconds <= 0 || trade.contract_type === "EVEN_ODD"
-      ? calculateBinaryPayout(stake, winningNow)
-      : quote.cashOutAmount;
+  // Demo uses the same all-or-nothing binary payout as Real.
+  // There is no timed expiry: the trade remains open until manual cash-out
+  // or an AUTO/zero-balance close condition is reached.
+  const cashOutAmount = calculateBinaryPayout(stake, winningNow);
   const netResult = Number(
     (cashOutAmount - stake).toFixed(2)
   );
