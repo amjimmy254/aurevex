@@ -12,5 +12,5 @@ export async function getSelectedAccountMode(userId: string): Promise<AccountMod
   );
 
   const mode = result.rows[0]?.selected_mode;
-  return mode === "DEMO" ? "DEMO" : "REAL";
+  return mode === "REAL" ? "REAL" : "DEMO";
 }
