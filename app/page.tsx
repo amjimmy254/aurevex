@@ -2552,6 +2552,13 @@ let path = `M ${points[0].x},${points[0].y}`;
               <span>✦</span> AUREVEX AI
             </button>
 
+            <button onClick={() => {
+  setMenuOpen(false);
+  window.location.href = "/referrals";
+}}>
+              <span>↗</span> Refer & Earn
+            </button>
+
             {accountMode === "REAL" && (
               <button onClick={() => {
   setMenuOpen(false);
@@ -4102,6 +4109,13 @@ fontWeight="400"
           <span>◉</span>Wallet
         </button>
 
+        <button
+          className="nav-item"
+          onClick={() => { window.location.href = "/referrals"; }}
+        >
+          <span>↗</span>Refer
+        </button>
+
         {accountMode === "REAL" && (
           <button
             className={activeTab === "HISTORY" ? "nav-item active" : "nav-item"}
@@ -5015,7 +5029,7 @@ fontWeight="400"
   left: 0;
   right: 0;
   display: grid;
- grid-template-columns: repeat(5, minmax(0, 1fr));
+ grid-template-columns: repeat(6, minmax(0, 1fr));
   align-items: center;
   gap: 0;
   padding: 8px 5px calc(8px + env(safe-area-inset-bottom));
