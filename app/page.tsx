@@ -3006,7 +3006,7 @@ boxShadow: digit === highestDigit
                   </button>
                 ))}
               </div>
-              {(contract === "EVEN_ODD" || contract === "OVER_UNDER") && (
+              {activeCashOutTrade && (contract === "EVEN_ODD" || contract === "OVER_UNDER") && (
   <div
     style={{
       display: "flex",
@@ -3023,22 +3023,6 @@ boxShadow: digit === highestDigit
       boxSizing: "border-box"
     }}
   >
-  <div style={{
-  display: "flex",
-  alignItems: "center",
-  gap: "8px",
-  minWidth: 0,
-  fontSize: "11px",
-  fontWeight: 900
-}}>
-  <span style={{ color: "#34d9a3" }}>
-    {recentWins}W
-  </span>
-  <span style={{ color: "#fb668b" }}>
-    {recentLosses}L
-  </span>
-</div>
-
  <div
   style={{
     flexShrink: 0,
