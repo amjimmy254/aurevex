@@ -1,5 +1,19 @@
 BEGIN;
 
+-- Keep legacy movement-based sessions distinguishable from new 2-second
+-- sessions. Existing rows remain NULL and retain their legacy accounting.
+ALTER TABLE public.real_trades
+  ADD COLUMN IF NOT EXISTS settlement_interval_seconds SMALLINT,
+  ADD COLUMN IF NOT EXISTS processed_settlement_count BIGINT NOT NULL DEFAULT 0;
+
+ALTER TABLE public.real_trades
+  ADD CONSTRAINT real_trades_settlement_interval_check
+  CHECK (
+    settlement_interval_seconds IS NULL
+    OR settlement_interval_seconds = 2
+  );
+
+
 -- Audit ledger for trade-relative two-second genuine-trade settlements.
 -- This migration only creates the ledger; it does not alter existing
 -- wallet balances, trade records, payment settings, or settlement behavior.
