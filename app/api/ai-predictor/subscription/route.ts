@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUserId } from "@/lib/auth";
-import { getActivePredictorSubscription, AI_PREDICTOR_WEEKLY_PRICE_USD } from "@/lib/ai-predictor";
+import { getActivePredictorSubscription, AI_PREDICTOR_PLANS } from "@/lib/ai-predictor";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       active: Boolean(subscription),
       subscription: subscription ? { startsAt: subscription.starts_at, expiresAt: subscription.expires_at } : null,
-      weeklyPriceUsd: AI_PREDICTOR_WEEKLY_PRICE_USD,
+      weeklyPriceUsd: AI_PREDICTOR_PLANS.weekly.priceUsd,
+      monthlyPriceUsd: AI_PREDICTOR_PLANS.monthly.priceUsd,
       durationDays: 7
     }, { headers: { "Cache-Control": "no-store" } });
   } catch {
