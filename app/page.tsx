@@ -572,6 +572,7 @@ useEffect(() => {
 
   const [theme, setTheme] = useState<"DARK" | "LIGHT">("DARK");
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [tradeOutcomeNotice, setTradeOutcomeNotice] = useState<{ outcome: "WIN" | "LOSS"; message: string } | null>(null);
   const previousTradeStatusesRef = useRef<Map<string, string>>(new Map());
   const tradeAudioContextRef = useRef<AudioContext | null>(null);
 
@@ -636,19 +637,53 @@ useEffect(() => {
 
   useEffect(() => {
     const currentTrades = [
-      ...trades.map((trade: any) => ({ ...trade, soundKey: `DEMO:${trade.id}` })),
-      ...realTrades.map((trade: any) => ({ ...trade, soundKey: `REAL:${trade.id}` }))
+      ...trades.map((trade: any) => ({ ...trade, soundKey: `DEMO:${trade.id}`, outcomeValue: Number(trade.simulated_result ?? 0) })),
+      ...realTrades.map((trade: any) => ({ ...trade, soundKey: `REAL:${trade.id}`, outcomeValue: Number(trade.profit ?? 0) }))
     ];
     const previous = previousTradeStatusesRef.current;
+    const completedOutcomes: Array<"WIN" | "LOSS"> = [];
+
     for (const trade of currentTrades) {
       const status = String(trade.status || "").toUpperCase();
       const oldStatus = previous.get(trade.soundKey);
-      if ((oldStatus === "PENDING" || oldStatus === "OPEN") && status === "WON") {
-        playTradeOutcomeSound("WIN");
-      } else if ((oldStatus === "PENDING" || oldStatus === "OPEN") && status === "LOST") {
-        playTradeOutcomeSound("LOSS");
+      const transitionedToClosed =
+        (oldStatus === "PENDING" || oldStatus === "OPEN") &&
+        !["PENDING", "OPEN"].includes(status);
+
+      if (transitionedToClosed) {
+        const outcome =
+          status === "WON" || (status === "CASHED_OUT" && trade.outcomeValue > 0)
+            ? "WIN"
+            : status === "LOST" || (status === "CASHED_OUT" && trade.outcomeValue < 0)
+              ? "LOSS"
+              : null;
+
+        if (outcome) {
+          completedOutcomes.push(outcome);
+          playTradeOutcomeSound(outcome);
+        }
       }
       previous.set(trade.soundKey, status);
+    }
+
+    if (completedOutcomes.length > 0) {
+      const wins = currentTrades.filter((trade: any) => {
+        const status = String(trade.status || "").toUpperCase();
+        return status === "WON" || (status === "CASHED_OUT" && trade.outcomeValue > 0);
+      }).length;
+      const losses = currentTrades.filter((trade: any) => {
+        const status = String(trade.status || "").toUpperCase();
+        return status === "LOST" || (status === "CASHED_OUT" && trade.outcomeValue < 0);
+      }).length;
+      const decided = wins + losses;
+      const winRate = decided ? (wins / decided) * 100 : 0;
+      const lossRate = decided ? (losses / decided) * 100 : 0;
+      const latest = completedOutcomes[completedOutcomes.length - 1];
+
+      setTradeOutcomeNotice({
+        outcome: latest,
+        message: `Trade ${latest === "WIN" ? "won" : "lost"} · Wins: ${wins} · Losses: ${losses} · Win rate: ${winRate.toFixed(1)}% · Loss rate: ${lossRate.toFixed(1)}%`
+      });
     }
   }, [trades, realTrades, soundEnabled]);
 
@@ -2013,8 +2048,12 @@ const analysisLosses = analysisTrades.filter((trade: any) => trade.analysisProfi
 const analysisFlat = analysisTrades.length - analysisWins - analysisLosses;
 const analysisNet = analysisTrades.reduce((sum: number, trade: any) => sum + trade.analysisProfitUSD, 0);
 const analysisStaked = analysisTrades.reduce((sum: number, trade: any) => sum + trade.analysisStakeUSD, 0);
-const analysisWinRate = analysisTrades.length > 0
-  ? (analysisWins / analysisTrades.length) * 100
+const analysisDecided = analysisWins + analysisLosses;
+const analysisWinRate = analysisDecided > 0
+  ? (analysisWins / analysisDecided) * 100
+  : 0;
+const analysisLossRate = analysisDecided > 0
+  ? (analysisLosses / analysisDecided) * 100
   : 0;
 const analysisBest = analysisTrades.reduce((best: any, trade: any) =>
   !best || trade.analysisProfitUSD > best.analysisProfitUSD ? trade : best, null);
@@ -2530,10 +2569,38 @@ let path = `M ${points[0].x},${points[0].y}`;
         <div className="error-banner">{walletError}</div>
       )}
 
+      {tradeOutcomeNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            margin: "10px 12px",
+            padding: "12px 14px",
+            borderRadius: 10,
+            border: `1px solid ${tradeOutcomeNotice.outcome === "WIN" ? "#20c997" : "#ef6464"}`,
+            background: tradeOutcomeNotice.outcome === "WIN" ? "rgba(32,201,151,.12)" : "rgba(239,100,100,.12)",
+            color: "var(--foreground, #fff)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 10
+          }}
+        >
+          <strong style={{ fontSize: 12 }}>{tradeOutcomeNotice.message}</strong>
+          <button type="button" aria-label="Dismiss trade notification" onClick={() => setTradeOutcomeNotice(null)} style={{ background: "transparent", border: 0, color: "inherit", cursor: "pointer", fontSize: 18 }}>×</button>
+        </div>
+      )}
+
       <div className="dashboard">
         {activeTab === "TRADE" && (
           <>
             <section className="chart-card trade-card">
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 8, marginBottom: 12 }}>
+                <div className="stat-card"><small>WINS</small><h2>{analysisWins}</h2></div>
+                <div className="stat-card"><small>LOSSES</small><h2>{analysisLosses}</h2></div>
+                <div className="stat-card"><small>WIN RATE</small><h2>{analysisWinRate.toFixed(1)}%</h2></div>
+                <div className="stat-card"><small>LOSS RATE</small><h2>{analysisLossRate.toFixed(1)}%</h2></div>
+              </div>
               <div className="chart-content-scroll">
               <div
   style={{
