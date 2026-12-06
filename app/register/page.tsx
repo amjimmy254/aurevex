@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -10,6 +10,12 @@ export default function RegisterPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [referralCode, setReferralCode] = useState("");
+
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("ref");
+    if (code) setReferralCode(code.trim().toUpperCase());
+  }, []);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -22,7 +28,7 @@ export default function RegisterPage() {
       const response = await fetch("/api/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password })
+        body: JSON.stringify({ name, email, password, referralCode })
       });
 
       const data = await response.json();
@@ -73,6 +79,12 @@ export default function RegisterPage() {
         </h2>
 
        
+
+        {referralCode && (
+          <p style={{ color: "#f3d18b", fontSize: 13, textAlign: "center" }}>
+            Referred by AUREVEX member · {referralCode}
+          </p>
+        )}
 
         <label>Full name</label>
         <input
