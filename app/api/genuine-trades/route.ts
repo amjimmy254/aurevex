@@ -255,7 +255,7 @@ if (trade.status === "OPEN") {
     return error("No active market movement is available. Retry shortly.", 409);
   }
 
-  // Process every newly recorded one-second movement before closing the session.
+  // Process every due two-second settlement before closing the session.
   await client.query(
     "SELECT public.aurevex_settle_due_real_trades($1::uuid)",
     [activeRound.id]
@@ -284,6 +284,33 @@ if (refreshedTrade.status !== "OPEN") {
     payoutUSD: Number((Number(refreshedTrade.payout ?? 0) * Number(refreshedTrade.usd_per_kes ?? 0)).toFixed(2)),
     netProfitKES: Number(refreshedTrade.profit ?? 0)
   });
+}
+
+// Do not cash out across an interval whose fair market movement has
+// not yet been recorded. Otherwise a delayed market worker could skip it.
+const pendingResult = await client.query(
+  `SELECT
+     floor(extract(epoch FROM (clock_timestamp() - created_at)) / 2)::BIGINT
+       AS due_settlement_count,
+     COALESCE(processed_movement_count, 0)::BIGINT
+       AS processed_settlement_count
+   FROM public.real_trades
+   WHERE id = $1
+     AND user_id = $2
+   FOR UPDATE`,
+  [tradeId, userId]
+);
+const pending = pendingResult.rows[0];
+if (
+  pending &&
+  Number(pending.processed_settlement_count) <
+    Number(pending.due_settlement_count)
+) {
+  await client.query("ROLLBACK");
+  return error(
+    "The latest two-second market result is still being recorded. Retry Cash Out shortly.",
+    409
+  );
 }
 
 // The close function requires the current active round snapshot. It
