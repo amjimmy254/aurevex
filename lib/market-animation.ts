@@ -190,3 +190,24 @@ export function getDueTradeSettlementCount(
     Math.floor((currentMs - entryMs) / (intervalSeconds * 1000))
   );
 }
+
+export function getTradeSettlementAnimationTickIndex(
+  epochStartedAt: Date | string,
+  entryTime: Date | string,
+  settlementNumber: number,
+  intervalSeconds = 2
+): number {
+  const boundary = getTradeSettlementBoundary(
+    entryTime,
+    settlementNumber,
+    intervalSeconds
+  );
+  const entryTick = getAnimationTickCount(epochStartedAt, entryTime);
+  const settlementTick = getAnimationTickCount(epochStartedAt, boundary);
+
+  if (settlementTick <= entryTick) {
+    throw new Error("No market movement is available after trade entry for this settlement.");
+  }
+
+  return settlementTick;
+}
