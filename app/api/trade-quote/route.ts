@@ -3,9 +3,9 @@ import { getAuthenticatedUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   getAssetDecimals,
-  getSimulatedPrice,
-  getTradeCashOutQuote
+  getSimulatedPrice
 } from "@/lib/market-data";
+import { calculateBinaryPayout } from "@/lib/binary-trading";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -279,35 +279,16 @@ if (!Number.isFinite(stake) || stake <= 0) {
         throw new Error("Unsupported trade type.");
     }
 
-   const elapsedSeconds =
-  (now - new Date(trade.created_at).getTime()) / 1000;
-
-const remainingSeconds = Math.max(
-  0,
-  Number(trade.expiry_seconds) - elapsedSeconds
-);
-
-const quote = getTradeCashOutQuote({
-  stake,
-  contractType: trade.contract_type,
-  direction: prediction,
-  asset: trade.asset,
-  entryPrice,
-  currentPrice,
-  winningNow,
-  entryDigit,
-  currentDigit,
-  remainingSeconds,
-});
-
-const netResult = quote.netResult;
+   // Binary cash-out quote: winning digit returns 1.95x exposure;
+    // losing digit returns zero. Demo trades have no timed expiry.
+    const cashOutAmount = calculateBinaryPayout(stake, winningNow);
+    const netResult = Number((cashOutAmount - stake).toFixed(2));
     return NextResponse.json(
      {
   tradeId: trade.id,
-  cashOutAmount: quote.cashOutAmount,
+  cashOutAmount,
   netResult,
   currentDigit,
-  remainingSeconds,
   winningNow,
   simulationOnly: mode === "REAL"
 },
