@@ -132,13 +132,25 @@ export async function POST(request: NextRequest) {
 
     const monitorSecret = process.env.AUREVEX_TRADE_MONITOR_SECRET || process.env.AUREVEX_RAILWAY_MONITOR_SECRET;
     if (!monitorSecret) return error("Demo trade monitoring is not configured. Cash Out is temporarily unavailable.", 503);
-    const monitorResponse = await fetch(new URL("/api/internal/trade-monitor", request.nextUrl.origin), {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + monitorSecret },
-      body: JSON.stringify({ tradeId, mode: "DEMO" }),
-      cache: "no-store"
-    });
-    if (!monitorResponse.ok) return error("Trade movements are still updating. Please retry Cash Out.", 503);
+    let monitorCaughtUp = false;
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      const monitorResponse = await fetch(new URL("/api/internal/trade-monitor", request.nextUrl.origin), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + monitorSecret },
+        body: JSON.stringify({ tradeId, mode: "DEMO" }),
+        cache: "no-store"
+      });
+      const monitorPayload = await monitorResponse.json().catch(() => ({}));
+      if (!monitorResponse.ok) return error("Trade movements are still updating. Please retry Cash Out.", 503);
+      if (monitorPayload.active === false) {
+        return error("This trade has already closed: " + String(monitorPayload.status || "CLOSED") + ".", 409);
+      }
+      if (monitorPayload.catchingUp !== true) {
+        monitorCaughtUp = true;
+        break;
+      }
+    }
+    if (!monitorCaughtUp) return error("Trade is catching up with earlier movements. Please retry Cash Out.", 503);
 
     const client = await db.connect();
 
