@@ -19,6 +19,7 @@ export default function PredictorPage() {
   const [message, setMessage] = useState("");
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [realMode, setRealMode] = useState(false);
+  const [stkTestBusy, setStkTestBusy] = useState(false);
 
   async function loadSubscription() {
     const response = await fetch("/api/ai-predictor/subscription?mode=REAL", { cache: "no-store" });
@@ -42,6 +43,25 @@ export default function PredictorPage() {
       }
     } finally {
       if (!silent) setLoading(false);
+    }
+  }
+
+
+  async function sendStkTest() {
+    setStkTestBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/ai-predictor/stk-test", {
+        method: "POST",
+        cache: "no-store",
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "STK test request failed.");
+      setMessage(data.message || "STK test request accepted.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "STK test request failed.");
+    } finally {
+      setStkTestBusy(false);
     }
   }
 
@@ -93,6 +113,11 @@ export default function PredictorPage() {
         {!subscription?.active ? (
           <section style={{ background: "#111a27", border: "1px solid #263448", borderRadius: 16, padding: 22 }}>
             <h2 style={{ marginTop: 0 }}>Unlock AI Predictor</h2>
+            <div style={{ background: "#080f19", border: "1px solid #34445a", borderRadius: 10, padding: 14, margin: "14px 0" }}>
+              <strong>One-time M-Pesa delivery test</strong>
+              <p style={{ color: "#aab6c5", margin: "8px 0" }}>Sends a KES 1 STK prompt to 0712654194 only. It does not buy a subscription. Do not enter your M-Pesa PIN; cancel or ignore the prompt.</p>
+              <button type="button" disabled={stkTestBusy} onClick={sendStkTest} style={{ width: "100%", padding: 12, border: 0, borderRadius: 9, background: "#e8b85c", color: "#171006", fontWeight: 800, opacity: stkTestBusy ? .6 : 1 }}>{stkTestBusy ? "Sending test prompt…" : "Send KES 1 test prompt"}</button>
+            </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 10, margin: "16px 0" }}><button type="button" onClick={() => setPlan("weekly")} style={{ padding: 14, borderRadius: 10, border: plan === "weekly" ? "2px solid #32c98b" : "1px solid #34445a", background: plan === "weekly" ? "#10291f" : "#080f19", color: "white", textAlign: "left" }}><strong style={{ display: "block", fontSize: 24 }}>$10</strong><span>7 days · Weekly</span></button><button type="button" onClick={() => setPlan("monthly")} style={{ padding: 14, borderRadius: 10, border: plan === "monthly" ? "2px solid #32c98b" : "1px solid #34445a", background: plan === "monthly" ? "#10291f" : "#080f19", color: "white", textAlign: "left" }}><strong style={{ display: "block", fontSize: 24 }}>$30</strong><span>30 days · Monthly</span></button></div>
             <p style={{ color: "#aab6c5" }}>Pay with M-Pesa. Access starts only after PalPluss verifies payment.</p>
             <label htmlFor="predictor-phone" style={{ display: "block", margin: "16px 0 6px" }}>M-Pesa phone number</label>
