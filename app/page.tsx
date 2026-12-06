@@ -2949,7 +2949,6 @@ fontWeight="400"
  {digitStats.map(({
   digit,
   count,
-  actualPercentage,
   balancedPercentage
 }) => (
     <div
@@ -2973,7 +2972,8 @@ fontWeight="400"
             : outcomeDigitHighlight?.digit === digit
               ? outcomeDigitHighlight.outcome === "WIN" ? "#00ff66" : "#ff1744"
               : `conic-gradient(${digit === highestDigit ? "#22c55e" : digit === lowestDigit ? "#ef4444" : digit % 2 === 0 ? "#a78bfa" : "#38bdf8"} ${balancedPercentage}%, rgba(148,163,184,.18) 0)`,
-         boxShadow: "none",\n          overflow: "hidden"
+         boxShadow: "none",
+          overflow: "hidden"
         }}
       >
         <div
