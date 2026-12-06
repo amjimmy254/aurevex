@@ -573,6 +573,7 @@ useEffect(() => {
   const [theme, setTheme] = useState<"DARK" | "LIGHT">("DARK");
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [tradeOutcomeNotice, setTradeOutcomeNotice] = useState<{ outcome: "WIN" | "LOSS"; message: string } | null>(null);
+  const [outcomeDigitHighlight, setOutcomeDigitHighlight] = useState<{ digit: number; outcome: "WIN" | "LOSS" } | null>(null);
   const previousTradeStatusesRef = useRef<Map<string, string>>(new Map());
   const tradeAudioContextRef = useRef<AudioContext | null>(null);
 
@@ -642,6 +643,7 @@ useEffect(() => {
     ];
     const previous = previousTradeStatusesRef.current;
     const completedOutcomes: Array<"WIN" | "LOSS"> = [];
+    const completedDigitOutcomes: Array<{ digit: number; outcome: "WIN" | "LOSS" }> = [];
 
     for (const trade of currentTrades) {
       const status = String(trade.status || "").toUpperCase();
@@ -660,6 +662,10 @@ useEffect(() => {
 
         if (outcome) {
           completedOutcomes.push(outcome);
+          const expiryDigit = Number(trade.expiry_digit);
+          if (trade.expiry_digit !== null && trade.expiry_digit !== undefined && Number.isInteger(expiryDigit) && expiryDigit >= 0 && expiryDigit <= 9) {
+            completedDigitOutcomes.push({ digit: expiryDigit, outcome });
+          }
           playTradeOutcomeSound(outcome);
         }
       }
@@ -679,6 +685,8 @@ useEffect(() => {
       const winRate = decided ? (wins / decided) * 100 : 0;
       const lossRate = decided ? (losses / decided) * 100 : 0;
       const latest = completedOutcomes[completedOutcomes.length - 1];
+      const latestDigitOutcome = completedDigitOutcomes[completedDigitOutcomes.length - 1];
+      if (latestDigitOutcome) setOutcomeDigitHighlight(latestDigitOutcome);
 
       setTradeOutcomeNotice({
         outcome: latest,
@@ -692,6 +700,12 @@ useEffect(() => {
     const timeout = window.setTimeout(() => setTradeOutcomeNotice(null), 6000);
     return () => window.clearTimeout(timeout);
   }, [tradeOutcomeNotice]);
+
+  useEffect(() => {
+    if (!outcomeDigitHighlight) return;
+    const timeout = window.setTimeout(() => setOutcomeDigitHighlight(null), 3000);
+    return () => window.clearTimeout(timeout);
+  }, [outcomeDigitHighlight]);
 
 useEffect(() => {
   async function loadTheme() {
@@ -2919,11 +2933,15 @@ fontWeight="400"
           padding: "2px",
           margin: "0 auto 5px",
          background: `conic-gradient(${digit === highestDigit ? "#22c55e" : digit === lowestDigit ? "#ef4444" : digit % 2 === 0 ? "#a78bfa" : "#38bdf8"} ${balancedPercentage}%, rgba(148,163,184,.18) 0)`,
-boxShadow: digit === highestDigit
-  ? "0 0 8px rgba(34,197,94,.9), 0 0 18px rgba(34,197,94,.75), 0 0 30px rgba(34,197,94,.5)"
-  : digit === lowestDigit
-    ? "0 0 8px rgba(239,68,68,.9), 0 0 18px rgba(239,68,68,.75), 0 0 30px rgba(239,68,68,.5)"
-    : "none"
+boxShadow: outcomeDigitHighlight?.digit === digit
+  ? outcomeDigitHighlight.outcome === "WIN"
+    ? "0 0 10px 4px rgba(34,197,94,1), 0 0 24px 9px rgba(34,197,94,.85), 0 0 42px 14px rgba(34,197,94,.55)"
+    : "0 0 10px 4px rgba(239,68,68,1), 0 0 24px 9px rgba(239,68,68,.85), 0 0 42px 14px rgba(239,68,68,.55)"
+  : digit === highestDigit
+    ? "0 0 8px rgba(34,197,94,.9), 0 0 18px rgba(34,197,94,.75), 0 0 30px rgba(34,197,94,.5)"
+    : digit === lowestDigit
+      ? "0 0 8px rgba(239,68,68,.9), 0 0 18px rgba(239,68,68,.75), 0 0 30px rgba(239,68,68,.5)"
+      : "none"
         }}
       >
         <div
@@ -2931,7 +2949,12 @@ boxShadow: digit === highestDigit
     width: "100%",
     height: "100%",
     borderRadius: "50%",
-    background: "#0f172a",
+    background: outcomeDigitHighlight?.digit === digit
+      ? outcomeDigitHighlight.outcome === "WIN"
+        ? "rgba(20, 120, 65, .96)"
+        : "rgba(150, 35, 50, .96)"
+      : "#0f172a",
+    transition: "background 180ms ease, box-shadow 180ms ease",
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
