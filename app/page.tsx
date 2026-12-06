@@ -3006,7 +3006,7 @@ boxShadow: digit === highestDigit
                   </button>
                 ))}
               </div>
-              {activeCashOutTrade && (contract === "EVEN_ODD" || contract === "OVER_UNDER") && (
+              {activeCashOutTrade && (
   <div
     style={{
       display: "flex",
