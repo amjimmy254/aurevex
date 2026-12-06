@@ -245,7 +245,7 @@ if (!trade) {
 
 if (trade.status === "OPEN") {
   const roundResult = await client.query(
-    "SELECT id, movement_count FROM public.market_rounds WHERE asset = $1 AND status = 'ACTIVE' ORDER BY starts_at DESC LIMIT 1",
+    "SELECT id, movement_count FROM public.market_rounds WHERE asset = $1 AND status = 'ACTIVE' ORDER BY starts_at DESC LIMIT 1 FOR UPDATE",
     [trade.asset]
   );
   const activeRound = roundResult.rows[0];
