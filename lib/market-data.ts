@@ -31,16 +31,17 @@ const ASSET_CONFIG: Record<
   "ETH/USD": { base: 3500, volatility: 32, decimals: 2, seed: 53 },
   "GOLD/USD": { base: 2350, volatility: 8, decimals: 2, seed: 67 },
 
-  "Volatility 10 Index": { base: 1000, volatility: 2, decimals: 2, seed: 71 },
-  "Volatility 15 (1s) Index": { base: 1000, volatility: 3, decimals: 2, seed: 73 },
-  "Volatility 25 (1s) Index": { base: 1000, volatility: 5, decimals: 2, seed: 79 },
-  "Volatility 25 Index": { base: 1000, volatility: 4, decimals: 2, seed: 83 },
-  "Volatility 30 (1s) Index": { base: 1000, volatility: 6, decimals: 2, seed: 89 },
+  // All volatility indices share the same baseline. Their activity level rotates over time.
+  "Volatility 10 Index": { base: 1000, volatility: 8, decimals: 2, seed: 71 },
+  "Volatility 15 (1s) Index": { base: 1000, volatility: 8, decimals: 2, seed: 73 },
+  "Volatility 25 (1s) Index": { base: 1000, volatility: 8, decimals: 2, seed: 79 },
+  "Volatility 25 Index": { base: 1000, volatility: 8, decimals: 2, seed: 83 },
+  "Volatility 30 (1s) Index": { base: 1000, volatility: 8, decimals: 2, seed: 89 },
   "Volatility 50 (1s) Index": { base: 1000, volatility: 8, decimals: 2, seed: 97 },
-  "Volatility 50 Index": { base: 1000, volatility: 7, decimals: 2, seed: 101 },
-  "Volatility 75 (1s) Index": { base: 1000, volatility: 12, decimals: 2, seed: 103 },
-  "Volatility 75 Index": { base: 1000, volatility: 10, decimals: 2, seed: 107 },
-  "Volatility 90 (1s) Index": { base: 1000, volatility: 15, decimals: 2, seed: 109 },
+  "Volatility 50 Index": { base: 1000, volatility: 8, decimals: 2, seed: 101 },
+  "Volatility 75 (1s) Index": { base: 1000, volatility: 8, decimals: 2, seed: 103 },
+  "Volatility 75 Index": { base: 1000, volatility: 8, decimals: 2, seed: 107 },
+  "Volatility 90 (1s) Index": { base: 1000, volatility: 8, decimals: 2, seed: 109 },
 };
 export function getAssetVolatility(asset: string): number {
   const config = ASSET_CONFIG[asset];
@@ -194,7 +195,18 @@ function getPriceAnchor(
   const randomValue = digest.readUInt32BE(0) / 0xffffffff;
   const movement = (randomValue * 2 - 1) * 0.8;
 
-  return config.base + config.volatility * movement;
+  // Rotate each volatility index through quieter and more active periods.
+  // Every index has the same possible range; its seed offsets the cycle phase.
+  const isVolatilityIndex = asset.startsWith("Volatility ");
+  const cycleSeconds = 300;
+  const phase = (config.seed * 2.399963229728653) % (Math.PI * 2);
+  const activity = isVolatilityIndex
+    ? 0.35 + 1.3 * (0.5 + 0.5 * Math.sin(
+        (anchorIndex / cycleSeconds) * Math.PI * 2 + phase
+      ))
+    : 1;
+
+  return config.base + config.volatility * activity * movement;
 }
 
 export function getSimulatedPrice(
