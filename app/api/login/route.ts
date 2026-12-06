@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const result = await db.query(
-      `SELECT id, email, display_name, password_hash, session_version
+      `SELECT id, email, display_name, password_hash, session_version, role
        FROM app_users
        WHERE email = $1
        LIMIT 1`,
@@ -82,7 +82,8 @@ export async function POST(request: NextRequest) {
       user: {
         id: user.id,
         name: user.display_name,
-        email: user.email
+        email: user.email,
+        role: user.role
       }
     });
 
