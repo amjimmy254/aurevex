@@ -1,0 +1,21 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getAuthenticatedUserId } from "@/lib/auth";
+import { getActivePredictorSubscription, AI_PREDICTOR_WEEKLY_PRICE_USD } from "@/lib/ai-predictor";
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(request: NextRequest) {
+  const userId = await getAuthenticatedUserId(request);
+  if (!userId) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
+  try {
+    const subscription = await getActivePredictorSubscription(userId);
+    return NextResponse.json({
+      active: Boolean(subscription),
+      subscription: subscription ? { startsAt: subscription.starts_at, expiresAt: subscription.expires_at } : null,
+      weeklyPriceUsd: AI_PREDICTOR_WEEKLY_PRICE_USD,
+      durationDays: 7
+    }, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return NextResponse.json({ error: "Could not load Predictor subscription." }, { status: 500 });
+  }
+}
