@@ -5,7 +5,6 @@ import {
   getAssetDecimals,
   getSimulatedPrice
 } from "@/lib/market-data";
-import { calculateBinaryExposure } from "@/lib/binary-trading";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -94,27 +93,21 @@ const movementResult = await db.query(
        )
        OR r.starts_at > entry_round.starts_at
      )
-   ORDER BY r.starts_at ASC, m.movement_index ASC`,
+   ORDER BY r.starts_at DESC, m.movement_index DESC
+   LIMIT 1`,
   [trade.round_id, Number(trade.entry_movement_index)]
 );
 
-const movements = movementResult.rows;
+const latestMovement = movementResult.rows[0];
 
-if (movements.length === 0) {
+if (!latestMovement) {
   return NextResponse.json(
     { error: "No market movements are available for this trade." },
     { status: 409 }
   );
 }
 
-const latestMovement = movements[movements.length - 1];
 const currentDigit = Number(latestMovement.digit);
-
-const movementUpdates = movements.map((movement: any) => ({
-  roundId: movement.round_id,
-  movementIndex: Number(movement.movement_index),
-  digit: Number(movement.digit)
-}));
       const selectedDigit = Number(trade.selected_digit);
       const prediction =
         trade.contract_prediction || trade.direction;
@@ -158,7 +151,6 @@ const movementUpdates = movements.map((movement: any) => ({
       }
 
       const sessionNetProfitUSD = Number(trade.session_net_profit_usd ?? 0);
-      const cashOutUSD = 0;
 
       return NextResponse.json(
        {
@@ -168,7 +160,6 @@ const movementUpdates = movements.map((movement: any) => ({
   processedMovementCount: Number(trade.processed_movement_count ?? 0),
   currentDigit,
   winningNow,
-  movementUpdates,
   latestMovementIndex: Number(latestMovement.movement_index),
   simulationOnly: false,
 quoteType: "INDICATIVE"
