@@ -571,6 +571,66 @@ useEffect(() => {
 }, []);
 
   const [theme, setTheme] = useState<"DARK" | "LIGHT">("DARK");
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const previousTradeStatusesRef = useRef<Map<string, string>>(new Map());
+
+  useEffect(() => {
+    try {
+      setSoundEnabled(localStorage.getItem("aurevex-sound-enabled") === "true");
+    } catch {}
+  }, []);
+
+  function playTradeOutcomeSound(outcome: "WIN" | "LOSS") {
+    if (!soundEnabled || typeof window === "undefined") return;
+    try {
+      const AudioContextClass =
+        window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioContextClass) return;
+      const context = new AudioContextClass();
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      const now = context.currentTime;
+      if (outcome === "WIN") {
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(660, now);
+        oscillator.frequency.setValueAtTime(880, now + 0.13);
+        oscillator.frequency.setValueAtTime(1046, now + 0.26);
+      } else {
+        oscillator.type = "triangle";
+        oscillator.frequency.setValueAtTime(440, now);
+        oscillator.frequency.setValueAtTime(330, now + 0.16);
+        oscillator.frequency.setValueAtTime(220, now + 0.32);
+      }
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.16, now + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
+      oscillator.start(now);
+      oscillator.stop(now + 0.5);
+      oscillator.onended = () => void context.close();
+    } catch (error) {
+      console.warn("Trade outcome sound unavailable:", error);
+    }
+  }
+
+  useEffect(() => {
+    const currentTrades = [
+      ...trades.map((trade: any) => ({ ...trade, soundKey: `DEMO:${trade.id}` })),
+      ...realTrades.map((trade: any) => ({ ...trade, soundKey: `REAL:${trade.id}` }))
+    ];
+    const previous = previousTradeStatusesRef.current;
+    for (const trade of currentTrades) {
+      const status = String(trade.status || "").toUpperCase();
+      const oldStatus = previous.get(trade.soundKey);
+      if ((oldStatus === "PENDING" || oldStatus === "OPEN") && status === "WON") {
+        playTradeOutcomeSound("WIN");
+      } else if ((oldStatus === "PENDING" || oldStatus === "OPEN") && status === "LOST") {
+        playTradeOutcomeSound("LOSS");
+      }
+      previous.set(trade.soundKey, status);
+    }
+  }, [trades, realTrades, soundEnabled]);
 
 useEffect(() => {
   async function loadTheme() {
@@ -2208,13 +2268,56 @@ let path = `M ${points[0].x},${points[0].y}`;
           ☰
         </button>
 
-        <button
-          className="brand brand-button"
-          onClick={() => goTo("TRADE")}
-        >
-          <span className="brand-icon">A</span>
-          <span>AUREVEX</span>
-        </button>
+        <div className="brand-controls">
+          <button
+            className="brand brand-button"
+            onClick={() => goTo("TRADE")}
+          >
+            <span className="brand-icon">A</span>
+            <span>AUREVEX</span>
+          </button>
+          <div className="header-preferences" aria-label="Display and sound settings">
+            <button
+              type="button"
+              className={`header-preference-toggle ${theme === "LIGHT" ? "active" : ""}`}
+              aria-label={theme === "DARK" ? "Switch to light theme" : "Switch to dark theme"}
+              title={theme === "DARK" ? "Switch to light theme" : "Switch to dark theme"}
+              onClick={async () => {
+                const nextTheme = theme === "DARK" ? "LIGHT" : "DARK";
+                setTheme(nextTheme);
+                try {
+                  const response = await fetch("/api/theme", {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ theme: nextTheme })
+                  });
+                  if (!response.ok) throw new Error("Theme preference could not be saved.");
+                } catch (error) {
+                  console.error("Theme save error:", error);
+                }
+              }}
+            >
+              <span>{theme === "DARK" ? "☀" : "☾"}</span>
+              <small>{theme === "DARK" ? "LIGHT" : "DARK"}</small>
+            </button>
+            <button
+              type="button"
+              className={`header-preference-toggle sound-toggle ${soundEnabled ? "active" : ""}`}
+              aria-label={soundEnabled ? "Turn trade sounds off" : "Turn trade sounds on"}
+              title={soundEnabled ? "Trade sounds on" : "Trade sounds off"}
+              onClick={() => {
+                const nextEnabled = !soundEnabled;
+                setSoundEnabled(nextEnabled);
+                try {
+                  localStorage.setItem("aurevex-sound-enabled", String(nextEnabled));
+                } catch {}
+              }}
+            >
+              <span>{soundEnabled ? "♫" : "♪"}</span>
+              <small>SOUND {soundEnabled ? "ON" : "OFF"}</small>
+            </button>
+          </div>
+        </div>
 
         <div className="header-actions">
           <button
