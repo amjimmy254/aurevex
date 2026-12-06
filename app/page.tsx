@@ -2941,11 +2941,11 @@ fontWeight="400"
           borderRadius: "50%",
           padding: "2px",
           margin: "0 auto 5px",
-         background: liveDigitGlowColor !== null && rightSideIndicatorDigit === digit
-            ? liveDigitGlowColor
-            : outcomeDigitHighlight?.digit === digit
-              ? outcomeDigitHighlight.outcome === "WIN" ? "#00ff66" : "#ff1744"
-              : `conic-gradient(${digit === highestDigit ? "#22c55e" : digit === lowestDigit ? "#ef4444" : digit % 2 === 0 ? "#a78bfa" : "#38bdf8"} ${balancedPercentage}%, rgba(148,163,184,.18) 0)`,
+         background: digit === highestDigit
+            ? "#22c55e"
+            : digit === lowestDigit
+              ? "#ef4444"
+              : "rgba(148,163,184,.18)",
          boxShadow: "none",
           overflow: "hidden"
         }}
