@@ -243,12 +243,13 @@ if (!trade) {
   return error("Genuine trade was not found.", 404);
 }
 
+let activeRound: { id: string; movement_count: number | string } | null = null;
 if (trade.status === "OPEN") {
   const roundResult = await client.query(
     "SELECT id, movement_count FROM public.market_rounds WHERE asset = $1 AND status = 'ACTIVE' ORDER BY starts_at DESC LIMIT 1 FOR UPDATE",
     [trade.asset]
   );
-  const activeRound = roundResult.rows[0];
+  activeRound = roundResult.rows[0] || null;
   if (!activeRound) {
     await client.query("ROLLBACK");
     return error("No active market movement is available. Retry shortly.", 409);
@@ -287,6 +288,10 @@ if (refreshedTrade.status !== "OPEN") {
 
 // The close function requires the current active round snapshot. It
 // processes any remaining movements idempotently before releasing the reserve.
+if (!activeRound) {
+  await client.query("ROLLBACK");
+  return error("No active market movement is available. Retry shortly.", 409);
+}
 const exitRoundId = activeRound.id;
 const exitMovementIndex = Number(activeRound.movement_count);
 
