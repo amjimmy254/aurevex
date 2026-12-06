@@ -1574,7 +1574,17 @@ isReal
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.error || "Trade failed.");
+      const tradeError = String(data.error || "Trade failed.");
+      if (
+        isReal &&
+        /insufficient/i.test(tradeError) &&
+        /(balance|funds|exposure)/i.test(tradeError)
+      ) {
+        setMessage("");
+        setActiveTab("WALLET");
+        return null;
+      }
+      throw new Error(tradeError);
     }
 
     const tradeId = data.trade?.id;
