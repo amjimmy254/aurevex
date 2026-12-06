@@ -651,12 +651,27 @@ useEffect(() => {
       const latestDigitOutcome = completedDigitOutcomes[completedDigitOutcomes.length - 1];
       if (latestDigitOutcome) setOutcomeDigitHighlight(latestDigitOutcome);
 
+      const latestTrade = [...currentTrades].reverse().find((trade: any) => {
+        const status = String(trade.status || "").toUpperCase();
+        return (
+          (status === "WON" || status === "LOST" || status === "CASHED_OUT") &&
+          ((status === "WON" || (status === "CASHED_OUT" && trade.outcomeValue > 0)) ? "WIN" : "LOSS") === latest
+        );
+      });
+      const rawAmount = Math.abs(Number(latestTrade?.outcomeValue ?? 0));
+      const isRealOutcome = String(latestTrade?.soundKey || "").startsWith("REAL:");
+      const displayAmount = isRealOutcome
+        ? usdPerKes !== null
+          ? `${(rawAmount * Number(usdPerKes)).toFixed(2)}`
+          : `KSh ${rawAmount.toFixed(2)}`
+        : `${rawAmount.toFixed(2)}`;
+
       setTradeOutcomeNotice({
         outcome: latest,
-        message: `Trade ${latest === "WIN" ? "won" : "lost"} · Wins: ${wins} · Losses: ${losses} · Win rate: ${winRate.toFixed(1)}% · Loss rate: ${lossRate.toFixed(1)}%`
+        message: `TRADE ${latest === "WIN" ? "WON" : "LOST"} · ${latest === "WIN" ? "+" : "-"}${displayAmount}`
       });
     }
-  }, [trades, realTrades, soundEnabled]);
+  }, [trades, realTrades, soundEnabled, usdPerKes]);
 
   useEffect(() => {
     if (!tradeOutcomeNotice) return;
