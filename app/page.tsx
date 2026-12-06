@@ -1582,6 +1582,9 @@ isReal
     }
 
     if (isReal) {
+      setMessage(
+        `Trade opened. 1% platform fee: KES ${Number(data.platformFeeKES || 0).toFixed(2)} (about ${Number(data.platformFeeUSD || 0).toFixed(2)}).`
+      );
       setRealTrades((current) => [
         data.trade,
         ...current.filter(
@@ -2653,7 +2656,7 @@ let path = `M ${points[0].x},${points[0].y}`;
             textAlign: "center"
           }}
         >
-          Proposed real-trade platform fee: 1% · Referral rewards: 10% of collected platform fees.
+          REAL trades incur a 1% platform fee on the stake, deducted when the trade opens. Referral rewards are 10% of collected platform fees.
         </div>
         {activeTab === "TRADE" && (
           <>
