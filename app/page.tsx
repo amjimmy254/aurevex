@@ -98,7 +98,6 @@ useEffect(() => {
   let cancelled = false;
   let initialized = false;
   let latestPrice: number | null = null;
-  let pendingChartPrune = 0;
   let roundSyncInFlight = false;
   let marketRequestInFlight = false;
 
@@ -311,12 +310,12 @@ useEffect(() => {
         chartPointTimesRef.current = [
           ...chartPointTimesRef.current,
           now,
-        ];
+        ].slice(-500);
 
         realChartPointTimesRef.current = [
           ...realChartPointTimesRef.current,
           now,
-        ];
+        ].slice(-500);
 
         setPreviousPrice(latestPrice);
 
@@ -333,24 +332,23 @@ useEffect(() => {
         setChartPoints(points => [
           ...points,
           marketPrice,
-        ]);
+        ].slice(-500));
 
         setRealChartPoints(points => [
           ...points,
           realMarketPrice,
-        ]);
+        ].slice(-500));
 
         setDigitChartPoints(points => [
           ...points,
           nextDigit,
-        ]);
+        ].slice(-500));
 
         setRealDigitChartPoints(points => [
           ...points,
           nextRealDigit,
-        ]);
+        ].slice(-500));
 
-        pendingChartPrune += 1;
       }
 
       latestPrice = marketPrice;
@@ -390,39 +388,10 @@ useEffect(() => {
     void syncPublishedRound();
   }, 1000);
 
-  const pruneInterval = setInterval(() => {
-    const removeCount = pendingChartPrune;
-    pendingChartPrune = 0;
-
-    if (removeCount <= 0) return;
-
-    chartPointTimesRef.current =
-      chartPointTimesRef.current.slice(removeCount);
-
-    realChartPointTimesRef.current =
-      realChartPointTimesRef.current.slice(removeCount);
-
-    setChartPoints(points =>
-      points.slice(removeCount)
-    );
-
-    setRealChartPoints(points =>
-      points.slice(removeCount)
-    );
-
-    setDigitChartPoints(points =>
-      points.slice(removeCount)
-    );
-
-    setRealDigitChartPoints(points =>
-      points.slice(removeCount)
-    );
-  }, 1000);
 
   return () => {
     cancelled = true;
     clearInterval(interval);
-    clearInterval(pruneInterval);
   };
 }, [asset, timeframe]);
  useEffect(() => {
@@ -1227,7 +1196,11 @@ async function loadRealWallet() {
 
       if (response.ok) {
         const refreshedTrades = data.trades || [];
-setTrades(refreshedTrades);
+setTrades((current) =>
+  JSON.stringify(current) === JSON.stringify(refreshedTrades)
+    ? current
+    : refreshedTrades
+);
 
 setActiveEvenOddTrade((current) => {
   if (!current) return null;
@@ -1257,7 +1230,12 @@ return matchingTrade.status === "PENDING" ? current : null;
       throw new Error(data.error || "Unable to load REAL trade history");
     }
 
-    setRealTrades(data.trades || []);
+    const refreshedTrades = data.trades || [];
+    setRealTrades((current) =>
+      JSON.stringify(current) === JSON.stringify(refreshedTrades)
+        ? current
+        : refreshedTrades
+    );
     setRealTradesError("");
   } catch (error: any) {
     setRealTradesError(error.message || "REAL trade history unavailable");
@@ -1281,7 +1259,9 @@ return matchingTrade.status === "PENDING" ? current : null;
         ) {
           return current;
         }
-        return data;
+        return current && JSON.stringify(current) === JSON.stringify(data)
+          ? current
+          : data;
       });
     } else {
       setLiveTradeQuote(null);
@@ -2249,7 +2229,7 @@ useEffect(() => {
     cancelled = true;
     clearInterval(quoteInterval);
   };
-}, [accountMode, activeCashOutTrade?.id, price, realChartPrice]);
+}, [accountMode, activeCashOutTrade?.id]);
 
 const displayedPreviousPrice =
   accountMode === "REAL"
