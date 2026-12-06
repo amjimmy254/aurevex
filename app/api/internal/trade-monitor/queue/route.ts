@@ -42,6 +42,10 @@ export async function GET(request: NextRequest) {
         `SELECT id
          FROM public.demo_trades
          WHERE status = 'PENDING'
+           AND (
+             last_processed_at IS NOT NULL
+             OR created_at >= NOW() - INTERVAL '15 minutes'
+           )
          ORDER BY created_at ASC`
       ),
       db.query(
