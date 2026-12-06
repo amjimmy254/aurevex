@@ -1310,7 +1310,7 @@ return matchingTrade.status === "PENDING" ? current : null;
 
     const interval = setInterval(() => {
       void refreshTrades();
-    }, 5000);
+    }, 1000);
 
     return () => clearInterval(interval);
   }, [asset, timeframe]);
@@ -1372,7 +1372,7 @@ return matchingTrade.status === "PENDING" ? current : null;
 
     const realTradesInterval = setInterval(() => {
       void refreshRealTrades();
-    }, 5000);
+    }, 1000);
 
     return () => clearInterval(realTradesInterval);
   }, [accountMode]);
