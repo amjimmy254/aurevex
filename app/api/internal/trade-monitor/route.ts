@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
-import { calculateBinaryExposure, calculateBinaryPayout } from "@/lib/binary-trading";
+import { calculateBinaryExposure } from "@/lib/binary-trading";
 import {
   getAssetDecimals,
   getSimulatedPrice
@@ -208,7 +208,8 @@ export async function POST(request: NextRequest) {
       `SELECT id, user_id, asset, amount, risk_multiplier,
               contract_type, contract_prediction,
               direction, entry_price, entry_digit, selected_digit,
-              auto_mode, stop_loss, profit_target
+              auto_mode, stop_loss, profit_target, created_at,
+              simulated_result, processed_movement_count, last_processed_at
        FROM demo_trades
        WHERE id = $1
          AND status = 'PENDING'
@@ -224,158 +225,102 @@ export async function POST(request: NextRequest) {
       });
     }
     const now = Date.now();
-    const currentPrice = getSimulatedPrice(
-      trade.asset,
-      now
-    );
-    const currentDigit = getPriceDigit(
-      trade.asset,
-      currentPrice
-    );
-    const prediction =
-      trade.contract_prediction || trade.direction;
-    let winningNow = false;
-    switch (trade.contract_type) {
-      case "DIRECTIONAL": {
-        const entry = Number(trade.entry_price);
-        winningNow =
-          prediction === "CALL"
-            ? currentPrice > entry
-            : prediction === "PUT"
-              ? currentPrice < entry
-              : false;
-        break;
-      }
-      case "EVEN_ODD":
-        winningNow =
-          prediction === "EVEN"
-            ? currentDigit % 2 === 0
-            : prediction === "ODD"
-              ? currentDigit % 2 !== 0
-              : false;
-        break;
-      case "OVER_UNDER":
-        winningNow =
-          trade.selected_digit !== null &&
-          (prediction === "OVER"
-            ? currentDigit > Number(trade.selected_digit)
-            : prediction === "UNDER"
-              ? currentDigit < Number(trade.selected_digit)
-              : false);
-        break;
-      case "MATCHES_DIFFERS":
-        winningNow =
-          trade.entry_digit !== null &&
-          (prediction === "MATCHES"
-            ? currentDigit === Number(trade.entry_digit)
-            : prediction === "DIFFERS"
-              ? currentDigit !== Number(trade.entry_digit)
-              : false);
-        break;
-      default:
-        throw new Error("Unsupported contract type.");
-    }
-    const stake = calculateBinaryExposure(Number(trade.amount), Number(trade.risk_multiplier ?? 1));
-    // Same binary payout in Demo and Real: 1.95x on a win, zero on a loss.
-    const finalCashOutAmount = calculateBinaryPayout(stake, winningNow);
-    const finalNetResult = Number(
-      (finalCashOutAmount - stake).toFixed(2)
-    );
+    const dueTick = Math.floor(now / 1000) * 1000;
+    const createdAt = new Date(trade.created_at).getTime();
+    const lastProcessedAt = trade.last_processed_at ? new Date(trade.last_processed_at).getTime() : Math.floor(createdAt / 1000) * 1000;
+    let nextTick = lastProcessedAt + 1000;
+    let sessionNet = Number(trade.simulated_result ?? 0);
+    let processedCount = Number(trade.processed_movement_count ?? 0);
+    const exposure = calculateBinaryExposure(Number(trade.amount), Number(trade.risk_multiplier ?? 1));
+    if (!Number.isFinite(exposure) || exposure <= 0) throw new Error("Invalid Demo movement stake.");
+
+    const walletResult = await client.query("SELECT virtual_balance FROM demo_wallets WHERE user_id = $1 FOR UPDATE", [trade.user_id]);
+    if (!walletResult.rows[0]) throw new Error("Demo wallet not found.");
+    let walletBalance = Number(walletResult.rows[0].virtual_balance);
+
     const autoMode = trade.auto_mode === true;
     const stopLoss = Number(trade.stop_loss);
     const profitTarget = Number(trade.profit_target);
+    if (autoMode && (!Number.isFinite(stopLoss) || stopLoss <= 0 || !Number.isFinite(profitTarget) || profitTarget <= 0)) throw new Error("Invalid AUTO trade limits.");
 
-    if (
-      autoMode &&
-      (
-        !Number.isFinite(stopLoss) ||
-        stopLoss <= 0 ||
-        !Number.isFinite(profitTarget) ||
-        profitTarget <= 0
-      )
-    ) {
-      throw new Error("Invalid AUTO trade limits.");
+    let closeReason: string | null = null;
+    let closePrice: number | null = null;
+    let closeDigit: number | null = null;
+    let processedThisCall = 0;
+
+    while (nextTick <= dueTick && processedThisCall < 120) {
+      const movementPrice = getSimulatedPrice(trade.asset, nextTick);
+      const movementDigit = getPriceDigit(trade.asset, movementPrice);
+      const prediction = trade.contract_prediction || trade.direction;
+      let winning = false;
+      switch (trade.contract_type) {
+        case "DIRECTIONAL": {
+          const entry = Number(trade.entry_price);
+          winning = prediction === "CALL" ? movementPrice > entry : prediction === "PUT" ? movementPrice < entry : false;
+          break;
+        }
+        case "EVEN_ODD":
+          winning = prediction === "EVEN" ? movementDigit % 2 === 0 : prediction === "ODD" ? movementDigit % 2 !== 0 : false;
+          break;
+        case "OVER_UNDER":
+          winning = trade.selected_digit !== null && (prediction === "OVER" ? movementDigit > Number(trade.selected_digit) : prediction === "UNDER" ? movementDigit < Number(trade.selected_digit) : false);
+          break;
+        case "MATCHES_DIFFERS":
+          winning = trade.entry_digit !== null && (prediction === "MATCHES" ? movementDigit === Number(trade.entry_digit) : prediction === "DIFFERS" ? movementDigit !== Number(trade.entry_digit) : false);
+          break;
+        default:
+          throw new Error("Unsupported contract type.");
+      }
+
+      const payout = winning ? Number((exposure * 1.95).toFixed(2)) : 0;
+      sessionNet = Number((sessionNet + payout - exposure).toFixed(2));
+      processedCount += 1;
+      processedThisCall += 1;
+      closePrice = movementPrice;
+      closeDigit = movementDigit;
+
+      if (payout > 0) {
+        const credited = await client.query("UPDATE demo_wallets SET virtual_balance = virtual_balance + $2, updated_at = NOW() WHERE user_id = $1 RETURNING virtual_balance", [trade.user_id, payout.toFixed(2)]);
+        walletBalance = Number(credited.rows[0].virtual_balance);
+        await client.query("INSERT INTO demo_transactions (user_id, wallet_type, transaction_type, amount, note) VALUES ($1, 'MAIN', 'DEMO_CREDIT', $2, $3)", [trade.user_id, payout.toFixed(2), "Demo movement payout #" + processedCount]);
+      }
+
+      if (autoMode && sessionNet <= -stopLoss) closeReason = "STOP_LOSS";
+      else if (autoMode && sessionNet >= profitTarget) closeReason = "PROFIT_TARGET";
+
+      if (!closeReason) {
+        if (walletBalance >= exposure) {
+          const debited = await client.query("UPDATE demo_wallets SET virtual_balance = virtual_balance - $2, updated_at = NOW() WHERE user_id = $1 AND virtual_balance >= $2 RETURNING virtual_balance", [trade.user_id, exposure.toFixed(2)]);
+          if (debited.rows[0]) {
+            walletBalance = Number(debited.rows[0].virtual_balance);
+            await client.query("INSERT INTO demo_transactions (user_id, wallet_type, transaction_type, amount, note) VALUES ($1, 'MAIN', 'DEMO_DEBIT', $2, $3)", [trade.user_id, exposure.toFixed(2), "Demo movement stake #" + (processedCount + 1)]);
+          } else closeReason = "ZERO_BALANCE";
+        } else closeReason = "ZERO_BALANCE";
+      }
+      nextTick += 1000;
+      if (closeReason) break;
     }
 
-    // AUTO limits are evaluated against the current net cash-out result on
-    // every monitor cycle, independently of dashboard/API traffic.
-    const stopReached =
-      autoMode && finalNetResult <= -stopLoss;
-    const targetReached =
-      autoMode && finalNetResult >= profitTarget;
-    const demoWallet = await client.query(
-      `SELECT virtual_balance
-       FROM demo_wallets
-       WHERE user_id = $1
-       FOR UPDATE`,
-      [trade.user_id]
-    );
-    if (!demoWallet.rows[0]) {
-      throw new Error("Demo wallet not found while monitoring trade.");
-    }
-    const zeroBalance = Number(demoWallet.rows[0].virtual_balance) <= 0;
-
-    if (!zeroBalance && !stopReached && !targetReached) {
+    const stillHasDueMovements = nextTick <= dueTick;
+    if (closeReason) {
+      const finalStatus = sessionNet >= 0 ? "WON" : "LOST";
+      const updated = await client.query(
+        "UPDATE demo_trades SET status = $2, simulated_result = $3, processed_movement_count = $4, last_processed_at = to_timestamp($5 / 1000.0), expiry_price = $6, expiry_digit = $7, close_reason = $8, settled_at = NOW() WHERE id = $1 AND status = 'PENDING' RETURNING id",
+        [trade.id, finalStatus, sessionNet.toFixed(2), processedCount, nextTick - 1000, closePrice, closeDigit, closeReason]
+      );
+      if (updated.rowCount !== 1) throw new Error("Demo session close was not confirmed.");
       await client.query("COMMIT");
-      return NextResponse.json({ active: true });
+      return NextResponse.json({ active: false, status: closeReason, result: sessionNet, processedMovementCount: processedCount });
     }
-    const closeReason = zeroBalance
-      ? "ZERO_BALANCE"
-      : stopReached
-        ? "STOP_LOSS"
-        : "PROFIT_TARGET";
-    const updated = await client.query(
-      `UPDATE demo_trades
-       SET status = CASE
-           WHEN $2::numeric >= 0 THEN 'WON'
-           ELSE 'LOST'
-           END,
-           simulated_result = $2,
-           expiry_price = $3,
-           expiry_digit = $4,
-           settled_at = NOW()
-       WHERE id = $1
-         AND status = 'PENDING'
-       RETURNING id`,
-      [
-        trade.id,
-        finalNetResult.toFixed(2),
-        currentPrice,
-        currentDigit
-      ]
-    );
-    if (updated.rowCount !== 1) {
-      throw new Error("Trade settlement was not confirmed.");
+
+    if (processedThisCall > 0) {
+      await client.query(
+        "UPDATE demo_trades SET simulated_result = $2, processed_movement_count = $3, last_processed_at = to_timestamp($4 / 1000.0), expiry_price = $5, expiry_digit = $6 WHERE id = $1 AND status = 'PENDING'",
+        [trade.id, sessionNet.toFixed(2), processedCount, nextTick - 1000, closePrice, closeDigit]
+      );
     }
-    const credit = finalCashOutAmount.toFixed(2);
-    const wallet = await client.query(
-      `UPDATE demo_wallets
-       SET virtual_balance = virtual_balance + $2,
-           updated_at = NOW()
-       WHERE user_id = $1
-       RETURNING virtual_balance`,
-      [trade.user_id, credit]
-    );
-    if (!wallet.rows[0]) {
-      throw new Error("Demo wallet not found.");
-    }
-    await client.query(
-      `INSERT INTO demo_transactions
-       (user_id, wallet_type, transaction_type, amount, note)
-       VALUES ($1, 'MAIN', 'DEMO_CREDIT', $2, $3)`,
-      [
-        trade.user_id,
-        credit,
-        `Demo binary trade closed - ${closeReason}`
-      ]
-    );
     await client.query("COMMIT");
-    return NextResponse.json({
-      active: false,
-      status: closeReason,
-      result: finalNetResult,
-      cashOutAmount: Number(credit)
-    });
+    return NextResponse.json({ active: true, result: sessionNet, processedMovementCount: processedCount, catchingUp: stillHasDueMovements });
   } catch (error) {
     await client.query("ROLLBACK");
     console.error("Internal trade monitor error:", error);
