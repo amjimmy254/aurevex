@@ -607,6 +607,7 @@ useEffect(() => {
     const previous = previousTradeStatusesRef.current;
     const completedOutcomes: Array<"WIN" | "LOSS"> = [];
     const completedDigitOutcomes: Array<{ digit: number; outcome: "WIN" | "LOSS" }> = [];
+    let latestCompletedTrade: any = null;
 
     for (const trade of currentTrades) {
       const status = String(trade.status || "").toUpperCase();
@@ -625,6 +626,7 @@ useEffect(() => {
 
         if (outcome) {
           completedOutcomes.push(outcome);
+          latestCompletedTrade = trade;
           const expiryDigit = Number(trade.expiry_digit);
           if (trade.expiry_digit !== null && trade.expiry_digit !== undefined && Number.isInteger(expiryDigit) && expiryDigit >= 0 && expiryDigit <= 9) {
             completedDigitOutcomes.push({ digit: expiryDigit, outcome });
@@ -636,30 +638,12 @@ useEffect(() => {
     }
 
     if (completedOutcomes.length > 0) {
-      const wins = currentTrades.filter((trade: any) => {
-        const status = String(trade.status || "").toUpperCase();
-        return status === "WON" || (status === "CASHED_OUT" && trade.outcomeValue > 0);
-      }).length;
-      const losses = currentTrades.filter((trade: any) => {
-        const status = String(trade.status || "").toUpperCase();
-        return status === "LOST" || (status === "CASHED_OUT" && trade.outcomeValue < 0);
-      }).length;
-      const decided = wins + losses;
-      const winRate = decided ? (wins / decided) * 100 : 0;
-      const lossRate = decided ? (losses / decided) * 100 : 0;
       const latest = completedOutcomes[completedOutcomes.length - 1];
       const latestDigitOutcome = completedDigitOutcomes[completedDigitOutcomes.length - 1];
       if (latestDigitOutcome) setOutcomeDigitHighlight(latestDigitOutcome);
 
-      const latestTrade = [...currentTrades].reverse().find((trade: any) => {
-        const status = String(trade.status || "").toUpperCase();
-        return (
-          (status === "WON" || status === "LOST" || status === "CASHED_OUT") &&
-          ((status === "WON" || (status === "CASHED_OUT" && trade.outcomeValue > 0)) ? "WIN" : "LOSS") === latest
-        );
-      });
-      const rawAmount = Math.abs(Number(latestTrade?.outcomeValue ?? 0));
-      const isRealOutcome = String(latestTrade?.soundKey || "").startsWith("REAL:");
+      const rawAmount = Math.abs(Number(latestCompletedTrade?.outcomeValue ?? 0));
+      const isRealOutcome = String(latestCompletedTrade?.soundKey || "").startsWith("REAL:");
       const displayAmount = isRealOutcome
         ? usdPerKes !== null
           ? `${(rawAmount * Number(usdPerKes)).toFixed(2)}`
