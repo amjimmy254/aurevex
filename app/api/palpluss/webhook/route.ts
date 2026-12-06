@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { reconcilePalplussStkDeposit } from "@/lib/palpluss-stk-reconciliation";
 import { db } from "@/lib/db";
+import { reconcileAiPredictorPayment } from "@/lib/ai-predictor";
 import { getPalplussSdkTransaction } from "@/lib/palpluss-sdk";
 import { getPalplussB2cProviderFailureSettlement } from "@/lib/palpluss-fees";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -850,6 +851,28 @@ if (verified.type !== "STK") {
     { error: "Unsupported Palpluss transaction type." },
     { status: 400 }
   );
+}
+
+if (typeof verified.external_reference === "string" &&
+    verified.external_reference.startsWith("AIP")) {
+  try {
+    const reconciliation = await reconcileAiPredictorPayment({
+      transaction_id: verified.transaction_id,
+      external_reference: verified.external_reference,
+      amount: Number(verified.amount),
+      currency: verified.currency,
+      phone_number: verified.phone_number,
+      status: verified.status,
+      mpesa_receipt: verified.mpesa_receipt ?? null
+    });
+    return NextResponse.json(reconciliation);
+  } catch (error) {
+    console.error("AI Predictor payment reconciliation failed:", error);
+    return NextResponse.json(
+      { error: "AI Predictor payment reconciliation failed." },
+      { status: 500 }
+    );
+  }
 }
 
  const amountCents = Number(verified.amount) * 100;
