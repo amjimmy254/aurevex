@@ -2283,6 +2283,23 @@ const animatedPriceLabelText = selectedPriceLabelText;
 
 const rightSideIndicatorDigit = currentPriceDigit ?? 0;
 
+const liveEvenOddTradePrediction =
+  (accountMode === "REAL" ? realTrades : trades).find((trade: any) =>
+    trade.contract_type === "EVEN_ODD" &&
+    (trade.status === "OPEN" || trade.status === "PENDING")
+  )?.prediction ??
+  (accountMode === "DEMO" ? activeEvenOddTrade?.prediction : null);
+
+const liveDigitParityMatches =
+  liveEvenOddTradePrediction === "EVEN"
+    ? rightSideIndicatorDigit % 2 === 0
+    : liveEvenOddTradePrediction === "ODD"
+      ? rightSideIndicatorDigit % 2 === 1
+      : null;
+
+const liveDigitGlowColor =
+  liveDigitParityMatches === null ? null : liveDigitParityMatches ? "#00ff66" : "#ff1744";
+
 const targetY = currentPriceY;
 const dynamicChartRange = chartRange;
 
@@ -2932,18 +2949,24 @@ fontWeight="400"
           borderRadius: "50%",
           padding: "2px",
           margin: "0 auto 5px",
-         background: outcomeDigitHighlight?.digit === digit
-            ? outcomeDigitHighlight.outcome === "WIN" ? "#00ff66" : "#ff1744"
-            : `conic-gradient(${digit === highestDigit ? "#22c55e" : digit === lowestDigit ? "#ef4444" : digit % 2 === 0 ? "#a78bfa" : "#38bdf8"} ${balancedPercentage}%, rgba(148,163,184,.18) 0)`,
-boxShadow: outcomeDigitHighlight?.digit === digit
-  ? outcomeDigitHighlight.outcome === "WIN"
-    ? "0 0 14px 6px rgba(0,255,102,1), 0 0 30px 14px rgba(0,255,102,.95), 0 0 52px 20px rgba(0,255,102,.75)"
-    : "0 0 14px 6px rgba(255,23,68,1), 0 0 30px 14px rgba(255,23,68,.95), 0 0 52px 20px rgba(255,23,68,.75)"
-  : digit === highestDigit
-    ? "0 0 8px rgba(34,197,94,.9), 0 0 18px rgba(34,197,94,.75), 0 0 30px rgba(34,197,94,.5)"
-    : digit === lowestDigit
-      ? "0 0 8px rgba(239,68,68,.9), 0 0 18px rgba(239,68,68,.75), 0 0 30px rgba(239,68,68,.5)"
-      : "none"
+         background: liveDigitGlowColor !== null && rightSideIndicatorDigit === digit
+            ? liveDigitGlowColor
+            : outcomeDigitHighlight?.digit === digit
+              ? outcomeDigitHighlight.outcome === "WIN" ? "#00ff66" : "#ff1744"
+              : `conic-gradient(${digit === highestDigit ? "#22c55e" : digit === lowestDigit ? "#ef4444" : digit % 2 === 0 ? "#a78bfa" : "#38bdf8"} ${balancedPercentage}%, rgba(148,163,184,.18) 0)`,
+         boxShadow: liveDigitGlowColor !== null && rightSideIndicatorDigit === digit
+           ? liveDigitGlowColor === "#00ff66"
+             ? "0 0 14px 7px rgba(0,255,102,1), 0 0 32px 16px rgba(0,255,102,.98), 0 0 56px 22px rgba(0,255,102,.8)"
+             : "0 0 14px 7px rgba(255,23,68,1), 0 0 32px 16px rgba(255,23,68,.98), 0 0 56px 22px rgba(255,23,68,.8)"
+           : outcomeDigitHighlight?.digit === digit
+             ? outcomeDigitHighlight.outcome === "WIN"
+               ? "0 0 14px 6px rgba(0,255,102,1), 0 0 30px 14px rgba(0,255,102,.95), 0 0 52px 20px rgba(0,255,102,.75)"
+               : "0 0 14px 6px rgba(255,23,68,1), 0 0 30px 14px rgba(255,23,68,.95), 0 0 52px 20px rgba(255,23,68,.75)"
+             : digit === highestDigit
+               ? "0 0 8px rgba(34,197,94,.9), 0 0 18px rgba(34,197,94,.75), 0 0 30px rgba(34,197,94,.5)"
+               : digit === lowestDigit
+                 ? "0 0 8px rgba(239,68,68,.9), 0 0 18px rgba(239,68,68,.75), 0 0 30px rgba(239,68,68,.5)"
+                 : "none"
         }}
       >
         <div
@@ -2951,11 +2974,11 @@ boxShadow: outcomeDigitHighlight?.digit === digit
     width: "100%",
     height: "100%",
     borderRadius: "50%",
-    background: outcomeDigitHighlight?.digit === digit
-      ? outcomeDigitHighlight.outcome === "WIN"
-        ? "#00ff66"
-        : "#ff1744"
-      : "#0f172a",
+    background: liveDigitGlowColor !== null && rightSideIndicatorDigit === digit
+      ? liveDigitGlowColor
+      : outcomeDigitHighlight?.digit === digit
+        ? outcomeDigitHighlight.outcome === "WIN" ? "#00ff66" : "#ff1744"
+        : "#0f172a",
     transition: "background 180ms ease, box-shadow 180ms ease",
     display: "flex",
     flexDirection: "column",
