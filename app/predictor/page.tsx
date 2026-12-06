@@ -88,14 +88,14 @@ export default function PredictorPage() {
         <header style={{ margin: "24px 0" }}>
           <div style={{ color: "#55d6a3", fontSize: 12, letterSpacing: 2, fontWeight: 700 }}>AUREVEX PREMIUM</div>
           <h1 style={{ fontSize: 32, margin: "8px 0" }}>AI Predictor</h1>
-          <p style={{ color: "#aab6c5" }}>Live market analysis with measured historical prediction accuracy. 60% is the performance target, not a promised result.</p>
+          <p style={{ color: "#aab6c5" }}>Live market analysis with measured historical prediction accuracy.</p>
         </header>
 
         {!subscription?.active ? (
           <section style={{ background: "#111a27", border: "1px solid #263448", borderRadius: 16, padding: 22 }}>
             <h2 style={{ marginTop: 0 }}>Unlock AI Predictor</h2>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 10, margin: "16px 0" }}><button type="button" onClick={() => setPlan("weekly")} style={{ padding: 14, borderRadius: 10, border: plan === "weekly" ? "2px solid #32c98b" : "1px solid #34445a", background: plan === "weekly" ? "#10291f" : "#080f19", color: "white", textAlign: "left" }}><strong style={{ display: "block", fontSize: 24 }}>$10</strong><span>7 days · Weekly</span></button><button type="button" onClick={() => setPlan("monthly")} style={{ padding: 14, borderRadius: 10, border: plan === "monthly" ? "2px solid #32c98b" : "1px solid #34445a", background: plan === "monthly" ? "#10291f" : "#080f19", color: "white", textAlign: "left" }}><strong style={{ display: "block", fontSize: 24 }}>$30</strong><span>30 days · Monthly</span></button></div>
-            <p style={{ color: "#aab6c5" }}>{subscription?.paymentsEnabled ? "Pay with M-Pesa. Access starts only after PalPluss verifies payment." : "Subscriptions are temporarily unavailable while payment verification is being finalized."}</p>
+            {!subscription?.paymentsEnabled && <p style={{ color: "#aab6c5" }}>Subscriptions are temporarily unavailable while payment verification is being finalized.</p>}
             <label htmlFor="predictor-phone" style={{ display: "block", margin: "16px 0 6px" }}>M-Pesa phone number</label>
             <input id="predictor-phone" value={phone} onChange={e => setPhone(e.target.value)} placeholder="07XXXXXXXX" style={{ width: "100%", boxSizing: "border-box", padding: 13, borderRadius: 9, border: "1px solid #34445a", background: "#080f19", color: "white" }} />
             <button disabled={checkoutBusy || !phone.trim() || !subscription?.paymentsEnabled} onClick={subscribe} style={{ width: "100%", marginTop: 14, padding: 14, border: 0, borderRadius: 9, background: "#32c98b", color: "#06130d", fontWeight: 800, opacity: checkoutBusy || !phone.trim() ? .6 : 1 }}>{checkoutBusy ? "Sending M-Pesa prompt…" : !subscription?.paymentsEnabled ? "M-Pesa payments temporarily unavailable" : `Pay ${plan === "weekly" ? "10" : "30"} and unlock for ${plan === "weekly" ? "7 days" : "30 days"}`}</button>
@@ -122,14 +122,13 @@ export default function PredictorPage() {
                   {prediction.counts.map((item: any) => <div key={item.digit} style={{ background: "#080f19", borderRadius: 8, padding: 10, textAlign: "center" }}><strong>{item.digit}</strong><div style={{ color: "#55d6a3" }}>{item.percentage}%</div></div>)}
                 </div>
                 <p style={{ color: "#aab6c5" }}>Last 20 digits: {prediction.recentDigits.join(" · ")}</p>
-                <p style={{ color: "#91a4b8" }}>Sample: {prediction.sampleSize} outcomes · Target accuracy: 60%</p>
+                <p style={{ color: "#91a4b8" }}>Sample: {prediction.sampleSize} outcomes</p>
                 <p style={{ color: "#f4c77b", fontSize: 13 }}>{prediction.disclaimer}</p>
               </>
             ) : prediction && <p style={{ color: "#aab6c5" }}>{prediction.message}</p>}
           </section>
         )}
         {message && <p role="status" style={{ marginTop: 14, color: "#f4c77b" }}>{message}</p>}
-        <p style={{ color: "#718297", fontSize: 12, marginTop: 24 }}>Accuracy is calculated from historical walk-forward testing. It can be below or above 60% and does not guarantee future results.</p>
         </>}
       </div>
     </main>
