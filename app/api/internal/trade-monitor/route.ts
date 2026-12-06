@@ -4,8 +4,7 @@ import { db } from "@/lib/db";
 import { calculateBinaryExposure, calculateBinaryPayout } from "@/lib/binary-trading";
 import {
   getAssetDecimals,
-  getSimulatedPrice,
-  getTradeCashOutQuote
+  getSimulatedPrice
 } from "@/lib/market-data";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -226,16 +225,9 @@ export async function POST(request: NextRequest) {
     }
     const now = Date.now();
     const createdAt = new Date(trade.created_at).getTime();
-    const expirySeconds = Number(trade.expiry_seconds);
-    if (
-      !Number.isFinite(createdAt) ||
-      !Number.isFinite(expirySeconds) ||
-      expirySeconds <= 0
-    ) {
+    if (!Number.isFinite(createdAt)) {
       throw new Error("Invalid trade timing data.");
     }
-    const elapsedSeconds = (now - createdAt) / 1000;
-    const remainingSeconds = Math.max(0, expirySeconds - elapsedSeconds);
     const currentPrice = getSimulatedPrice(
       trade.asset,
       now
@@ -287,30 +279,12 @@ export async function POST(request: NextRequest) {
       default:
         throw new Error("Unsupported contract type.");
     }
-    const quote = getTradeCashOutQuote({
-      stake: calculateBinaryExposure(Number(trade.amount), Number(trade.risk_multiplier ?? 1)),
-      contractType: trade.contract_type,
-      direction: prediction,
-      asset: trade.asset,
-      entryPrice: Number(trade.entry_price),
-      currentPrice,
-      winningNow,
-      entryDigit:
-         trade.contract_type === "OVER_UNDER"
-           ? (trade.selected_digit == null ? null : Number(trade.selected_digit))
-           : (trade.entry_digit == null ? null : Number(trade.entry_digit)),
-      currentDigit,
-      remainingSeconds
-    });
     const stake = calculateBinaryExposure(Number(trade.amount), Number(trade.risk_multiplier ?? 1));
-    const finalCashOutAmount =
-      remainingSeconds <= 0 || trade.contract_type === "EVEN_ODD"
-        ? calculateBinaryPayout(stake, winningNow)
-        : quote.cashOutAmount;
+    // Same binary payout in Demo and Real: 1.95x on a win, zero on a loss.
+    const finalCashOutAmount = calculateBinaryPayout(stake, winningNow);
     const finalNetResult = Number(
       (finalCashOutAmount - stake).toFixed(2)
     );
-    const expiryReached = elapsedSeconds >= expirySeconds;
     const autoMode = trade.auto_mode === true;
     const stopLoss = Number(trade.stop_loss);
     const profitTarget = Number(trade.profit_target);
@@ -333,15 +307,27 @@ export async function POST(request: NextRequest) {
       autoMode && finalNetResult <= -stopLoss;
     const targetReached =
       autoMode && finalNetResult >= profitTarget;
-    if (!expiryReached && !stopReached && !targetReached) {
+    const demoWallet = await client.query(
+      `SELECT virtual_balance
+       FROM demo_wallets
+       WHERE user_id = $1
+       FOR UPDATE`,
+      [trade.user_id]
+    );
+    if (!demoWallet.rows[0]) {
+      throw new Error("Demo wallet not found while monitoring trade.");
+    }
+    const zeroBalance = Number(demoWallet.rows[0].virtual_balance) <= 0;
+
+    if (!zeroBalance && !stopReached && !targetReached) {
       await client.query("COMMIT");
       return NextResponse.json({ active: true });
     }
-    const closeReason = stopReached
-      ? "STOP_LOSS"
-      : targetReached
-        ? "PROFIT_TARGET"
-        : "EXPIRY";
+    const closeReason = zeroBalance
+      ? "ZERO_BALANCE"
+      : stopReached
+        ? "STOP_LOSS"
+        : "PROFIT_TARGET";
     const updated = await client.query(
       `UPDATE demo_trades
        SET status = CASE
@@ -384,7 +370,7 @@ export async function POST(request: NextRequest) {
       [
         trade.user_id,
         credit,
-        `Demo trade closed - ${closeReason}`
+        `Demo binary trade closed - ${closeReason}`
       ]
     );
     await client.query("COMMIT");
