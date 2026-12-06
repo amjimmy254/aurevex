@@ -2516,8 +2516,8 @@ let path = `M ${points[0].x},${points[0].y}`;
 
       demoResetThisPageRef.current = true;
       setWalletBalance(2000);
-      setTrades([]);
-      setWalletTransactions([]);
+      await loadTrades();
+      await loadWalletTransactions();
       setActiveEvenOddTrade(null);
       setWalletError("");
     } catch (error: any) {
@@ -3617,7 +3617,34 @@ fontWeight="400"
     </button>
   </div>
 ))}
-           
+
+            <h2 className="history-title">DEMO Trade History</h2>
+            {filteredSettled.length === 0 && (
+              <p className="empty-state">No matching DEMO trades yet.</p>
+            )}
+            {filteredSettled.map((trade: any) => {
+              const result = Number(trade.simulated_result ?? 0);
+              const statusClass =
+                trade.status === "WON" || (trade.status === "CASHED_OUT" && result > 0)
+                  ? "won"
+                  : trade.status === "LOST" || (trade.status === "CASHED_OUT" && result < 0)
+                    ? "lost"
+                    : "pending";
+              return (
+                <div className="trade-row" key={trade.id}>
+                  <div>
+                    <strong>{trade.asset}</strong>
+                    <small>{trade.contract_type} · {trade.direction}</small>
+                    <small>{new Date(trade.settled_at || trade.created_at).toLocaleString()}</small>
+                  </div>
+                  <div>
+                    <strong>{result >= 0 ? "+" : "-"}${Math.abs(result).toFixed(2)}</strong>
+                    <small>{trade.status}</small>
+                  </div>
+                  <span className={statusClass}>{trade.status}</span>
+                </div>
+              );
+            })}
     </>
 )}
                
