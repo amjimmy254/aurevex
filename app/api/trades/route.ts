@@ -84,7 +84,9 @@ export async function GET(request: NextRequest) {
       `SELECT id, asset, direction, amount, risk_multiplier,
        expiry_seconds, status, simulated_result,
        created_at, settled_at, contract_type,
-       contract_prediction, target_price,
+       contract_prediction,
+       COALESCE(contract_prediction, direction) AS prediction,
+       target_price,
        entry_price, expiry_price, entry_digit,
        expiry_digit, last_settlement_outcome,
        last_settlement_digit, last_settlement_index
