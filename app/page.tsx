@@ -3367,11 +3367,7 @@ fontWeight="400"
               </>
 )}
                                
-             {tradeMode === "AUTO" && autoMessage && !/stopped/i.test(autoMessage) && (
-  <div className="auto-controls">
-    <p>{autoMessage}</p>
-  </div>
-)}
+             
                                      
 
               {message && (
