@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { getAuthenticatedUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { MARKET_SYMBOLS } from "@/lib/market-data";
-import { getTimedTradeMovementIndexes } from "@/lib/market-animation";
+import { getRoundMovementCount } from "@/lib/market-animation";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -359,7 +359,8 @@ const settlementResult = await client.query(
   const contractType = String(body.contractType || "");
   const prediction = String(body.prediction || "");
   const amountUSD = Number(body.amount);
-const expirySeconds = Number(body.expirySeconds);
+// Genuine trades are open-ended; the session ends only by cash-out or configured limits.
+  const expirySeconds = null;
   const riskMultiplier = Number(body.riskMultiplier);
   const exposureUSD = Number((amountUSD * riskMultiplier).toFixed(2));
   const idempotencyKey = String(body.idempotencyKey || "").trim();
@@ -413,7 +414,6 @@ const expirySeconds = Number(body.expirySeconds);
     !Number.isInteger(riskMultiplier) ||
     riskMultiplier < 2 || riskMultiplier > 10 ||
     !Number.isFinite(exposureUSD) ||
-    ![5, 10, 15, 30, 60].includes(expirySeconds) ||
     !Number.isFinite(amountUSD) ||
     amountUSD < 1 ||
     amountUSD > 100 ||
@@ -536,7 +536,7 @@ if (previous.rows[0]) {
     existing.direction === prediction &&
     Number(metadata.amountUSD) === amountUSD &&
       Number(metadata.riskMultiplier ?? 1) === riskMultiplier &&
-      Number(existing.expiry_seconds) === expirySeconds &&
+      existing.expiry_seconds == null &&
       (metadata.autoMode === true) === autoMode &&
     Number(existing.selected_digit ?? -1) ===
       Number(selectedDigit ?? -1) &&
@@ -620,12 +620,12 @@ if (previous.rows[0]) {
       return error("No active market round is available for this asset.", 409);
     }
 
-   const { entryMovementIndex, expiryMovementIndex } = getTimedTradeMovementIndexes(
+   const entryMovementIndex = getRoundMovementCount(
       clockResult.rows[0].epoch_started_at,
       round.starts_at,
-      now,
-      expirySeconds
+      now
     );
+    const expiryMovementIndex = null;
 
 if (
   entryMovementIndex < 1 ||
