@@ -1,16 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUserId } from "@/lib/auth";
+import { getSelectedAccountMode } from "@/lib/account-mode";
 import { getActivePredictorSubscription, buildAiPrediction } from "@/lib/ai-predictor";
 import { MARKET_SYMBOLS } from "@/lib/market-data";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  if (request.nextUrl.searchParams.get("mode") !== "REAL") {
-    return NextResponse.json({ error: "AI Predictor is available in REAL mode only." }, { status: 403 });
-  }
   const userId = await getAuthenticatedUserId(request);
   if (!userId) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
+  const selectedMode = await getSelectedAccountMode(userId);
+  if (selectedMode !== "REAL" || request.nextUrl.searchParams.get("mode") !== "REAL") {
+    return NextResponse.json({ error: "AI Predictor is available in REAL mode only." }, { status: 403 });
+  }
   const subscription = await getActivePredictorSubscription(userId);
   if (!subscription) return NextResponse.json({ error: "An active AI Predictor subscription is required.", code: "SUBSCRIPTION_REQUIRED" }, { status: 402 });
   const asset = request.nextUrl.searchParams.get("asset") || "Volatility 10 Index";
