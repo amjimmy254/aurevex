@@ -207,7 +207,7 @@ export async function POST(request: NextRequest) {
     const result = await client.query(
       `SELECT id, user_id, asset, amount, risk_multiplier,
               contract_type, contract_prediction,
-              direction, entry_price, entry_digit, selected_digit,
+              direction, entry_price, entry_digit AS selected_digit,
               auto_mode, stop_loss, profit_target, created_at,
               simulated_result, processed_movement_count, last_processed_at
        FROM demo_trades
