@@ -687,6 +687,12 @@ useEffect(() => {
     }
   }, [trades, realTrades, soundEnabled]);
 
+  useEffect(() => {
+    if (!tradeOutcomeNotice) return;
+    const timeout = window.setTimeout(() => setTradeOutcomeNotice(null), 6000);
+    return () => window.clearTimeout(timeout);
+  }, [tradeOutcomeNotice]);
+
 useEffect(() => {
   async function loadTheme() {
     try {
@@ -2571,23 +2577,35 @@ let path = `M ${points[0].x},${points[0].y}`;
 
       {tradeOutcomeNotice && (
         <div
-          role="status"
-          aria-live="polite"
+          role="alert"
+          aria-live="assertive"
           style={{
-            margin: "10px 12px",
-            padding: "12px 14px",
-            borderRadius: 10,
-            border: `1px solid ${tradeOutcomeNotice.outcome === "WIN" ? "#20c997" : "#ef6464"}`,
-            background: tradeOutcomeNotice.outcome === "WIN" ? "rgba(32,201,151,.12)" : "rgba(239,100,100,.12)",
-            color: "var(--foreground, #fff)",
+            position: "fixed",
+            top: "calc(16px + env(safe-area-inset-top))",
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 99999,
+            width: "min(560px, calc(100vw - 28px))",
+            boxSizing: "border-box",
+            padding: "16px 18px",
+            borderRadius: 14,
+            border: `2px solid ${tradeOutcomeNotice.outcome === "WIN" ? "#20e58a" : "#ff526b"}`,
+            background: tradeOutcomeNotice.outcome === "WIN" ? "linear-gradient(135deg, #063d2b, #101f1a)" : "linear-gradient(135deg, #511b29, #24151b)",
+            color: "#ffffff",
+            boxShadow: "0 14px 45px rgba(0,0,0,.55)",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 10
+            gap: 12
           }}
         >
-          <strong style={{ fontSize: 12 }}>{tradeOutcomeNotice.message}</strong>
-          <button type="button" aria-label="Dismiss trade notification" onClick={() => setTradeOutcomeNotice(null)} style={{ background: "transparent", border: 0, color: "inherit", cursor: "pointer", fontSize: 18 }}>×</button>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+            <span aria-hidden="true" style={{ fontSize: 28, fontWeight: 900, lineHeight: 1, color: tradeOutcomeNotice.outcome === "WIN" ? "#20e58a" : "#ff526b" }}>
+              {tradeOutcomeNotice.outcome === "WIN" ? "✓" : "×"}
+            </span>
+            <strong style={{ fontSize: 13, lineHeight: 1.55 }}>{tradeOutcomeNotice.message}</strong>
+          </div>
+          <button type="button" aria-label="Dismiss trade notification" onClick={() => setTradeOutcomeNotice(null)} style={{ flex: "0 0 auto", background: "transparent", border: 0, color: "#ffffff", cursor: "pointer", fontSize: 24, lineHeight: 1 }}>×</button>
         </div>
       )}
 
