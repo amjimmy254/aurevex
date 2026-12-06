@@ -403,6 +403,11 @@ async function releaseRejectedPalplussWithdrawal(input: {
 }
 
 export async function POST(request: NextRequest) {
+  return NextResponse.json(
+    { error: "AUREVEX is operating in demo-only mode. Withdrawals are unavailable." },
+    { status: 410, headers: { "Cache-Control": "no-store" } }
+  );
+
   if (!WITHDRAWAL_REQUESTS_ENABLED) {
     return NextResponse.json(
       { error: "Withdrawal requests are disabled." },
