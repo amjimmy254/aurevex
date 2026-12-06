@@ -470,8 +470,11 @@ const expirySeconds = Number(body.expirySeconds);
   const amountKES =
     Math.round((amountUSD / usdPerKes) * 100) / 100;
   const exposureKES = Math.round((amountKES * riskMultiplier) * 100) / 100;
+  const platformFeeRate = 0.01;
+  const platformFeeKES = Math.round(amountKES * platformFeeRate * 100) / 100;
+  const platformFeeUSD = Number((platformFeeKES * usdPerKes).toFixed(2));
 
-  if (!Number.isFinite(amountKES) || amountKES <= 0 || !Number.isFinite(exposureKES) || exposureKES <= 0) {
+  if (!Number.isFinite(amountKES) || amountKES <= 0 || !Number.isFinite(exposureKES) || exposureKES <= 0 || !Number.isFinite(platformFeeKES) || platformFeeKES <= 0) {
     return error("Invalid converted stake.");
   }
 
@@ -675,9 +678,10 @@ if (
       return error("Your genuine wallet is restricted. Contact support.", 403);
     }
 
-    if (Number(wallet.available_balance) < exposureKES) {
+    const totalRequiredKES = Math.round((exposureKES + platformFeeKES) * 100) / 100;
+    if (Number(wallet.available_balance) < totalRequiredKES) {
       await client.query("ROLLBACK");
-      return error("Insufficient genuine wallet balance.", 409);
+      return error("Insufficient genuine wallet balance for the trade exposure and 1% platform fee.", 409);
     }
 
     const tradeId = randomUUID();
@@ -699,6 +703,52 @@ if (
     if (!walletUpdate.rows[0]) {
       throw new Error("Could not reserve genuine wallet funds.");
     }
+
+    const feeDebit = await client.query(
+      `UPDATE public.real_funds_wallets
+       SET available_balance = available_balance - $2,
+           updated_at = NOW()
+       WHERE id = $1
+         AND available_balance >= $2
+         AND is_frozen = FALSE
+         AND reversal_due = 0
+       RETURNING id`,
+      [wallet.id, platformFeeKES.toFixed(2)]
+    );
+    if (!feeDebit.rows[0]) {
+      throw new Error("Could not collect the 1% platform fee.");
+    }
+
+    const feeReference = `aurevex-platform-fee:${tradeId}`;
+    const feeMetadata = {
+      tradeId,
+      feeRate: platformFeeRate,
+      feeRatePercent: 1,
+      stakeUSD: amountUSD,
+      stakeKES: amountKES,
+      feeUSD: platformFeeUSD,
+      feeKES: platformFeeKES,
+      riskMultiplier,
+      source: "GENUINE_TRADE_OPEN"
+    };
+
+    await client.query(
+      `INSERT INTO public.real_funds_transactions (
+         user_id, wallet_id, transaction_type, status, amount,
+         currency, source_reference, idempotency_key, metadata
+       )
+       VALUES ($1, $2, 'PLATFORM_FEE', 'SUCCEEDED', $3, 'KES', $4, $4, $5::jsonb)`,
+      [userId, wallet.id, platformFeeKES.toFixed(2), feeReference, JSON.stringify(feeMetadata)]
+    );
+
+    await client.query(
+      `INSERT INTO public.platform_fee_events (
+         user_id, source_reference, fee_amount, currency, status, metadata
+       )
+       VALUES ($1, $2, $3, 'KES', 'CONFIRMED', $4::jsonb)
+       ON CONFLICT (source_reference) DO NOTHING`,
+      [userId, feeReference, platformFeeKES.toFixed(2), JSON.stringify(feeMetadata)]
+    );
 
     const tradeResult = await client.query(
       `INSERT INTO public.real_trades (
@@ -766,6 +816,9 @@ JSON.stringify({
           payoutMultiplier: 1.95,
           usdPerKes,
           exchangeRateSource: "open.er-api.com",
+          platformFeeRate,
+          platformFeeKES,
+          platformFeeUSD,
           entryDigit,
           selectedDigit,
           expirySeconds,
@@ -817,6 +870,10 @@ JSON.stringify({
         amountKES,
         exposureUSD,
         exposureKES,
+        platformFeeRate,
+        platformFeeKES,
+        platformFeeUSD,
+        totalDebitedKES: Number((exposureKES + platformFeeKES).toFixed(2)),
         riskMultiplier,
         usdPerKes,
         genuine: true
