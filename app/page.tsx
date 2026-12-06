@@ -1610,9 +1610,7 @@ isReal
     }
 
     if (isReal) {
-      setMessage(
-        `Trade opened. 1% platform fee: KES ${Number(data.platformFeeKES || 0).toFixed(2)} (about ${Number(data.platformFeeUSD || 0).toFixed(2)}).`
-      );
+      setMessage("REAL trade opened successfully.");
       setRealTrades((current) => [
         data.trade,
         ...current.filter(
