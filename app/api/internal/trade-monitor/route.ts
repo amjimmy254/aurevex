@@ -271,6 +271,9 @@ export async function POST(request: NextRequest) {
     let closeReason: string | null = null;
     let closePrice: number | null = null;
     let closeDigit: number | null = null;
+    let lastSettlementOutcome: "WIN" | "LOSS" | null = null;
+    let lastSettlementDigit: number | null = null;
+    let lastSettlementIndex = Number(trade.processed_movement_count ?? 0);
     let processedThisCall = 0;
 
     while (nextTick <= dueTick && processedThisCall < 120) {
@@ -301,6 +304,9 @@ export async function POST(request: NextRequest) {
       sessionNet = calculateBinarySessionNetResult(sessionNet, exposure, winning);
       processedCount += 1;
       processedThisCall += 1;
+      lastSettlementOutcome = winning ? "WIN" : "LOSS";
+      lastSettlementDigit = movementDigit;
+      lastSettlementIndex = processedCount;
       closePrice = movementPrice;
       closeDigit = movementDigit;
 
@@ -330,8 +336,8 @@ export async function POST(request: NextRequest) {
     if (closeReason) {
       const finalStatus = sessionNet >= 0 ? "WON" : "LOST";
       const updated = await client.query(
-        "UPDATE demo_trades SET status = $2, simulated_result = $3, processed_movement_count = $4, last_processed_at = to_timestamp($5 / 1000.0), expiry_price = $6, expiry_digit = $7, close_reason = $8, settled_at = NOW() WHERE id = $1 AND status = 'PENDING' RETURNING id",
-        [trade.id, finalStatus, sessionNet.toFixed(2), processedCount, nextTick - 2000, closePrice, closeDigit, closeReason]
+        "UPDATE demo_trades SET status = $2, simulated_result = $3, processed_movement_count = $4, last_processed_at = to_timestamp($5 / 1000.0), expiry_price = $6, expiry_digit = $7, close_reason = $8, settled_at = NOW(), last_settlement_outcome = $9, last_settlement_digit = $10, last_settlement_index = $11 WHERE id = $1 AND status = 'PENDING' RETURNING id",
+        [trade.id, finalStatus, sessionNet.toFixed(2), processedCount, nextTick - 2000, closePrice, closeDigit, closeReason, lastSettlementOutcome, lastSettlementDigit, lastSettlementIndex]
       );
       if (updated.rowCount !== 1) throw new Error("Demo session close was not confirmed.");
       await client.query("COMMIT");
@@ -340,8 +346,8 @@ export async function POST(request: NextRequest) {
 
     if (processedThisCall > 0) {
       await client.query(
-        "UPDATE demo_trades SET simulated_result = $2, processed_movement_count = $3, last_processed_at = to_timestamp($4 / 1000.0), expiry_price = $5, expiry_digit = $6 WHERE id = $1 AND status = 'PENDING'",
-        [trade.id, sessionNet.toFixed(2), processedCount, nextTick - 2000, closePrice, closeDigit]
+        "UPDATE demo_trades SET simulated_result = $2, processed_movement_count = $3, last_processed_at = to_timestamp($4 / 1000.0), expiry_price = $5, expiry_digit = $6, last_settlement_outcome = $7, last_settlement_digit = $8, last_settlement_index = $9 WHERE id = $1 AND status = 'PENDING'",
+        [trade.id, sessionNet.toFixed(2), processedCount, nextTick - 2000, closePrice, closeDigit, lastSettlementOutcome, lastSettlementDigit, lastSettlementIndex]
       );
     }
     await client.query("COMMIT");
