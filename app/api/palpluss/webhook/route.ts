@@ -853,6 +853,23 @@ if (verified.type !== "STK") {
   );
 }
 
+if (verified.external_reference === "AIPTEST") {
+  // The one-time KES 1 delivery test must never credit a wallet or unlock access.
+  const testUpdate = await db.query(
+    `UPDATE public.ai_predictor_stk_smoke_tests
+     SET provider_status = $1, updated_at = NOW()
+     WHERE provider_transaction_id = $2`,
+    [verified.status, verified.transaction_id]
+  );
+  return NextResponse.json({
+    received: true,
+    verified: true,
+    smokeTest: true,
+    matched: testUpdate.rowCount === 1,
+    financialAction: "none"
+  });
+}
+
 if (typeof verified.external_reference === "string" &&
     verified.external_reference.startsWith("AURT")) {
   // Delivery smoke tests are intentionally not deposits or subscriptions.
