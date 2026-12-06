@@ -219,7 +219,7 @@ export async function POST(request: NextRequest) {
       const locked = await client.query(
         `SELECT id, asset, amount, expiry_seconds,
                 created_at, contract_type, contract_prediction,
-                direction, entry_price, entry_digit, selected_digit,
+                direction, entry_price, entry_digit, entry_digit AS selected_digit,
          risk_multiplier
          FROM demo_trades
          WHERE id::text = $1
