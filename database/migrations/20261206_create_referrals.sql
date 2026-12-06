@@ -10,7 +10,7 @@ WHERE referral_code IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS app_users_referral_code_key
   ON public.app_users (referral_code);
 
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint WHERE conname = 'app_users_referred_by_fkey'
@@ -19,7 +19,7 @@ BEGIN
       ADD CONSTRAINT app_users_referred_by_fkey
       FOREIGN KEY (referred_by) REFERENCES public.app_users(id) ON DELETE RESTRICT;
   END IF;
-END $;
+END $$;
 
 CREATE INDEX IF NOT EXISTS app_users_referred_by_idx
   ON public.app_users (referred_by);
