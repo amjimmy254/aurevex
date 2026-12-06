@@ -17,7 +17,9 @@ import {
 import {
   getAnimationTickCount,
   getRoundMovementCount,
-  getTimedTradeMovementIndexes
+  getTimedTradeMovementIndexes,
+  getTradeSettlementBoundary,
+  getDueTradeSettlementCount
 } from "../lib/market-animation.ts";
 
 const SEED = "0123456789abcdef".repeat(4);
