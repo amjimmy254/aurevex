@@ -3844,16 +3844,15 @@ fontWeight="400"
   <strong>
   {realWalletBalance === null || usdPerKes === null
     ? realWalletError || "Loading..."
-    : `$${(realWalletBalance * usdPerKes).toLocaleString("en-US", {
+    : `${((realWalletBalance * usdPerKes) + realWalletDisplayOffset).toLocaleString("en-US", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
       })}`}
 </strong>
 
-{realWalletDisplayOffset > 0 && (
+{realWalletBalance !== null && usdPerKes !== null && realWalletDisplayOffset > 0 && (
   <small style={{ display: "block", marginTop: "8px", color: "#d6a93a" }}>
-    Display-only amount (not real funds): $
-    {realWalletDisplayOffset.toFixed(2)}
+    Actual funds: ${(realWalletBalance * usdPerKes).toFixed(2)} · Promotional display: ${realWalletDisplayOffset.toFixed(2)}
   </small>
 )}
    
