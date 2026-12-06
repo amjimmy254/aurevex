@@ -61,7 +61,7 @@ useEffect(() => {
   };
 
   updateClock();
-  const interval = setInterval(updateClock, 1000);
+  const interval = setInterval(updateClock, 15000);
 
   return () => clearInterval(interval);
 }, []);
@@ -100,6 +100,7 @@ useEffect(() => {
   let latestPrice: number | null = null;
   let pendingChartPrune = 0;
   let roundSyncInFlight = false;
+  let marketRequestInFlight = false;
 
   const priceDigits =
     asset === "USD/JPY"
@@ -174,6 +175,9 @@ useEffect(() => {
   setMarketLoading(true);
 
   async function loadSimulatedMarket() {
+    if (marketRequestInFlight || cancelled) return;
+    marketRequestInFlight = true;
+
     try {
       const response = await fetch(
         `/api/market-price?asset=${encodeURIComponent(asset)}&timeframe=${encodeURIComponent(timeframe)}`,
@@ -373,6 +377,8 @@ useEffect(() => {
 
         setMarketLoading(false);
       }
+    } finally {
+      marketRequestInFlight = false;
     }
   }
 
@@ -483,7 +489,7 @@ if (
 
   void loadPublishedDigitStats();
 
-  const interval = setInterval(loadPublishedDigitStats, 1000);
+  const interval = setInterval(loadPublishedDigitStats, 5000);
 
   return () => {
     cancelled = true;
