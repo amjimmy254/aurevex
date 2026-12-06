@@ -11,9 +11,8 @@ import {
 } from "@/lib/palpluss";
 export const runtime = "nodejs";
 
-// Live STK deposits enabled following provider approval.
-const PALPLUSS_DEPOSITS_ENABLED =
-  process.env.PALPLUSS_DEPOSITS_ENABLED === "true";
+// New provider deposits are disabled in demo-only mode.
+const PALPLUSS_DEPOSITS_ENABLED = false;
 
 function providerErrorResponse(error: unknown, reference: string) {
   if (error instanceof PalplussApiError) {
@@ -98,11 +97,6 @@ function providerErrorResponse(error: unknown, reference: string) {
 }
 
 export async function POST(request: NextRequest) {
-  return NextResponse.json(
-    { error: "AUREVEX is operating in demo-only mode. Deposits are unavailable." },
-    { status: 410, headers: { "Cache-Control": "no-store" } }
-  );
-
   if (!PALPLUSS_DEPOSITS_ENABLED) {
     return NextResponse.json(
       { error: "Palpluss deposits are not enabled yet." },
