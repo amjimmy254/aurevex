@@ -581,38 +581,54 @@ useEffect(() => {
     } catch {}
   }, []);
 
-  function playTradeOutcomeSound(outcome: "WIN" | "LOSS") {
-    if (!soundEnabled || typeof window === "undefined") return;
+  function playTradeOutcomeSound(
+    outcome: "WIN" | "LOSS",
+    forcePreview = false
+  ) {
+    if ((!soundEnabled && !forcePreview) || typeof window === "undefined") return;
     try {
       const AudioContextClass =
         window.AudioContext || (window as any).webkitAudioContext;
-      if (!AudioContextClass) return;
+      if (!AudioContextClass) {
+        console.warn("This browser does not support Web Audio.");
+        return;
+      }
       const context =
         tradeAudioContextRef.current || new AudioContextClass();
       tradeAudioContextRef.current = context;
-      void context.resume();
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      const now = context.currentTime;
-      if (outcome === "WIN") {
-        oscillator.type = "sine";
-        oscillator.frequency.setValueAtTime(660, now);
-        oscillator.frequency.setValueAtTime(880, now + 0.13);
-        oscillator.frequency.setValueAtTime(1046, now + 0.26);
+
+      const playTone = () => {
+        if (context.state !== "running") return;
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        const now = context.currentTime;
+        if (outcome === "WIN") {
+          oscillator.type = "sine";
+          oscillator.frequency.setValueAtTime(660, now);
+          oscillator.frequency.setValueAtTime(880, now + 0.16);
+          oscillator.frequency.setValueAtTime(1046, now + 0.32);
+        } else {
+          oscillator.type = "triangle";
+          oscillator.frequency.setValueAtTime(440, now);
+          oscillator.frequency.setValueAtTime(330, now + 0.18);
+          oscillator.frequency.setValueAtTime(220, now + 0.36);
+        }
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.22, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.62);
+        oscillator.start(now);
+        oscillator.stop(now + 0.65);
+      };
+
+      if (context.state === "running") {
+        playTone();
       } else {
-        oscillator.type = "triangle";
-        oscillator.frequency.setValueAtTime(440, now);
-        oscillator.frequency.setValueAtTime(330, now + 0.16);
-        oscillator.frequency.setValueAtTime(220, now + 0.32);
+        void context.resume().then(playTone).catch((error) => {
+          console.warn("Could not resume trade audio:", error);
+        });
       }
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.16, now + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
-      oscillator.start(now);
-      oscillator.stop(now + 0.5);
-      oscillator.onended = () => {};
     } catch (error) {
       console.warn("Trade outcome sound unavailable:", error);
     }
@@ -2312,20 +2328,13 @@ let path = `M ${points[0].x},${points[0].y}`;
               onClick={() => {
                 const nextEnabled = !soundEnabled;
                 setSoundEnabled(nextEnabled);
-                if (nextEnabled && typeof window !== "undefined") {
-                  try {
-                    const AudioContextClass =
-                      window.AudioContext || (window as any).webkitAudioContext;
-                    if (AudioContextClass) {
-                      tradeAudioContextRef.current =
-                        tradeAudioContextRef.current || new AudioContextClass();
-                      void tradeAudioContextRef.current.resume();
-                    }
-                  } catch {}
-                }
                 try {
                   localStorage.setItem("aurevex-sound-enabled", String(nextEnabled));
                 } catch {}
+                if (nextEnabled) {
+                  // iOS Safari requires audio to be unlocked by a direct user tap.
+                  playTradeOutcomeSound("WIN", true);
+                }
               }}
             >
               <span>{soundEnabled ? "♫" : "♪"}</span>
