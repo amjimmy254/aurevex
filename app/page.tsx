@@ -570,7 +570,7 @@ useEffect(() => {
   return () => { active = false; };
 }, []);
 
-  const [theme, setTheme] = useState<"DARK" | "LIGHT">("DARK");
+  const theme = "DARK";
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [tradeOutcomeNotice, setTradeOutcomeNotice] = useState<{ outcome: "WIN" | "LOSS"; message: string } | null>(null);
   const [outcomeDigitHighlight, setOutcomeDigitHighlight] = useState<{ digit: number; outcome: "WIN" | "LOSS" } | null>(null);
@@ -708,28 +708,10 @@ useEffect(() => {
   }, [outcomeDigitHighlight]);
 
 useEffect(() => {
-  async function loadTheme() {
-    try {
-      const response = await fetch("/api/theme", {
-        cache: "no-store"
-      });
-      const data = await response.json();
-
-      if (response.ok && (data.theme === "DARK" || data.theme === "LIGHT")) {
-        setTheme(data.theme);
-      }
-    } catch (error) {
-      console.error("Theme loading error:", error);
-    }
-  }
-
-  loadTheme();
+  document.documentElement.dataset.theme = "dark";
+  localStorage.setItem("aurevex-theme", "DARK");
 }, []);
 
-useEffect(() => {
-  document.documentElement.dataset.theme = theme.toLowerCase();
-  localStorage.setItem("aurevex-theme", theme);
-}, [theme]);
   const [tradeMode, setTradeMode] = useState("AUTO");
   const [autoTrading, setAutoTrading] = useState(false);
   const [autoMessage, setAutoMessage] = useState("");
@@ -2420,29 +2402,6 @@ let path = `M ${points[0].x},${points[0].y}`;
           <div className="header-preferences" aria-label="Display and sound settings">
             <button
               type="button"
-              className={`header-preference-toggle ${theme === "LIGHT" ? "active" : ""}`}
-              aria-label={theme === "DARK" ? "Switch to light theme" : "Switch to dark theme"}
-              title={theme === "DARK" ? "Switch to light theme" : "Switch to dark theme"}
-              onClick={async () => {
-                const nextTheme = theme === "DARK" ? "LIGHT" : "DARK";
-                setTheme(nextTheme);
-                try {
-                  const response = await fetch("/api/theme", {
-                    method: "PATCH",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ theme: nextTheme })
-                  });
-                  if (!response.ok) throw new Error("Theme preference could not be saved.");
-                } catch (error) {
-                  console.error("Theme save error:", error);
-                }
-              }}
-            >
-              <span>{theme === "DARK" ? "☀" : "☾"}</span>
-              <small>{theme === "DARK" ? "LIGHT" : "DARK"}</small>
-            </button>
-            <button
-              type="button"
               className={`header-preference-toggle sound-toggle ${soundEnabled ? "active" : ""}`}
               aria-label={soundEnabled ? "Turn trade sounds off" : "Turn trade sounds on"}
               title={soundEnabled ? "Trade sounds on" : "Trade sounds off"}
@@ -2830,7 +2789,7 @@ let path = `M ${points[0].x},${points[0].y}`;
                         y1={y}
                        x2="650"
                         y2={y}
-                        stroke={theme === "LIGHT" ? "#d6dfeb" : "#263448"}
+                        stroke="#263448"
                         strokeDasharray="4 6"
                       />
                     ))}
@@ -2838,14 +2797,12 @@ let path = `M ${points[0].x},${points[0].y}`;
 <path
   d={chartCoordinates}
   fill="none"
-  stroke={theme === "LIGHT" ? "#2563eb" : "#ffffff"}
+  stroke="#ffffff"
   strokeWidth="2"
   strokeLinecap="round"
   strokeLinejoin="round"
   style={{
-    filter: theme === "LIGHT"
-      ? "drop-shadow(0 0 5px #2563eb)"
-      : "drop-shadow(0 0 5px #ffffff)",
+    filter: "drop-shadow(0 0 5px #ffffff)",
   }}
 />
                    
@@ -5863,268 +5820,6 @@ overscroll-behavior-x: none;
 .auto-controls .multiplier-control label,
 .auto-controls .multiplier-control input {
   color: #facc15;
-}
-/* AUREVEX LIGHT THEME */
-:global(html[data-theme="light"]) body {
-  background: #f1f5f9 !important;
-  color: #172033 !important;
-}
-
-:global(html[data-theme="light"]) .aurevex {
-  background: #f1f5f9 !important;
-  color: #172033 !important;
-}
-
-:global(html[data-theme="light"]) .topbar,
-:global(html[data-theme="light"]) .market-strip {
-  background: #ffffff !important;
-  border-color: #dbe3ee !important;
-}
-
-:global(html[data-theme="light"]) .chart-card,
-:global(html[data-theme="light"]) .trade-card,
-:global(html[data-theme="light"]) .positions-card,
-:global(html[data-theme="light"]) .page-card,
-:global(html[data-theme="light"]) .placeholder-card {
-  background: #ffffff !important;
-  border: 1px solid #dbe3ee !important;
-  box-shadow: 0 5px 18px #17203312 !important;
-  color: #172033 !important;
-}
-
-:global(html[data-theme="light"]) .chart {
-  background-color: #f8fafc !important;
-  border-color: #cbd5e1 !important;
-}
-
-:global(html[data-theme="light"]) .aurevex h1,
-:global(html[data-theme="light"]) .aurevex h2,
-:global(html[data-theme="light"]) .aurevex h3,
-:global(html[data-theme="light"]) .aurevex strong,
-:global(html[data-theme="light"]) .aurevex label,
-:global(html[data-theme="light"]) .aurevex p {
-  color: #172033;
-}
-
-:global(html[data-theme="light"]) .aurevex input,
-:global(html[data-theme="light"]) .aurevex select {
-  background: #f8fafc !important;
-  color: #172033 !important;
-  border-color: #cbd5e1 !important;
-}
-
-:global(html[data-theme="light"]) .bottom-nav {
-  background: #ffffff !important;
-  border-top: 1px solid #dbe3ee !important;
-  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-}
-
-:global(html[data-theme="light"]) .nav-item {
-  color: #64748b !important;
-}
-
-:global(html[data-theme="light"]) .nav-item.active {
-  color: #7041c5 !important;
-}
-/* =========================================
-   AUREVEX PREMIUM LIGHT THEME
-   ========================================= */
-
-:global(html[data-theme="light"]) body,
-:global(html[data-theme="light"]) .aurevex {
-  background: #f3f6fb !important;
-  color: #17243a !important;
-}
-
-/* Main surfaces */
-:global(html[data-theme="light"]) .topbar,
-:global(html[data-theme="light"]) .market-strip,
-:global(html[data-theme="light"]) .chart-card,
-:global(html[data-theme="light"]) .trade-card,
-:global(html[data-theme="light"]) .positions-card,
-:global(html[data-theme="light"]) .page-card,
-:global(html[data-theme="light"]) .placeholder-card,
-:global(html[data-theme="light"]) .panel,
-:global(html[data-theme="light"]) .history-card,
-:global(html[data-theme="light"]) .market-card,
-:global(html[data-theme="light"]) .wallet-balance-card,
-:global(html[data-theme="light"]) .notice-card {
-  background: #ffffff !important;
-  color: #17243a !important;
-  border: 1px solid #dce4ef !important;
-  box-shadow: 0 4px 16px rgba(25, 45, 75, 0.06) !important;
-}
-
-/* Main text */
-:global(html[data-theme="light"]) .aurevex h1,
-:global(html[data-theme="light"]) .aurevex h2,
-:global(html[data-theme="light"]) .aurevex h3,
-:global(html[data-theme="light"]) .aurevex h4,
-:global(html[data-theme="light"]) .aurevex strong,
-:global(html[data-theme="light"]) .aurevex label,
-:global(html[data-theme="light"]) .aurevex p,
-:global(html[data-theme="light"]) .aurevex td,
-:global(html[data-theme="light"]) .aurevex th {
-  color: #17243a !important;
-}
-
-/* Secondary text */
-:global(html[data-theme="light"]) .muted,
-:global(html[data-theme="light"]) .nav-label,
-:global(html[data-theme="light"]) .stat-label,
-:global(html[data-theme="light"]) .field-label,
-:global(html[data-theme="light"]) .aurevex small,
-:global(html[data-theme="light"]) .aurevex .chart-info {
-  color: #64748b !important;
-}
-
-/* Form controls */
-:global(html[data-theme="light"]) .aurevex input,
-:global(html[data-theme="light"]) .aurevex select,
-:global(html[data-theme="light"]) .aurevex textarea {
-  background: #f8fafd !important;
-  color: #17243a !important;
-  border: 1px solid #cbd5e1 !important;
-  box-shadow: none !important;
-}
-
-:global(html[data-theme="light"]) .aurevex input::placeholder,
-:global(html[data-theme="light"]) .aurevex textarea::placeholder {
-  color: #94a3b8 !important;
-  opacity: 1 !important;
-}
-
-/* Buttons */
-:global(html[data-theme="light"]) .primary-button,
-:global(html[data-theme="light"]) .trade-submit,
-:global(html[data-theme="light"]) .trade-button {
-  background: #263b63 !important;
-  color: #ffffff !important;
-  border: 1px solid #263b63 !important;
-}
-
-:global(html[data-theme="light"]) .secondary-button {
-  background: #edf2f8 !important;
-  color: #263b63 !important;
-  border: 1px solid #d5dfeb !important;
-}
-
-:global(html[data-theme="light"]) .buy-button {
-  background: #dcfce7 !important;
-  color: #166534 !important;
-  border: 1px solid #86efac !important;
-}
-
-:global(html[data-theme="light"]) .sell-button {
-  background: #fee2e2 !important;
-  color: #991b1b !important;
-  border: 1px solid #fecaca !important;
-}
-
-/* Tables and history */
-:global(html[data-theme="light"]) .history-row,
-:global(html[data-theme="light"]) .trade-row {
-  background: #ffffff !important;
-  color: #17243a !important;
-  border-bottom: 1px solid #e5eaf2 !important;
-}
-
-:global(html[data-theme="light"]) .history-row:nth-child(even),
-:global(html[data-theme="light"]) .trade-row:nth-child(even) {
-  background: #f8fafd !important;
-}
-
-/* Chart surfaces */
-:global(html[data-theme="light"]) .chart,
-:global(html[data-theme="light"]) .market-chart,
-:global(html[data-theme="light"]) .chart-placeholder {
-  background: #f8fafd !important;
-  border-color: #d5dfeb !important;
-}
-
-:global(html[data-theme="light"]) .chart-price,
-:global(html[data-theme="light"]) .market-price {
-  color: #17243a !important;
-}
-
-/* Navigation */
-:global(html[data-theme="light"]) .bottom-nav {
-  background: #ffffff !important;
-  border-top: 1px solid #dce4ef !important;
-  box-shadow: 0 -4px 16px rgba(25, 45, 75, 0.05) !important;
-}
-
-:global(html[data-theme="light"]) .nav-item {
-  color: #64748b !important;
-}
-
-:global(html[data-theme="light"]) .nav-item.active {
-  color: #5b43b5 !important;
-  font-weight: 700 !important;
-}
-
-/* Gold highlights */
-:global(html[data-theme="light"]) .gold,
-:global(html[data-theme="light"]) .eyebrow {
-  color: #956515 !important;
-}
-
-/* Keep profit and loss colours clear */
-:global(html[data-theme="light"]) .green,
-:global(html[data-theme="light"]) .won {
-  color: #15803d !important;
-}
-
-:global(html[data-theme="light"]) .red,
-:global(html[data-theme="light"]) .lost {
-  color: #b91c1c !important;
-}
-
-/* LIGHT THEME VISIBILITY FIXES: override dark inline text and surfaces */
-:global(html[data-theme="light"]) .aurevex [style*="color: #ffffff"]:not(button):not(button *):not([role="alert"]):not([role="alert"] *),
-:global(html[data-theme="light"]) .aurevex [style*="color: #e5edf8"],
-:global(html[data-theme="light"]) .aurevex [style*="color: #9aa9bd"],
-:global(html[data-theme="light"]) .aurevex [style*="color: #8795a9"],
-:global(html[data-theme="light"]) .aurevex [style*="color: #94a3b8"] {
-  color: #26364d !important;
-}
-
-:global(html[data-theme="light"]) .aurevex .menu-panel,
-:global(html[data-theme="light"]) .aurevex .wallet-modal,
-:global(html[data-theme="light"]) .aurevex .settings-row,
-:global(html[data-theme="light"]) .aurevex .stat-card,
-:global(html[data-theme="light"]) .aurevex .trade-row,
-:global(html[data-theme="light"]) .aurevex .history-card,
-:global(html[data-theme="light"]) .aurevex .market-card,
-:global(html[data-theme="light"]) .aurevex .modal-content,
-:global(html[data-theme="light"]) .aurevex .menu-section {
-  background: #ffffff !important;
-  color: #17243a !important;
-  border-color: #dce4ef !important;
-}
-
-:global(html[data-theme="light"]) .aurevex [style*="background: #172438"] {
-  background: #f8fafd !important;
-  color: #17243a !important;
-  border-color: #dce4ef !important;
-}
-
-:global(html[data-theme="light"]) .aurevex .multiplier-control label,
-:global(html[data-theme="light"]) .aurevex .multiplier-control input,
-:global(html[data-theme="light"]) .aurevex label[style*="color: #facc15"] {
-  color: #8a5a00 !important;
-}
-
-:global(html[data-theme="light"]) .aurevex .error-banner,
-:global(html[data-theme="light"]) .aurevex .error-text {
-  color: #b42318 !important;
-  background: #fff1f0 !important;
-  border-color: #f3b4ae !important;
-}
-
-/* Improve separators */
-:global(html[data-theme="light"]) .aurevex hr {
-  border-color: #e2e8f0 !important;
 }
       `}</style>
     </main>
