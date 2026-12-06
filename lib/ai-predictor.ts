@@ -1,7 +1,10 @@
 import { db } from "@/lib/db";
 
-export const AI_PREDICTOR_WEEKLY_PRICE_USD = 20;
-export const AI_PREDICTOR_ACCESS_DAYS = 7;
+export const AI_PREDICTOR_PLANS = {
+  weekly: { priceUsd: 10, accessDays: 7 },
+  monthly: { priceUsd: 30, accessDays: 30 },
+} as const;
+export type AiPredictorPlan = keyof typeof AI_PREDICTOR_PLANS;
 
 export async function getActivePredictorSubscription(userId: string) {
   const result = await db.query(
@@ -32,7 +35,7 @@ export async function reconcileAiPredictorPayment(verified: {
   try {
     await client.query("BEGIN");
     const paymentResult = await client.query(
-      `SELECT id, user_id, reference, phone_number, amount_kes, status,
+      `SELECT id, user_id, reference, phone_number, amount_kes, access_days, status,
               provider_transaction_id
        FROM public.ai_predictor_payments
        WHERE reference = $1
@@ -64,16 +67,16 @@ export async function reconcileAiPredictorPayment(verified: {
         await client.query(
           `INSERT INTO public.ai_predictor_subscriptions
              (user_id, starts_at, expires_at, last_payment_id, updated_at)
-           VALUES ($1, NOW(), NOW() + INTERVAL '7 days', $2, NOW())
+           VALUES ($1, NOW(), NOW() + ($3 * INTERVAL '1 day'), $2, NOW())
            ON CONFLICT (user_id) DO UPDATE SET
              starts_at = CASE
                WHEN ai_predictor_subscriptions.expires_at > NOW()
                THEN ai_predictor_subscriptions.starts_at ELSE NOW() END,
              expires_at = GREATEST(ai_predictor_subscriptions.expires_at, NOW())
-                          + INTERVAL '7 days',
+                          + (EXCLUDED.expires_at - EXCLUDED.starts_at),
              last_payment_id = EXCLUDED.last_payment_id,
              updated_at = NOW()`,
-          [payment.user_id, payment.id]
+          [payment.user_id, payment.id, Number(payment.access_days)]
         );
       }
     } else if (["FAILED", "CANCELLED", "EXPIRED"].includes(verified.status)) {
