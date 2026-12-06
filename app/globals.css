@@ -1199,3 +1199,202 @@ a {
     font-size: 9px;
   }
 }
+
+
+/* =========================================
+   AUREVEX GLOBAL LIGHT THEME OVERRIDES
+   Applies to every dashboard surface and control.
+   ========================================= */
+html[data-theme="light"] {
+  color-scheme: light;
+  --background: #f2f5fb;
+  --panel: #ffffff;
+  --panel-light: #eaf0f8;
+  --gold: #9a6817;
+  --gold-light: #80530c;
+  --text: #17243a;
+  --muted: #586981;
+  --border: #d5deeb;
+  --green: #13834b;
+  --red: #c03945;
+  background: #f2f5fb !important;
+}
+html[data-theme="light"] body {
+  background: #f2f5fb !important;
+  color: #17243a !important;
+}
+html[data-theme="light"] .aurevex {
+  background: #f2f5fb !important;
+  color: #17243a !important;
+}
+html[data-theme="light"] .aurevex .topbar,
+html[data-theme="light"] .aurevex .market-strip,
+html[data-theme="light"] .aurevex .menu-panel,
+html[data-theme="light"] .aurevex .bottom-nav {
+  background: #ffffff !important;
+  color: #17243a !important;
+  border-color: #d5deeb !important;
+  box-shadow: 0 5px 20px rgba(24, 43, 72, .07) !important;
+}
+html[data-theme="light"] .aurevex .chart-card,
+html[data-theme="light"] .aurevex .trade-card,
+html[data-theme="light"] .aurevex .positions-card,
+html[data-theme="light"] .aurevex .page-card,
+html[data-theme="light"] .aurevex .placeholder-card,
+html[data-theme="light"] .aurevex .stat-card,
+html[data-theme="light"] .aurevex .wallet-balance-card,
+html[data-theme="light"] .aurevex .notice-card,
+html[data-theme="light"] .aurevex .modal-backdrop .wallet-modal {
+  background: #ffffff !important;
+  color: #17243a !important;
+  border-color: #d5deeb !important;
+  box-shadow: 0 5px 20px rgba(24, 43, 72, .07) !important;
+}
+html[data-theme="light"] .aurevex .chart,
+html[data-theme="light"] .aurevex .chart-svg,
+html[data-theme="light"] .aurevex .market-chart,
+html[data-theme="light"] .aurevex .chart-loading,
+html[data-theme="light"] .aurevex .empty-state {
+  background: #f7f9fd !important;
+  color: #17243a !important;
+  border-color: #d5deeb !important;
+}
+html[data-theme="light"] .aurevex h1,
+html[data-theme="light"] .aurevex h2,
+html[data-theme="light"] .aurevex h3,
+html[data-theme="light"] .aurevex h4,
+html[data-theme="light"] .aurevex p,
+html[data-theme="light"] .aurevex label,
+html[data-theme="light"] .aurevex strong,
+html[data-theme="light"] .aurevex span,
+html[data-theme="light"] .aurevex small,
+html[data-theme="light"] .aurevex div,
+html[data-theme="light"] .aurevex td,
+html[data-theme="light"] .aurevex th {
+  text-shadow: none !important;
+}
+html[data-theme="light"] .aurevex .brand,
+html[data-theme="light"] .aurevex .brand-button,
+html[data-theme="light"] .aurevex .menu-brand {
+  color: #17243a !important;
+}
+html[data-theme="light"] .aurevex .brand-icon {
+  background: linear-gradient(135deg, #d8a84e, #b77b22) !important;
+  color: #ffffff !important;
+}
+html[data-theme="light"] .aurevex .header-preference-toggle {
+  background: #edf2f9 !important;
+  color: #34465f !important;
+  border: 1px solid #c7d3e3 !important;
+}
+html[data-theme="light"] .aurevex .header-preference-toggle.active {
+  background: #e6efff !important;
+  color: #244c91 !important;
+  border: 1px solid #7da5e8 !important;
+  box-shadow: 0 0 0 2px rgba(80, 130, 210, .12) !important;
+}
+html[data-theme="light"] .aurevex input,
+html[data-theme="light"] .aurevex select,
+html[data-theme="light"] .aurevex textarea {
+  background: #f8fafd !important;
+  color: #17243a !important;
+  border: 1px solid #c7d3e3 !important;
+}
+html[data-theme="light"] .aurevex input::placeholder,
+html[data-theme="light"] .aurevex textarea::placeholder {
+  color: #8291a6 !important;
+}
+html[data-theme="light"] .aurevex button:not(.trade-submit):not(.trade-button):not(.buy-button):not(.sell-button) {
+  color: #263b5b;
+}
+html[data-theme="light"] .aurevex .contract,
+html[data-theme="light"] .aurevex .choice,
+html[data-theme="light"] .aurevex .digit,
+html[data-theme="light"] .aurevex .quick,
+html[data-theme="light"] .aurevex .secondary-button,
+html[data-theme="light"] .aurevex .quick-amounts button {
+  background: #edf2f8 !important;
+  color: #263b5b !important;
+  border: 1px solid #d1dce9 !important;
+}
+html[data-theme="light"] .aurevex .contract.active,
+html[data-theme="light"] .aurevex .choice.active,
+html[data-theme="light"] .aurevex .digit.active {
+  background: #e5f0ff !important;
+  color: #174f9c !important;
+  border: 1px solid #75a4e8 !important;
+}
+html[data-theme="light"] .aurevex .trade-submit,
+html[data-theme="light"] .aurevex .trade-button,
+html[data-theme="light"] .aurevex .primary-button {
+  background: linear-gradient(135deg, #294c80, #1e3a66) !important;
+  color: #ffffff !important;
+  border: 1px solid #1e3a66 !important;
+}
+html[data-theme="light"] .aurevex .buy-button {
+  background: #dcfce7 !important;
+  color: #166534 !important;
+  border-color: #86efac !important;
+}
+html[data-theme="light"] .aurevex .sell-button {
+  background: #fee2e2 !important;
+  color: #991b1b !important;
+  border-color: #fecaca !important;
+}
+html[data-theme="light"] .aurevex .trade-row,
+html[data-theme="light"] .aurevex .history-row,
+html[data-theme="light"] .aurevex .settings-row {
+  background: #ffffff !important;
+  color: #17243a !important;
+  border-color: #e1e7f0 !important;
+}
+html[data-theme="light"] .aurevex .trade-row small,
+html[data-theme="light"] .aurevex .history-row small,
+html[data-theme="light"] .aurevex .chart-info,
+html[data-theme="light"] .aurevex .section-label,
+html[data-theme="light"] .aurevex .stat-label,
+html[data-theme="light"] .aurevex .field-label,
+html[data-theme="light"] .aurevex .preview-note,
+html[data-theme="light"] .aurevex .disclaimer {
+  color: #64748b !important;
+}
+html[data-theme="light"] .aurevex .gold,
+html[data-theme="light"] .aurevex .eyebrow {
+  color: #956515 !important;
+}
+html[data-theme="light"] .aurevex .green,
+html[data-theme="light"] .aurevex .won,
+html[data-theme="light"] .aurevex .positive {
+  color: #15803d !important;
+}
+html[data-theme="light"] .aurevex .red,
+html[data-theme="light"] .aurevex .lost,
+html[data-theme="light"] .aurevex .negative,
+html[data-theme="light"] .aurevex .error-text {
+  color: #b42332 !important;
+}
+html[data-theme="light"] .aurevex .pending {
+  color: #946200 !important;
+}
+html[data-theme="light"] .aurevex .error-banner,
+html[data-theme="light"] .aurevex .trade-message {
+  background: #fff4e5 !important;
+  color: #8a4b08 !important;
+  border-color: #f3d19c !important;
+}
+html[data-theme="light"] .aurevex .menu-overlay {
+  background: rgba(21, 34, 54, .28) !important;
+}
+html[data-theme="light"] .aurevex .modal-backdrop {
+  background: rgba(21, 34, 54, .42) !important;
+}
+html[data-theme="light"] .aurevex svg text {
+  fill: #52647d !important;
+}
+html[data-theme="light"] .aurevex svg .grid-line,
+html[data-theme="light"] .aurevex svg line {
+  stroke: #d6dfeb !important;
+}
+html[data-theme="light"] .aurevex hr {
+  border-color: #e1e7f0 !important;
+}
