@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { SignJWT } from "jose";
 import { db } from "@/lib/db";
+import { randomBytes } from "crypto";
 
 export const runtime = "nodejs";
 
@@ -23,6 +24,8 @@ export async function POST(request: NextRequest) {
     const name = String(body.name || "").trim();
     const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
+    const referralCode = String(body.referralCode || "").trim().toUpperCase();
+    const ownReferralCode = `AUR${randomBytes(5).toString("hex").toUpperCase()}`;
 
     if (!name || name.length > 80) {
       return NextResponse.json(
@@ -49,11 +52,24 @@ export async function POST(request: NextRequest) {
 
     await client.query("BEGIN");
 
+    let referrerId: string | null = null;
+    if (referralCode) {
+      const referrer = await client.query(
+        `SELECT id FROM app_users WHERE referral_code = $1 LIMIT 1`,
+        [referralCode]
+      );
+      if (!referrer.rows[0]) {
+        await client.query("ROLLBACK");
+        return NextResponse.json({ error: "That referral link is invalid or expired." }, { status: 400 });
+      }
+      referrerId = referrer.rows[0].id;
+    }
+
     const result = await client.query(
-      `INSERT INTO app_users (email, password_hash, display_name)
-       VALUES ($1, $2, $3)
-       RETURNING id, email, display_name, session_version`,
-      [email, passwordHash, name]
+      `INSERT INTO app_users (email, password_hash, display_name, referral_code, referred_by)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id, email, display_name, session_version, referral_code`,
+      [email, passwordHash, name, ownReferralCode, referrerId]
     );
 
     const user = result.rows[0];
@@ -81,7 +97,8 @@ export async function POST(request: NextRequest) {
       user: {
         id: user.id,
         name: user.display_name,
-        email: user.email
+        email: user.email,
+        referralCode: user.referral_code
       }
     }, { status: 201 });
 
