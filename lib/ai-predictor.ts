@@ -108,40 +108,93 @@ export async function buildAiPrediction(asset: string) {
      LIMIT 300`,
     [asset]
   );
-  const digits = result.rows.reverse().map((row: {digit: number}) => Number(row.digit));
+  const digits = result.rows
+    .reverse()
+    .map((row: { digit: number }) => Number(row.digit))
+    .filter((digit: number) => Number.isInteger(digit) && digit >= 0 && digit <= 9);
+
   if (digits.length < 20) {
-    return { asset, ready: false, sampleSize: digits.length, message: "At least 20 recorded outcomes are needed before analysis." };
+    return {
+      asset,
+      ready: false,
+      sampleSize: digits.length,
+      message: "At least 20 recorded outcomes are needed to calculate a meaningful historical accuracy level."
+    };
   }
 
   const counts = Array(10).fill(0);
   const recentCounts = Array(10).fill(0);
-  digits.forEach((digit: number) => { if (digit >= 0 && digit <= 9) counts[digit]++; });
-  digits.slice(-50).forEach((digit: number) => { if (digit >= 0 && digit <= 9) recentCounts[digit]++; });
+  digits.forEach((digit: number) => { counts[digit]++; });
+  digits.slice(-50).forEach((digit: number) => { recentCounts[digit]++; });
+
+  // Walk-forward backtest: every historical prediction uses only outcomes
+  // that occurred before the outcome being tested (no future-data leakage).
+  const scores = { digit: 0, evenOdd: 0, overUnder: 0 };
+  let tested = 0;
+  for (let i = 20; i < digits.length; i++) {
+    const history = digits.slice(Math.max(0, i - 50), i);
+    const digitCounts = Array(10).fill(0);
+    let even = 0;
+    let over = 0;
+    history.forEach((digit: number) => {
+      digitCounts[digit]++;
+      if (digit % 2 === 0) even++;
+      if (digit >= 5) over++;
+    });
+    const digitPrediction = digitCounts.indexOf(Math.max(...digitCounts));
+    const parityPrediction = even >= history.length / 2 ? "EVEN" : "ODD";
+    const overUnderPrediction = over >= history.length / 2 ? "OVER" : "UNDER";
+    const actual = digits[i];
+    if (digitPrediction === actual) scores.digit++;
+    if ((actual % 2 === 0 ? "EVEN" : "ODD") === parityPrediction) scores.evenOdd++;
+    if ((actual >= 5 ? "OVER" : "UNDER") === overUnderPrediction) scores.overUnder++;
+    tested++;
+  }
+
+  const recentTotal = Math.min(50, digits.length);
   const latestDigit = digits[digits.length - 1];
-  const lastFive = digits.slice(-5);
-  const parityCounts = { EVEN: recentCounts.filter((_: number, i: number) => i % 2 === 0).reduce((a: number,b: number)=>a+b,0), ODD: recentCounts.filter((_: number, i: number) => i % 2 === 1).reduce((a: number,b: number)=>a+b,0) };
-  const sorted = counts.map((count: number, digit: number) => ({ digit, count, recent: recentCounts[digit] }))
-    .sort((a: any,b: any) => (b.recent - a.recent) || (b.count - a.count));
-  const digitTotal = digits.length;
-  const recentTotal = Math.min(50, digitTotal);
+  const sorted = counts.map((count: number, digit: number) => ({
+    digit, count, recent: recentCounts[digit]
+  })).sort((a: any, b: any) => (b.recent - a.recent) || (b.count - a.count));
   const top = sorted[0];
-  const evenShare = parityCounts.EVEN / recentTotal;
+  const evenCount = recentCounts.filter((_: number, i: number) => i % 2 === 0)
+    .reduce((a: number, b: number) => a + b, 0);
+  const evenShare = evenCount / recentTotal;
   const parity = evenShare >= 0.5 ? "EVEN" : "ODD";
-  const parityShare = Math.max(evenShare, 1 - evenShare);
-  const overCount = recentCounts.slice(5).reduce((a: number,b: number)=>a+b,0);
-  const underCount = recentCounts.slice(0,5).reduce((a: number,b: number)=>a+b,0);
+  const overCount = recentCounts.slice(5).reduce((a: number, b: number) => a + b, 0);
+  const underCount = recentCounts.slice(0, 5).reduce((a: number, b: number) => a + b, 0);
   const overUnder = overCount >= underCount ? "OVER (5–9)" : "UNDER (0–4)";
-  const overUnderShare = Math.max(overCount, underCount) / recentTotal;
+  const lastFive = digits.slice(-5);
   const streak = lastFive.every((digit: number) => digit % 2 === latestDigit % 2);
-  const digitFrequency = Number((top.recent / recentTotal * 100).toFixed(1));
+  const accuracy = (correct: number) => Number((correct / Math.max(1, tested) * 100).toFixed(1));
+
   return {
-    asset, ready: true, sampleSize: digitTotal, latestDigit,
-    digit: { prediction: top.digit, observedFrequency: digitFrequency },
-    evenOdd: { prediction: parity, observedFrequency: Number((parityShare * 100).toFixed(1)) },
-    overUnder: { prediction: overUnder, observedFrequency: Number((overUnderShare * 100).toFixed(1)) },
-    counts: counts.map((count: number, digit: number) => ({ digit, count, percentage: Number((count / digitTotal * 100).toFixed(1)) })),
+    asset,
+    ready: true,
+    sampleSize: digits.length,
+    latestDigit,
+    testedPredictions: tested,
+    targetAccuracy: 60,
+    digit: {
+      prediction: top.digit,
+      recentFrequency: Number((top.recent / recentTotal * 100).toFixed(1)),
+      accuracy: accuracy(scores.digit)
+    },
+    evenOdd: {
+      prediction: parity,
+      recentFrequency: Number((Math.max(evenShare, 1 - evenShare) * 100).toFixed(1)),
+      accuracy: accuracy(scores.evenOdd)
+    },
+    overUnder: {
+      prediction: overUnder,
+      recentFrequency: Number((Math.max(overCount, underCount) / recentTotal * 100).toFixed(1)),
+      accuracy: accuracy(scores.overUnder)
+    },
+    counts: counts.map((count: number, digit: number) => ({
+      digit, count, percentage: Number((count / digits.length * 100).toFixed(1))
+    })),
     recentDigits: digits.slice(-20).reverse(),
     recentParityStreak: streak,
-    disclaimer: "Historical frequencies are descriptive, not reliable forecasts. AUREVEX outcomes may be random; these percentages are not win probabilities."
+    disclaimer: "Accuracy is measured by testing past predictions against later recorded outcomes using a walk-forward backtest. It is historical performance, not a guarantee or the probability of the next trade winning."
   };
 }
