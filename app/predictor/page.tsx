@@ -108,7 +108,7 @@ export default function PredictorPage() {
             <select id="predictor-asset" value={asset} onChange={e => setAsset(e.target.value)} style={{ display: "block", width: "100%", margin: "8px 0 16px", padding: 12, borderRadius: 9, background: "#080f19", color: "white", border: "1px solid #34445a" }}>
               {ASSETS.map(item => <option key={item}>{item}</option>)}
             </select>
-            <button onClick={loadPrediction} disabled={loading} style={{ padding: 12, border: 0, borderRadius: 9, background: "#32c98b", color: "#06130d", fontWeight: 800 }}>{loading ? "Analysing…" : "Refresh analysis"}</button>
+            <button onClick={() => void loadPrediction()} disabled={loading} style={{ padding: 12, border: 0, borderRadius: 9, background: "#32c98b", color: "#06130d", fontWeight: 800 }}>{loading ? "Analysing…" : "Refresh analysis"}</button>
             {prediction?.ready ? (
               <>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12, marginTop: 18 }}>
