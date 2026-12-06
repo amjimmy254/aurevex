@@ -190,7 +190,7 @@ quoteType: "INDICATIVE"
     const result = await db.query(
   `SELECT id, asset, amount, risk_multiplier, expiry_seconds, created_at,
         contract_type, contract_prediction, direction,
-        entry_price, entry_digit, selected_digit
+        entry_price, entry_digit, entry_digit AS selected_digit
        FROM ${table}
        WHERE id::text = $1
          AND user_id = $2
