@@ -468,6 +468,7 @@ if (
 
 
   const [trades, setTrades] = useState<any[]>([]);
+  const demoHistorySessionStartRef = useRef(Date.now());
   const [realTrades, setRealTrades] = useState<any[]>([]);
   const [liveTradeQuote, setLiveTradeQuote] = useState<any>(null);
 const [realTradesError, setRealTradesError] = useState("");
@@ -1987,7 +1988,10 @@ if (accountMode === "REAL") {
 };
 
   const settled = trades.filter(
-    (trade) => trade.status !== "PENDING"
+    (trade) =>
+      trade.status !== "PENDING" &&
+      Date.parse(String(trade.settled_at || trade.created_at || "")) >=
+        demoHistorySessionStartRef.current - 5000
   );
   const filteredSettled = settled.filter(
   (trade) =>
@@ -3679,6 +3683,61 @@ fontWeight="400"
           </section>
         )}
 
+
+        {activeTab === "HISTORY" && accountMode === "DEMO" && (
+          <section className="positions-card">
+            <span className="section-label">DEMO PERFORMANCE</span>
+            <h2>Demo Trade History</h2>
+            <p className="empty-state">
+              This session's completed demo trades. History clears when you refresh the page.
+            </p>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "14px 0" }}>
+              {(["ALL", "WON", "LOST", "CASHED_OUT"] as const).map((filter) => (
+                <button
+                  key={filter}
+                  type="button"
+                  onClick={() => setHistoryFilter(filter)}
+                  style={{
+                    padding: "9px 13px",
+                    borderRadius: 8,
+                    border: "1px solid #334155",
+                    background: historyFilter === filter ? "#16a085" : "#172438",
+                    color: "#ffffff",
+                    fontWeight: 600
+                  }}
+                >
+                  {filter === "CASHED_OUT" ? "CASHED OUT" : filter}
+                </button>
+              ))}
+            </div>
+            {filteredSettled.length === 0 ? (
+              <p className="empty-state">No completed demo trades in this session yet.</p>
+            ) : (
+              filteredSettled.map((trade: any) => {
+                const result = Number(trade.simulated_result ?? 0);
+                const won = trade.status === "WON" || (trade.status === "CASHED_OUT" && result > 0);
+                const lost = trade.status === "LOST" || (trade.status === "CASHED_OUT" && result < 0);
+                return (
+                  <div className="trade-row" key={trade.id}>
+                    <div>
+                      <strong>{trade.asset}</strong>
+                      <small>{trade.contract_type} · {trade.direction}</small>
+                      <small>{new Date(trade.settled_at || trade.created_at).toLocaleString()}</small>
+                    </div>
+                    <div>
+                      <strong style={{ color: won ? "#34d9a3" : lost ? "#fb668b" : "#ffffff" }}>
+                        {result >= 0 ? "+" : "-"}${Math.abs(result).toFixed(2)}
+                      </strong>
+                      <small>{trade.status}</small>
+                    </div>
+                    <span className={won ? "won" : lost ? "lost" : "pending"}>{trade.status}</span>
+                  </div>
+                );
+              })
+            )}
+          </section>
+        )}
+
         {activeTab === "WALLET" && accountMode === "DEMO" && (
           <section className="page-card">
             <span className="section-label">VIRTUAL ACCOUNT</span>
@@ -4153,14 +4212,12 @@ fontWeight="400"
           <span>↗</span>Refer
         </button>
 
-        {accountMode === "REAL" && (
-          <button
-            className={activeTab === "HISTORY" ? "nav-item active" : "nav-item"}
-            onClick={() => goTo("HISTORY")}
-          >
-            <span>▤</span>History
-          </button>
-        )}
+        <button
+          className={activeTab === "HISTORY" ? "nav-item active" : "nav-item"}
+          onClick={() => goTo("HISTORY")}
+        >
+          <span>▤</span>History
+        </button>
       
       </nav>
 
