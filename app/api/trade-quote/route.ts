@@ -99,11 +99,22 @@ const movementResult = await db.query(
 );
 
 const latestMovement = movementResult.rows[0];
+const sessionNetProfitUSD = Number(trade.session_net_profit_usd ?? 0);
 
 if (!latestMovement) {
   return NextResponse.json(
-    { error: "No market movements are available for this trade." },
-    { status: 409 }
+    {
+      tradeId: trade.id,
+      cashOutAmount: 0,
+      netResult: Number(sessionNetProfitUSD.toFixed(2)),
+      processedMovementCount: Number(trade.processed_movement_count ?? 0),
+      currentDigit: Number(trade.entry_digit ?? 0),
+      winningNow: false,
+      latestMovementIndex: Number(trade.entry_movement_index),
+      simulationOnly: false,
+      quoteType: "INDICATIVE"
+    },
+    { headers: { "Cache-Control": "no-store" } }
   );
 }
 
@@ -149,8 +160,6 @@ const currentDigit = Number(latestMovement.digit);
       ) {
         throw new Error("Invalid genuine trade quote values.");
       }
-
-      const sessionNetProfitUSD = Number(trade.session_net_profit_usd ?? 0);
 
       return NextResponse.json(
        {
