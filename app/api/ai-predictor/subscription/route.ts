@@ -5,6 +5,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
+  if (request.nextUrl.searchParams.get("mode") !== "REAL") {
+    return NextResponse.json({ error: "AI Predictor is available in REAL mode only." }, { status: 403 });
+  }
   const userId = await getAuthenticatedUserId(request);
   if (!userId) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   try {
