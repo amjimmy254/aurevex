@@ -1924,6 +1924,44 @@ const filteredRealTrades = realTrades
     (trade) =>
       historyFilter === "ALL" || trade.status === historyFilter
   );
+
+const analysisTrades = (accountMode === "REAL" ? realTrades : trades)
+  .filter((trade: any) => accountMode === "REAL"
+    ? trade.status !== "OPEN"
+    : trade.status !== "PENDING")
+  .map((trade: any) => {
+    const rawProfit = accountMode === "REAL"
+      ? Number(trade.profit ?? 0)
+      : Number(trade.simulated_result ?? 0);
+    const profitUSD = accountMode === "REAL"
+      ? (usdPerKes !== null ? rawProfit * usdPerKes : 0)
+      : rawProfit;
+    const stakeBase = Number(trade.amount ?? 0);
+    const stake = accountMode === "REAL"
+      ? stakeBase * Number(trade.risk_multiplier ?? 1)
+      : stakeBase * Number(trade.risk_multiplier ?? 1);
+    const stakeUSD = accountMode === "REAL"
+      ? (usdPerKes !== null ? stake * usdPerKes : 0)
+      : stake;
+    return { ...trade, analysisProfitUSD: profitUSD, analysisStakeUSD: stakeUSD };
+  });
+const analysisWins = analysisTrades.filter((trade: any) => trade.analysisProfitUSD > 0).length;
+const analysisLosses = analysisTrades.filter((trade: any) => trade.analysisProfitUSD < 0).length;
+const analysisFlat = analysisTrades.length - analysisWins - analysisLosses;
+const analysisNet = analysisTrades.reduce((sum: number, trade: any) => sum + trade.analysisProfitUSD, 0);
+const analysisStaked = analysisTrades.reduce((sum: number, trade: any) => sum + trade.analysisStakeUSD, 0);
+const analysisWinRate = analysisTrades.length > 0
+  ? (analysisWins / analysisTrades.length) * 100
+  : 0;
+const analysisBest = analysisTrades.reduce((best: any, trade: any) =>
+  !best || trade.analysisProfitUSD > best.analysisProfitUSD ? trade : best, null);
+const analysisWorst = analysisTrades.reduce((worst: any, trade: any) =>
+  !worst || trade.analysisProfitUSD < worst.analysisProfitUSD ? trade : worst, null);
+const analysisByType = ["EVEN_ODD", "OVER_UNDER"].map((type) => {
+  const items = analysisTrades.filter((trade: any) => trade.contract_type === type);
+  const net = items.reduce((sum: number, trade: any) => sum + trade.analysisProfitUSD, 0);
+  return { type, count: items.length, net };
+});
   const outcomeSource = accountMode === "REAL" ? realTrades : trades;
 
 const recentTradeResults = outcomeSource
@@ -3382,6 +3420,47 @@ boxShadow: digit === highestDigit
           </section>
         )}
 
+        {activeTab === "HISTORY" && (
+          <section className="positions-card">
+            <span className="section-label">AUREVEX PERFORMANCE</span>
+            <h2>Historical Analysis</h2>
+            <p className="empty-state">
+              Your completed {accountMode === "REAL" ? "REAL" : "DEMO"} trades, results and performance.
+              {accountMode === "REAL" ? " Figures are converted from KES to USD where the exchange rate is available." : " Demo results use virtual funds only."}
+            </p>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 10, margin: "16px 0" }}>
+              <div className="stat-card"><small>COMPLETED TRADES</small><h2>{analysisTrades.length}</h2></div>
+              <div className="stat-card"><small>WIN RATE</small><h2>{analysisWinRate.toFixed(1)}%</h2></div>
+              <div className="stat-card"><small>WINS / LOSSES</small><h2>{analysisWins} / {analysisLosses}</h2><small>{analysisFlat} break-even</small></div>
+              <div className="stat-card"><small>NET RESULT</small><h2 style={{ color: analysisNet >= 0 ? "#20c997" : "#ef6464" }}>{analysisNet >= 0 ? "+" : "-"}${Math.abs(analysisNet).toFixed(2)}</h2></div>
+              <div className="stat-card"><small>TOTAL STAKED</small><h2>${analysisStaked.toFixed(2)}</h2></div>
+              <div className="stat-card"><small>AVERAGE RESULT</small><h2>{analysisTrades.length ? (analysisNet / analysisTrades.length >= 0 ? "+" : "-") + "$" + Math.abs(analysisNet / analysisTrades.length).toFixed(2) : "$0.00"}</h2></div>
+            </div>
+            <h3 style={{ marginTop: 20 }}>Performance by contract</h3>
+            {analysisByType.map((item) => (
+              <div className="trade-row" key={item.type}>
+                <div><strong>{item.type === "EVEN_ODD" ? "Even / Odd" : "Over / Under"}</strong><small>{item.count} completed trades</small></div>
+                <strong style={{ color: item.net >= 0 ? "#20c997" : "#ef6464" }}>{item.net >= 0 ? "+" : "-"}${Math.abs(item.net).toFixed(2)}</strong>
+              </div>
+            ))}
+            <h3 style={{ marginTop: 20 }}>Best and worst trades</h3>
+            {analysisBest ? (
+              <div className="trade-row"><div><strong>Best result · {analysisBest.asset}</strong><small>{analysisBest.contract_type} · {analysisBest.direction}</small></div><strong style={{ color: "#20c997" }}>+${analysisBest.analysisProfitUSD.toFixed(2)}</strong></div>
+            ) : <p className="empty-state">No completed trades to analyse yet.</p>}
+            {analysisWorst && analysisWorst.id !== analysisBest?.id && (
+              <div className="trade-row"><div><strong>Lowest result · {analysisWorst.asset}</strong><small>{analysisWorst.contract_type} · {analysisWorst.direction}</small></div><strong style={{ color: "#ef6464" }}>{analysisWorst.analysisProfitUSD >= 0 ? "+" : "-"}${Math.abs(analysisWorst.analysisProfitUSD).toFixed(2)}</strong></div>
+            )}
+            <h3 style={{ marginTop: 20 }}>Recent trade history</h3>
+            {analysisTrades.length === 0 && <p className="empty-state">Your completed trades will appear here.</p>}
+            {analysisTrades.slice(0, 20).map((trade: any) => (
+              <div className="trade-row" key={trade.id}>
+                <div><strong>{trade.asset}</strong><small>{trade.contract_type} · {trade.direction}</small><small>{new Date(trade.settled_at || trade.created_at).toLocaleString()}</small></div>
+                <div style={{ textAlign: "right" }}><strong style={{ color: trade.analysisProfitUSD >= 0 ? "#20c997" : "#ef6464" }}>{trade.analysisProfitUSD >= 0 ? "+" : "-"}${Math.abs(trade.analysisProfitUSD).toFixed(2)}</strong><small>{trade.status}</small></div>
+              </div>
+            ))}
+          </section>
+        )}
+
         {activeTab === "WALLET" && accountMode === "DEMO" && (
           <section className="page-card">
             <span className="section-label">VIRTUAL ACCOUNT</span>
@@ -3847,6 +3926,13 @@ boxShadow: digit === highestDigit
           onClick={() => goTo("WALLET")}
         >
           <span>◉</span>Wallet
+        </button>
+
+        <button
+          className={activeTab === "HISTORY" ? "nav-item active" : "nav-item"}
+          onClick={() => goTo("HISTORY")}
+        >
+          <span>▤</span>History
         </button>
       
       </nav>
