@@ -37,6 +37,17 @@ export function calculateBinaryNetResult(
   return Number((calculateBinaryPayout(exposure, won) - exposure).toFixed(2));
 }
 
+export function calculateBinarySessionNetResult(
+  previousNet: number,
+  exposure: number,
+  won: boolean
+): number {
+  if (!Number.isFinite(previousNet)) {
+    throw new Error("Invalid previous session result.");
+  }
+  return Number((previousNet + calculateBinaryNetResult(exposure, won)).toFixed(2));
+}
+
 export function isBinaryDigitWinner(
   contractType: "EVEN_ODD" | "OVER_UNDER",
   prediction: string,
