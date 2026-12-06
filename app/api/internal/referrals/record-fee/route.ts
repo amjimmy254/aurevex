@@ -58,12 +58,11 @@ export async function POST(request: NextRequest) {
 
   try {
     const inserted = await db.query(
-      \`INSERT INTO public.platform_fee_events (
-         user_id, source_reference, fee_amount, currency, status, metadata
-       )
-       VALUES ($1, $2, $3, $4, 'CONFIRMED', $5::jsonb)
-       ON CONFLICT (source_reference) DO NOTHING
-       RETURNING id, user_id, source_reference, fee_amount, currency, status, created_at\`,
+      "INSERT INTO public.platform_fee_events (" +
+      "user_id, source_reference, fee_amount, currency, status, metadata) " +
+      "VALUES ($1, $2, $3, $4, 'CONFIRMED', $5::jsonb) " +
+      "ON CONFLICT (source_reference) DO NOTHING " +
+      "RETURNING id, user_id, source_reference, fee_amount, currency, status, created_at",
       [userId, sourceReference, feeAmount.toFixed(2), currency, JSON.stringify(metadata)]
     );
 
@@ -72,10 +71,8 @@ export async function POST(request: NextRequest) {
     }
 
     const existing = await db.query(
-      \`SELECT id, user_id, source_reference, fee_amount, currency, status, created_at
-       FROM public.platform_fee_events
-       WHERE source_reference = $1
-       LIMIT 1\`,
+      "SELECT id, user_id, source_reference, fee_amount, currency, status, created_at " +
+      "FROM public.platform_fee_events WHERE source_reference = $1 LIMIT 1",
       [sourceReference]
     );
     const row = existing.rows[0];
