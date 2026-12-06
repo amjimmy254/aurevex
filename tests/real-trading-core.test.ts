@@ -210,3 +210,31 @@ test("timed trade entry and expiry map to later market movements", () => {
     )
   );
 });
+
+test("trade settlement boundaries are relative to the trade entry time", () => {
+  const entry = "2026-12-06T12:00:00.250Z";
+  assert.equal(
+    getTradeSettlementBoundary(entry, 1).toISOString(),
+    "2026-12-06T12:00:02.250Z"
+  );
+  assert.equal(
+    getTradeSettlementBoundary(entry, 3).toISOString(),
+    "2026-12-06T12:00:06.250Z"
+  );
+});
+
+test("trade settlement count advances only at complete two-second intervals", () => {
+  const entry = "2026-12-06T12:00:00.250Z";
+  assert.equal(getDueTradeSettlementCount(entry, "2026-12-06T12:00:02.249Z"), 0);
+  assert.equal(getDueTradeSettlementCount(entry, "2026-12-06T12:00:02.250Z"), 1);
+  assert.equal(getDueTradeSettlementCount(entry, "2026-12-06T12:00:06.249Z"), 2);
+  assert.equal(getDueTradeSettlementCount(entry, "2026-12-06T12:00:06.250Z"), 3);
+  assert.equal(getDueTradeSettlementCount(entry, "2026-12-06T11:59:59.000Z"), 0);
+});
+
+test("trade settlement clock rejects invalid inputs", () => {
+  assert.throws(() => getTradeSettlementBoundary("bad-date", 1));
+  assert.throws(() => getTradeSettlementBoundary("2026-12-06T12:00:00Z", 0));
+  assert.throws(() => getTradeSettlementBoundary("2026-12-06T12:00:00Z", 1, 0));
+  assert.throws(() => getDueTradeSettlementCount("2026-12-06T12:00:00Z", "bad-date"));
+});
