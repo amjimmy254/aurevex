@@ -7,6 +7,12 @@ export async function middleware(request: NextRequest) {
   const secret = process.env.AUREVEX_SESSION_SECRET;
 
   if (!token || !secret || secret.length < 32) {
+    const referralCode = request.nextUrl.searchParams.get("ref");
+    if (!token && referralCode && /^[A-Z0-9-]{4,32}$/i.test(referralCode)) {
+      const signupUrl = new URL("/register", request.url);
+      signupUrl.searchParams.set("ref", referralCode.toUpperCase());
+      return NextResponse.redirect(signupUrl);
+    }
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
