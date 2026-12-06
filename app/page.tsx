@@ -2830,7 +2830,7 @@ let path = `M ${points[0].x},${points[0].y}`;
                         y1={y}
                        x2="650"
                         y2={y}
-                        stroke="#263448"
+                        stroke={theme === "LIGHT" ? "#d6dfeb" : "#263448"}
                         strokeDasharray="4 6"
                       />
                     ))}
@@ -2838,13 +2838,15 @@ let path = `M ${points[0].x},${points[0].y}`;
 <path
   d={chartCoordinates}
   fill="none"
-stroke="#ffffff"
-strokeWidth="2"
-strokeLinecap="round"
-strokeLinejoin="round"
- style={{
-    filter: "drop-shadow(0 0 5px #ffffff)",
-}}
+  stroke={theme === "LIGHT" ? "#2563eb" : "#ffffff"}
+  strokeWidth="2"
+  strokeLinecap="round"
+  strokeLinejoin="round"
+  style={{
+    filter: theme === "LIGHT"
+      ? "drop-shadow(0 0 5px #2563eb)"
+      : "drop-shadow(0 0 5px #ffffff)",
+  }}
 />
                    
  {displayedChartPoints.length > 0 && (
