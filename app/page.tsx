@@ -5845,12 +5845,13 @@ overscroll-behavior-x: none;
   color: #facc15;
 }
       `}
-/* AUREVEX EDGE-TO-EDGE MOBILE SPACING */
+/* AUREVEX ZERO-GAP MOBILE VIEWPORT */
 @media (max-width: 600px) {
   .aurevex {
     height: 100dvh !important;
     min-height: 0 !important;
     padding: 0 !important;
+    margin: 0 !important;
     overflow: hidden !important;
     display: flex !important;
     flex-direction: column !important;
@@ -5863,26 +5864,23 @@ overscroll-behavior-x: none;
   }
   .dashboard,
   .dashboard:has(.chart-card.trade-card) {
-    flex: 1 1 auto !important;
+    flex: 1 1 0 !important;
     min-height: 0 !important;
-    height: auto !important;
+    height: 0 !important;
     margin: 0 !important;
-    padding: 0 6px calc(42px + env(safe-area-inset-bottom)) !important;
+    padding: 0 !important;
     gap: 0 !important;
     row-gap: 0 !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
   }
-  .chart-card,
-  .trade-card,
   .chart-card.trade-card {
-    margin: 0 !important;
-    border-radius: 0 !important;
-  }
-  .chart-card.trade-card {
-    padding: 4px !important;
+    flex: 1 0 auto !important;
     min-height: 0 !important;
     height: auto !important;
+    margin: 0 !important;
+    padding: 4px !important;
+    border-radius: 0 !important;
     overflow: visible !important;
   }
   .chart-content-scroll {
