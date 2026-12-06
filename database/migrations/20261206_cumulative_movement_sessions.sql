@@ -1,5 +1,29 @@
 BEGIN;
 
+-- Distinguish new interval-based sessions from legacy movement-based sessions.
+-- Existing rows remain NULL and continue through the legacy settlement path.
+ALTER TABLE public.real_trades
+  ADD COLUMN IF NOT EXISTS settlement_interval_seconds SMALLINT,
+  ADD COLUMN IF NOT EXISTS processed_settlement_count BIGINT NOT NULL DEFAULT 0;
+
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conname = 'real_trades_settlement_interval_check'
+      AND conrelid = 'public.real_trades'::regclass
+  ) THEN
+    ALTER TABLE public.real_trades
+      ADD CONSTRAINT real_trades_settlement_interval_check
+      CHECK (
+        settlement_interval_seconds IS NULL
+        OR settlement_interval_seconds = 2
+      );
+  END IF;
+END;
+$constraint$;
+
 ALTER TABLE public.demo_trades
   ADD COLUMN IF NOT EXISTS processed_movement_count INTEGER NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS last_processed_at TIMESTAMPTZ,
