@@ -33,6 +33,8 @@ const headers = {
 
 let stopping = false;
 let cycleCount = 0;
+let lastReferralSettlementDate = "";
+let lastReferralSettlementAttemptAt = 0;
 
 process.on("SIGINT", () => {
   stopping = true;
@@ -63,6 +65,22 @@ async function request(path, options = {}) {
   }
 
   return payload;
+}
+
+function nairobiDate(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Nairobi",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return \`\${values.year}-\${values.month}-\${values.day}\`;
+}
+
+function previousNairobiDate() {
+  const today = nairobiDate().split("-").map(Number);
+  return nairobiDate(new Date(Date.UTC(today[0], today[1] - 1, today[2] - 1, 12)));
 }
 
 async function monitorTrade(tradeId, mode) {
@@ -117,6 +135,32 @@ console.info("AUREVEX trade monitor worker starting.");
 
 while (!stopping) {
   const cycleStartedAt = Date.now();
+
+  const todayInNairobi = nairobiDate();
+  if (
+    todayInNairobi !== lastReferralSettlementDate &&
+    Date.now() - lastReferralSettlementAttemptAt >= 15 * 60 * 1000
+  ) {
+    lastReferralSettlementAttemptAt = Date.now();
+    try {
+      const earningDate = previousNairobiDate();
+      const result = await request("/api/internal/referrals/settle", {
+        method: "POST",
+        body: JSON.stringify({ earningDate })
+      });
+      lastReferralSettlementDate = todayInNairobi;
+      console.info(JSON.stringify({
+        event: "daily_referral_commissions",
+        earningDate,
+        commissionsCreated: Number(result.commissionsCreated || 0)
+      }));
+    } catch (error) {
+      console.error(
+        "Daily referral commission processing failed:",
+        error instanceof Error ? error.message : "Unknown error"
+      );
+    }
+  }
 
   try {
     const queue = await request("/api/internal/trade-monitor/queue");
