@@ -23,13 +23,14 @@ export async function POST(request: NextRequest) {
 
   const callbackUrl = process.env.PALPLUSS_CALLBACK_URL;
   const idempotencyKey = `aiptest_${userId.replace(/-/g, "")}`;
+  const testReference = `AURT${userId.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
 
   try {
     validatePalplussStkPushInput({
       phone: TEST_PHONE,
       amount: TEST_AMOUNT_KES,
       idempotencyKey,
-      accountReference: "AIPTEST",
+      accountReference: testReference,
       transactionDesc: "AITEST",
       callbackUrl,
     });
