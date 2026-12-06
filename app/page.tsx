@@ -496,7 +496,7 @@ if (
 
   void loadPublishedDigitStats();
 
-  const interval = setInterval(loadPublishedDigitStats, 2000);
+  const interval = setInterval(loadPublishedDigitStats, 1000);
 
   return () => {
     cancelled = true;
@@ -2932,11 +2932,13 @@ fontWeight="400"
           borderRadius: "50%",
           padding: "2px",
           margin: "0 auto 5px",
-         background: `conic-gradient(${digit === highestDigit ? "#22c55e" : digit === lowestDigit ? "#ef4444" : digit % 2 === 0 ? "#a78bfa" : "#38bdf8"} ${balancedPercentage}%, rgba(148,163,184,.18) 0)`,
+         background: outcomeDigitHighlight?.digit === digit
+            ? outcomeDigitHighlight.outcome === "WIN" ? "#00ff66" : "#ff1744"
+            : `conic-gradient(${digit === highestDigit ? "#22c55e" : digit === lowestDigit ? "#ef4444" : digit % 2 === 0 ? "#a78bfa" : "#38bdf8"} ${balancedPercentage}%, rgba(148,163,184,.18) 0)`,
 boxShadow: outcomeDigitHighlight?.digit === digit
   ? outcomeDigitHighlight.outcome === "WIN"
-    ? "0 0 10px 4px rgba(34,197,94,1), 0 0 24px 9px rgba(34,197,94,.85), 0 0 42px 14px rgba(34,197,94,.55)"
-    : "0 0 10px 4px rgba(239,68,68,1), 0 0 24px 9px rgba(239,68,68,.85), 0 0 42px 14px rgba(239,68,68,.55)"
+    ? "0 0 14px 6px rgba(0,255,102,1), 0 0 30px 14px rgba(0,255,102,.95), 0 0 52px 20px rgba(0,255,102,.75)"
+    : "0 0 14px 6px rgba(255,23,68,1), 0 0 30px 14px rgba(255,23,68,.95), 0 0 52px 20px rgba(255,23,68,.75)"
   : digit === highestDigit
     ? "0 0 8px rgba(34,197,94,.9), 0 0 18px rgba(34,197,94,.75), 0 0 30px rgba(34,197,94,.5)"
     : digit === lowestDigit
@@ -2951,8 +2953,8 @@ boxShadow: outcomeDigitHighlight?.digit === digit
     borderRadius: "50%",
     background: outcomeDigitHighlight?.digit === digit
       ? outcomeDigitHighlight.outcome === "WIN"
-        ? "rgba(20, 120, 65, .96)"
-        : "rgba(150, 35, 50, .96)"
+        ? "#00ff66"
+        : "#ff1744"
       : "#0f172a",
     transition: "background 180ms ease, box-shadow 180ms ease",
     display: "flex",
