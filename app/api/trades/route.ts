@@ -131,15 +131,14 @@ export async function POST(request: NextRequest) {
     }
 
     const monitorSecret = process.env.AUREVEX_TRADE_MONITOR_SECRET || process.env.AUREVEX_RAILWAY_MONITOR_SECRET;
-    if (monitorSecret) {
-      const monitorResponse = await fetch(new URL("/api/internal/trade-monitor", request.nextUrl.origin), {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + monitorSecret },
-        body: JSON.stringify({ tradeId, mode: "DEMO" }),
-        cache: "no-store"
-      });
-      if (!monitorResponse.ok) return error("Trade movements are still updating. Please retry Cash Out.", 503);
-    }
+    if (!monitorSecret) return error("Demo trade monitoring is not configured. Cash Out is temporarily unavailable.", 503);
+    const monitorResponse = await fetch(new URL("/api/internal/trade-monitor", request.nextUrl.origin), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + monitorSecret },
+      body: JSON.stringify({ tradeId, mode: "DEMO" }),
+      cache: "no-store"
+    });
+    if (!monitorResponse.ok) return error("Trade movements are still updating. Please retry Cash Out.", 503);
 
     const client = await db.connect();
 
