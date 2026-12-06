@@ -6078,6 +6078,48 @@ overscroll-behavior-x: none;
   color: #b91c1c !important;
 }
 
+/* LIGHT THEME VISIBILITY FIXES: override dark inline text and surfaces */
+:global(html[data-theme="light"]) .aurevex [style*="color: #ffffff"]:not(button):not(button *):not([role="alert"]):not([role="alert"] *),
+:global(html[data-theme="light"]) .aurevex [style*="color: #e5edf8"],
+:global(html[data-theme="light"]) .aurevex [style*="color: #9aa9bd"],
+:global(html[data-theme="light"]) .aurevex [style*="color: #8795a9"],
+:global(html[data-theme="light"]) .aurevex [style*="color: #94a3b8"] {
+  color: #26364d !important;
+}
+
+:global(html[data-theme="light"]) .aurevex .menu-panel,
+:global(html[data-theme="light"]) .aurevex .wallet-modal,
+:global(html[data-theme="light"]) .aurevex .settings-row,
+:global(html[data-theme="light"]) .aurevex .stat-card,
+:global(html[data-theme="light"]) .aurevex .trade-row,
+:global(html[data-theme="light"]) .aurevex .history-card,
+:global(html[data-theme="light"]) .aurevex .market-card,
+:global(html[data-theme="light"]) .aurevex .modal-content,
+:global(html[data-theme="light"]) .aurevex .menu-section {
+  background: #ffffff !important;
+  color: #17243a !important;
+  border-color: #dce4ef !important;
+}
+
+:global(html[data-theme="light"]) .aurevex [style*="background: #172438"] {
+  background: #f8fafd !important;
+  color: #17243a !important;
+  border-color: #dce4ef !important;
+}
+
+:global(html[data-theme="light"]) .aurevex .multiplier-control label,
+:global(html[data-theme="light"]) .aurevex .multiplier-control input,
+:global(html[data-theme="light"]) .aurevex label[style*="color: #facc15"] {
+  color: #8a5a00 !important;
+}
+
+:global(html[data-theme="light"]) .aurevex .error-banner,
+:global(html[data-theme="light"]) .aurevex .error-text {
+  color: #b42318 !important;
+  background: #fff1f0 !important;
+  border-color: #f3b4ae !important;
+}
+
 /* Improve separators */
 :global(html[data-theme="light"]) .aurevex hr {
   border-color: #e2e8f0 !important;
