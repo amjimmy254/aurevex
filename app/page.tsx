@@ -1273,7 +1273,16 @@ return matchingTrade.status === "PENDING" ? current : null;
     const data = await response.json();
 
     if (response.ok) {
-      setLiveTradeQuote(data);
+      setLiveTradeQuote((current: any) => {
+        if (
+          current?.tradeId === data.tradeId &&
+          Number(current?.processedMovementCount ?? 0) >
+            Number(data?.processedMovementCount ?? 0)
+        ) {
+          return current;
+        }
+        return data;
+      });
     } else {
       setLiveTradeQuote(null);
     }
@@ -2240,7 +2249,7 @@ useEffect(() => {
     cancelled = true;
     clearInterval(quoteInterval);
   };
-}, [accountMode, activeCashOutTrade?.id]);
+}, [accountMode, activeCashOutTrade?.id, price, realChartPrice]);
 
 const displayedPreviousPrice =
   accountMode === "REAL"
