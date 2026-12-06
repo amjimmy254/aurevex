@@ -50,9 +50,14 @@ BEGIN
     ORDER BY created_at, id
     FOR UPDATE
   LOOP
-    v_due_count := floor(
-      extract(epoch FROM (clock_timestamp() - v_trade.created_at)) / 2
-    )::BIGINT;
+    -- Bound catch-up work per monitor invocation. Later invocations continue
+    -- from the persisted counter without skipping any due interval.
+    v_due_count := LEAST(
+      floor(
+        extract(epoch FROM (clock_timestamp() - v_trade.created_at)) / 2
+      )::BIGINT,
+      COALESCE(v_trade.processed_settlement_count, 0) + 120
+    );
 
     IF v_due_count <= COALESCE(v_trade.processed_settlement_count, 0) THEN
       CONTINUE;
@@ -149,11 +154,16 @@ BEGIN
         CASE WHEN v_win THEN 'WIN' ELSE 'LOSS' END,
         v_exposure, v_payout, v_net_kes, v_net_usd
       )
-      ON CONFLICT (trade_id, settlement_index) DO NOTHING
+      ON CONFLICT DO NOTHING
       RETURNING id INTO v_inserted;
 
+      -- A committed ledger row and its wallet/counter updates are atomic.
+      -- A conflict here therefore indicates an inconsistent pre-existing
+      -- ledger mapping; never silently skip the interval or loop forever.
       IF v_inserted IS NULL THEN
-        CONTINUE;
+        RAISE EXCEPTION
+          'Settlement ledger conflict for trade % interval % tick %',
+          v_trade.id, v_settlement_index, v_tick;
       END IF;
 
       v_reference :=
