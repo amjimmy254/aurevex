@@ -27,17 +27,22 @@ export default function PredictorPage() {
     else setMessage(data.error || "Could not check subscription.");
   }
 
-  async function loadPrediction() {
-    setLoading(true); setMessage("");
+  async function loadPrediction(silent = false) {
+    if (!silent) { setLoading(true); setMessage(""); }
     try {
       const response = await fetch("/api/ai-predictor/predictions?mode=REAL&asset=" + encodeURIComponent(asset), { cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not load analysis.");
       setPrediction(data.prediction);
+      if (silent) setMessage("");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Analysis unavailable.");
-      setPrediction(null);
-    } finally { setLoading(false); }
+      if (!silent) {
+        setMessage(error instanceof Error ? error.message : "Analysis unavailable.");
+        setPrediction(null);
+      }
+    } finally {
+      if (!silent) setLoading(false);
+    }
   }
 
   async function subscribe() {
@@ -62,7 +67,10 @@ export default function PredictorPage() {
     if (requestedMode === "REAL") void loadSubscription();
   }, []);
   useEffect(() => {
-    if (subscription?.active) void loadPrediction();
+    if (!subscription?.active) return;
+    void loadPrediction();
+    const refresh = window.setInterval(() => { void loadPrediction(true); }, 10000);
+    return () => window.clearInterval(refresh);
   }, [subscription?.active, asset]);
 
   return (
