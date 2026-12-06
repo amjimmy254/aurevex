@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
-import { calculateBinaryExposure } from "@/lib/binary-trading";
+import { calculateBinaryExposure, calculateBinaryPayout, calculateBinarySessionNetResult } from "@/lib/binary-trading";
 import {
   getAssetDecimals,
   getSimulatedPrice
@@ -289,8 +289,8 @@ export async function POST(request: NextRequest) {
           throw new Error("Unsupported contract type.");
       }
 
-      const payout = winning ? Number((exposure * 1.95).toFixed(2)) : 0;
-      sessionNet = Number((sessionNet + payout - exposure).toFixed(2));
+      const payout = calculateBinaryPayout(exposure, winning);
+      sessionNet = calculateBinarySessionNetResult(sessionNet, exposure, winning);
       processedCount += 1;
       processedThisCall += 1;
       closePrice = movementPrice;
