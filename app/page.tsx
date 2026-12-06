@@ -1400,12 +1400,12 @@ return matchingTrade.status === "PENDING" ? current : null;
   const totalKES = Math.round((exposureKES + feeKES) * 100) / 100;
 
   return window.confirm(
-    "REAL MONEY TRADE — FEE DISCLOSURE\\n\\n" +
-    "Platform fee: 1% of the base stake, charged once each time a REAL trade opens.\\n" +
-    "Base stake: $" + stakeUSD.toFixed(2) + " (KES " + stakeKES.toFixed(2) + ").\\n" +
-    "1% fee: KES " + feeKES.toFixed(2) + " (about $" + feeUSD.toFixed(2) + ").\\n" +
-    "Multiplier: " + riskMultiplier + "×. Reserved trade exposure: KES " + exposureKES.toFixed(2) + ".\\n" +
-    "Total wallet deduction at opening: KES " + totalKES.toFixed(2) + " (exposure plus fee).\\n\\n" +
+    "REAL MONEY TRADE — FEE DISCLOSURE\n\n" +
+    "Platform fee: 1% of the base stake, charged once each time a REAL trade opens.\n" +
+    "Base stake: $" + stakeUSD.toFixed(2) + " (KES " + stakeKES.toFixed(2) + ").\n" +
+    "1% fee: KES " + feeKES.toFixed(2) + " (about $" + feeUSD.toFixed(2) + ").\n" +
+    "Multiplier: " + riskMultiplier + "×. Reserved trade exposure: KES " + exposureKES.toFixed(2) + ".\n" +
+    "Total wallet deduction at opening: KES " + totalKES.toFixed(2) + " (exposure plus fee).\n\n" +
     "Continue and open this REAL MONEY trade?"
   );
 }
