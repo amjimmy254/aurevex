@@ -2298,12 +2298,14 @@ let path = `M ${points[0].x},${points[0].y}`;
               <span>✦</span> AUREVEX AI
             </button>
 
-            <button onClick={() => {
+            {accountMode === "REAL" && (
+              <button onClick={() => {
   setMenuOpen(false);
-  window.location.href = "/predictor";
+  window.location.href = "/predictor?mode=REAL";
 }}>
-              <span>✧</span> AI Predictor · $20/week
-            </button>
+                <span>✧</span> AI Predictor · $10/week · $30/month
+              </button>
+            )}
 
             <button onClick={() => goTo("WALLET")}>
               <span>◉</span> Demo Wallet
