@@ -29,6 +29,44 @@ ALTER TABLE public.demo_trades
   ADD COLUMN IF NOT EXISTS last_processed_at TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS close_reason TEXT;
 
+-- New session close paths can stop when the genuine wallet can no longer
+-- reserve the next interval. Keep the database constraint aligned with code.
+ALTER TABLE public.real_trades
+  DROP CONSTRAINT IF EXISTS real_trades_close_reason_check;
+
+ALTER TABLE public.real_trades
+  ADD CONSTRAINT real_trades_close_reason_check
+  CHECK (
+    close_reason IS NULL
+    OR close_reason IN (
+      'MANUAL_CASH_OUT',
+      'PROFIT_TARGET',
+      'STOP_LOSS',
+      'ZERO_BALANCE'
+    )
+  );
+
+-- The genuine trade-open API records the disclosed platform fee separately.
+-- Permit its explicit audit transaction type in the wallet ledger.
+ALTER TABLE public.real_funds_transactions
+  DROP CONSTRAINT IF EXISTS real_funds_transactions_transaction_type_check;
+
+ALTER TABLE public.real_funds_transactions
+  ADD CONSTRAINT real_funds_transactions_transaction_type_check
+  CHECK (
+    transaction_type IN (
+      'DEPOSIT',
+      'TRADE_EARNING',
+      'WITHDRAWAL',
+      'WITHDRAWAL_RELEASE',
+      'DEPOSIT_REVERSAL',
+      'TRADE_STAKE',
+      'TRADE_PAYOUT',
+      'TRADE_REFUND',
+      'PLATFORM_FEE'
+    )
+  );
+
 ALTER TABLE public.demo_trades
   DROP CONSTRAINT IF EXISTS demo_trades_close_reason_check;
 
