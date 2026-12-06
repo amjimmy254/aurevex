@@ -242,10 +242,12 @@ export async function POST(request: NextRequest) {
     }
 
     const now = Date.now();
-    const dueTick = Math.floor(now / 2000) * 2000;
     const createdAt = new Date(trade.created_at).getTime();
-    const lastProcessedAt = trade.last_processed_at ? new Date(trade.last_processed_at).getTime() : Math.floor(createdAt / 2000) * 2000;
+    const lastProcessedAt = trade.last_processed_at
+      ? new Date(trade.last_processed_at).getTime()
+      : createdAt;
     let nextTick = lastProcessedAt + 2000;
+    const dueTick = createdAt + Math.floor((now - createdAt) / 2000) * 2000;
     let sessionNet = Number(trade.simulated_result ?? 0);
     let processedCount = Number(trade.processed_movement_count ?? 0);
     const exposure = calculateBinaryExposure(Number(trade.amount), Number(trade.risk_multiplier ?? 1));
@@ -333,7 +335,7 @@ export async function POST(request: NextRequest) {
     if (processedThisCall > 0) {
       await client.query(
         "UPDATE demo_trades SET simulated_result = $2, processed_movement_count = $3, last_processed_at = to_timestamp($4 / 1000.0), expiry_price = $5, expiry_digit = $6 WHERE id = $1 AND status = 'PENDING'",
-        [trade.id, sessionNet.toFixed(2), processedCount, nextTick - 1000, closePrice, closeDigit]
+        [trade.id, sessionNet.toFixed(2), processedCount, nextTick - 2000, closePrice, closeDigit]
       );
     }
     await client.query("COMMIT");
