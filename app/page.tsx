@@ -1386,6 +1386,30 @@ return matchingTrade.status === "PENDING" ? current : null;
   setAutoTrading(false);
   setAutoMessage(reason);
 }
+ function confirmRealTradeFee(stakeUSD: number, riskMultiplier: number) {
+  if (accountMode !== "REAL") return true;
+  if (!Number.isFinite(stakeUSD) || stakeUSD < 1 || !usdPerKes || usdPerKes <= 0) {
+    setMessage("The current exchange rate is unavailable. Please try again.");
+    return false;
+  }
+
+  const stakeKES = Math.round((stakeUSD / usdPerKes) * 100) / 100;
+  const feeKES = Math.round(stakeKES * 0.01 * 100) / 100;
+  const feeUSD = Number((feeKES * usdPerKes).toFixed(2));
+  const exposureKES = Math.round(stakeKES * riskMultiplier * 100) / 100;
+  const totalKES = Math.round((exposureKES + feeKES) * 100) / 100;
+
+  return window.confirm(
+    "REAL MONEY TRADE — FEE DISCLOSURE\\n\\n" +
+    "Platform fee: 1% of the base stake, charged once each time a REAL trade opens.\\n" +
+    "Base stake: $" + stakeUSD.toFixed(2) + " (KES " + stakeKES.toFixed(2) + ").\\n" +
+    "1% fee: KES " + feeKES.toFixed(2) + " (about $" + feeUSD.toFixed(2) + ").\\n" +
+    "Multiplier: " + riskMultiplier + "×. Reserved trade exposure: KES " + exposureKES.toFixed(2) + ".\\n" +
+    "Total wallet deduction at opening: KES " + totalKES.toFixed(2) + " (exposure plus fee).\\n\\n" +
+    "Continue and open this REAL MONEY trade?"
+  );
+}
+
  function handleTradeButtonClick(
   selectedContract: string,
   selectedPrediction: string
@@ -1407,6 +1431,7 @@ return matchingTrade.status === "PENDING" ? current : null;
     setContract(selectedContract);
     setPrediction(selectedPrediction);
 
+    if (!confirmRealTradeFee(Number(amount), Number(multiplier))) return;
     void runAutoTrading(selectedContract, selectedPrediction);
     return;
   }
@@ -1433,6 +1458,9 @@ return matchingTrade.status === "PENDING" ? current : null;
 
   setContract(selectedContract);
   setPrediction(selectedPrediction);
+
+  // Show the fee disclosure before any manual REAL-money trade is submitted.
+  if (!confirmRealTradeFee(Number(amount), Number(multiplier))) return;
 
   // Place one manual trade.
   void placeTrade(
@@ -2640,24 +2668,6 @@ let path = `M ${points[0].x},${points[0].y}`;
       )}
 
       <div className="dashboard">
-        <div
-          role="note"
-          aria-label="Platform fee and referral notice"
-          style={{
-            gridColumn: "1 / -1",
-            padding: "7px 10px",
-            margin: "0 0 2px",
-            border: "1px solid #59417e",
-            borderRadius: 7,
-            background: "#111827",
-            color: "#c7b8e8",
-            fontSize: 10,
-            lineHeight: 1.5,
-            textAlign: "center"
-          }}
-        >
-          REAL trades incur a 1% platform fee on the stake, deducted when the trade opens. Referral rewards are 10% of collected platform fees.
-        </div>
         {activeTab === "TRADE" && (
           <>
             <section className="chart-card trade-card">
