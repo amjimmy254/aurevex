@@ -1,15 +1,15 @@
 const baseUrl = process.env.AUREVEX_INTERNAL_BASE_URL;
 const secret = process.env.AUREVEX_RAILWAY_MONITOR_SECRET;
 const configuredPollInterval = Number(
-  process.env.AUREVEX_MONITOR_POLL_MS || 1000
+  process.env.AUREVEX_MONITOR_POLL_MS || 2000
 );
 const configuredConcurrency = Number(
   process.env.AUREVEX_MONITOR_CONCURRENCY || 12
 );
 const pollIntervalMs =
   Number.isFinite(configuredPollInterval) && configuredPollInterval > 0
-    ? Math.max(250, configuredPollInterval)
-    : 1000;
+    ? Math.max(2000, configuredPollInterval)
+    : 2000;
 const concurrency =
   Number.isInteger(configuredConcurrency) && configuredConcurrency > 0
     ? Math.min(32, configuredConcurrency)
