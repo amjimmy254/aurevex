@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { getAuthenticatedUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { MARKET_SYMBOLS } from "@/lib/market-data";
-import { getTimedTradeMovementIndexes } from "@/lib/market-animation";
+import { getRoundMovementCount } from "@/lib/market-animation";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -105,6 +105,30 @@ async function synchronizeTradeMarket(
     if (!created.ok && created.status !== 409) {
       throw new Error("Could not prepare the next market round.");
     }
+
+    // A round may roll over during trade opening. Immediately advance the
+    // newly active round so the caller's entry movement check sees the
+    // latest recorded sequence instead of failing against movement_count=0.
+    const nextRound = await db.query(
+      `SELECT id
+       FROM public.market_rounds
+       WHERE asset = $1
+         AND status = 'ACTIVE'
+       ORDER BY starts_at DESC
+       LIMIT 1`,
+      [asset]
+    );
+    const nextRoundId = nextRound.rows[0]?.id;
+    if (nextRoundId) {
+      const nextAdvanced = await postInternal(
+        "/api/internal/rounds/advance",
+        settlementSecret,
+        { roundId: String(nextRoundId) }
+      );
+      if (!nextAdvanced.ok) {
+        throw new Error("Could not advance the next market round.");
+      }
+    }
   }
 }
 
@@ -126,6 +150,7 @@ export async function GET(request: NextRequest) {
          contract_type,
          direction,
          contract_prediction,
+         COALESCE(contract_prediction, direction) AS prediction,
          amount,
          currency,
          expiry_seconds,
@@ -150,8 +175,18 @@ export async function GET(request: NextRequest) {
          entry_movement_index,
          expiry_movement_index,
          created_at,
-         settled_at
+         settled_at,
+         latest_settlement.settlement_index AS last_settlement_index,
+         latest_settlement.market_digit AS last_settlement_digit,
+         latest_settlement.outcome AS last_settlement_outcome
        FROM public.real_trades
+       LEFT JOIN LATERAL (
+         SELECT settlement_index, market_digit, outcome
+         FROM public.real_trade_settlements
+         WHERE trade_id = real_trades.id
+         ORDER BY settlement_index DESC
+         LIMIT 1
+       ) AS latest_settlement ON TRUE
        WHERE user_id = $1
        ORDER BY created_at DESC
        LIMIT 100`,
@@ -255,9 +290,9 @@ if (trade.status === "OPEN") {
     return error("No active market movement is available. Retry shortly.", 409);
   }
 
-  // Process every newly recorded one-second movement before closing the session.
+  // Process every due two-second settlement before closing the session.
   await client.query(
-    "SELECT public.aurevex_settle_due_real_trades($1::uuid)",
+    "SELECT public.aurevex_settle_due_real_trades_v2($1::uuid)",
     [activeRound.id]
   );
 }
@@ -284,6 +319,33 @@ if (refreshedTrade.status !== "OPEN") {
     payoutUSD: Number((Number(refreshedTrade.payout ?? 0) * Number(refreshedTrade.usd_per_kes ?? 0)).toFixed(2)),
     netProfitKES: Number(refreshedTrade.profit ?? 0)
   });
+}
+
+// Do not cash out across an interval whose fair market movement has
+// not yet been recorded. Otherwise a delayed market worker could skip it.
+const pendingResult = await client.query(
+  `SELECT
+     floor(extract(epoch FROM (clock_timestamp() - created_at)) / 2)::BIGINT
+       AS due_settlement_count,
+     COALESCE(processed_settlement_count, 0)::BIGINT
+       AS processed_settlement_count
+   FROM public.real_trades
+   WHERE id = $1
+     AND user_id = $2
+   FOR UPDATE`,
+  [tradeId, userId]
+);
+const pending = pendingResult.rows[0];
+if (
+  pending &&
+  Number(pending.processed_settlement_count) <
+    Number(pending.due_settlement_count)
+) {
+  await client.query("ROLLBACK");
+  return error(
+    "The latest two-second market result is still being recorded. Retry Cash Out shortly.",
+    409
+  );
 }
 
 // The close function requires the current active round snapshot. It
@@ -359,7 +421,8 @@ const settlementResult = await client.query(
   const contractType = String(body.contractType || "");
   const prediction = String(body.prediction || "");
   const amountUSD = Number(body.amount);
-const expirySeconds = Number(body.expirySeconds);
+// Genuine trades are open-ended; the session ends only by cash-out or configured limits.
+  const expirySeconds = null;
   const riskMultiplier = Number(body.riskMultiplier);
   const exposureUSD = Number((amountUSD * riskMultiplier).toFixed(2));
   const idempotencyKey = String(body.idempotencyKey || "").trim();
@@ -413,7 +476,6 @@ const expirySeconds = Number(body.expirySeconds);
     !Number.isInteger(riskMultiplier) ||
     riskMultiplier < 2 || riskMultiplier > 10 ||
     !Number.isFinite(exposureUSD) ||
-    ![5, 10, 15, 30, 60].includes(expirySeconds) ||
     !Number.isFinite(amountUSD) ||
     amountUSD < 1 ||
     amountUSD > 100 ||
@@ -536,7 +598,7 @@ if (previous.rows[0]) {
     existing.direction === prediction &&
     Number(metadata.amountUSD) === amountUSD &&
       Number(metadata.riskMultiplier ?? 1) === riskMultiplier &&
-      Number(existing.expiry_seconds) === expirySeconds &&
+      existing.expiry_seconds == null &&
       (metadata.autoMode === true) === autoMode &&
     Number(existing.selected_digit ?? -1) ===
       Number(selectedDigit ?? -1) &&
@@ -620,12 +682,12 @@ if (previous.rows[0]) {
       return error("No active market round is available for this asset.", 409);
     }
 
-   const { entryMovementIndex, expiryMovementIndex } = getTimedTradeMovementIndexes(
+   const entryMovementIndex = getRoundMovementCount(
       clockResult.rows[0].epoch_started_at,
       round.starts_at,
-      now,
-      expirySeconds
+      now
     );
+    const expiryMovementIndex = null;
 
 if (
   entryMovementIndex < 1 ||
@@ -778,12 +840,13 @@ selected_digit,
 stop_loss_usd,
 profit_target_usd,
 risk_multiplier,
+         settlement_interval_seconds,
 metadata
        )
        VALUES (
          $1, $2, $3, $4, $4, $5, $6, $6,
          $7, 'KES', $8, 1.95, $9, 'OPEN',
-        $10, $11, $12, $13, $14, $15, $16, $17, $18, $19::jsonb
+        $10, $11, $12, $13, $14, $15, $16, $17, $18, 2, $19::jsonb
        )
        RETURNING
          id, asset, contract_type, direction, amount, currency,

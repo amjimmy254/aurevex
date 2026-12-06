@@ -256,6 +256,17 @@ const settledTradeCount = Number(
   tradeSettlementResult.rows[0]?.settled_count || 0
 );
 
+// New genuine sessions use trade-relative two-second boundaries. The legacy
+// function above continues processing only sessions created before rollout.
+const intervalSettlementResult = await client.query(
+  `SELECT public.aurevex_settle_due_real_trades_v2($1::uuid)
+     AS settled_count`,
+  [round.id]
+);
+const intervalSettledTradeCount = Number(
+  intervalSettlementResult.rows[0]?.settled_count || 0
+);
+
 const completeSequence =
   recordedCount === 500 &&
   Number(movementStats.first_index) === 1 &&
@@ -286,7 +297,7 @@ if (completeSequence) {
   movementCount: recordedCount,
   newMovements: movementsToInsert.length,
   settled,
-  settledTradeCount
+  settledTradeCount: settledTradeCount + intervalSettledTradeCount
 });
   } catch (error) {
     await client.query("ROLLBACK");

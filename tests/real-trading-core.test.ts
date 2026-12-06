@@ -17,7 +17,10 @@ import {
 import {
   getAnimationTickCount,
   getRoundMovementCount,
-  getTimedTradeMovementIndexes
+  getTimedTradeMovementIndexes,
+  getTradeSettlementBoundary,
+  getDueTradeSettlementCount,
+  getTradeSettlementAnimationTickIndex
 } from "../lib/market-animation.ts";
 
 const SEED = "0123456789abcdef".repeat(4);
@@ -209,4 +212,85 @@ test("timed trade entry and expiry map to later market movements", () => {
       0
     )
   );
+});
+
+test("trade settlement boundaries are relative to the trade entry time", () => {
+  const entry = "2026-12-06T12:00:00.250Z";
+  assert.equal(
+    getTradeSettlementBoundary(entry, 1).toISOString(),
+    "2026-12-06T12:00:02.250Z"
+  );
+  assert.equal(
+    getTradeSettlementBoundary(entry, 3).toISOString(),
+    "2026-12-06T12:00:06.250Z"
+  );
+});
+
+test("trade settlement count advances only at complete two-second intervals", () => {
+  const entry = "2026-12-06T12:00:00.250Z";
+  assert.equal(getDueTradeSettlementCount(entry, "2026-12-06T12:00:02.249Z"), 0);
+  assert.equal(getDueTradeSettlementCount(entry, "2026-12-06T12:00:02.250Z"), 1);
+  assert.equal(getDueTradeSettlementCount(entry, "2026-12-06T12:00:06.249Z"), 2);
+  assert.equal(getDueTradeSettlementCount(entry, "2026-12-06T12:00:06.250Z"), 3);
+  assert.equal(getDueTradeSettlementCount(entry, "2026-12-06T11:59:59.000Z"), 0);
+});
+
+test("trade settlement clock rejects invalid inputs", () => {
+  assert.throws(() => getTradeSettlementBoundary("bad-date", 1));
+  assert.throws(() => getTradeSettlementBoundary("2026-12-06T12:00:00Z", 0));
+  assert.throws(() => getTradeSettlementBoundary("2026-12-06T12:00:00Z", 1, 0));
+  assert.throws(() => getDueTradeSettlementCount("2026-12-06T12:00:00Z", "bad-date"));
+});
+
+test("trade settlement boundaries resolve to the latest completed market animation tick", () => {
+  const epoch = "2026-12-06T12:00:00.000Z";
+  const entry = "2026-12-06T12:00:00.250Z";
+
+  // At entry + 2s, the animation has completed the 2s movement.
+  assert.equal(
+    getTradeSettlementAnimationTickIndex(epoch, entry, 1),
+    2
+  );
+
+  // At entry + 4s, the completed movement count is 5 (3.5s, 4s).
+  assert.equal(
+    getTradeSettlementAnimationTickIndex(epoch, entry, 2),
+    5
+  );
+});
+
+test("trade settlement animation tick advances beyond the entry tick", () => {
+  const epoch = "2026-12-06T12:00:00.000Z";
+  const entry = "2026-12-06T12:00:02.000Z";
+
+  assert.equal(
+    getTradeSettlementAnimationTickIndex(epoch, entry, 1),
+    5
+  );
+});
+
+
+test("two-second settlement ticks remain strictly increasing across every animation phase", () => {
+  const epochMs = Date.parse(EPOCH);
+
+  // Exercise every 100ms entry phase through the complete 11-second cycle.
+  for (let phaseMs = 0; phaseMs < 11_000; phaseMs += 100) {
+    const entry = new Date(epochMs + phaseMs).toISOString();
+    let previousTick = getAnimationTickCount(EPOCH, entry);
+
+    for (let settlementNumber = 1; settlementNumber <= 30; settlementNumber += 1) {
+      const tick = getTradeSettlementAnimationTickIndex(
+        EPOCH,
+        entry,
+        settlementNumber,
+        2
+      );
+
+      assert.ok(
+        tick > previousTick,
+        `tick must advance: phase=${phaseMs}ms interval=${settlementNumber}`
+      );
+      previousTick = tick;
+    }
+  }
 });

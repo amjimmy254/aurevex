@@ -1,9 +1,71 @@
 BEGIN;
 
+-- Distinguish new interval-based sessions from legacy movement-based sessions.
+-- Existing rows remain NULL and continue through the legacy settlement path.
+ALTER TABLE public.real_trades
+  ADD COLUMN IF NOT EXISTS settlement_interval_seconds SMALLINT,
+  ADD COLUMN IF NOT EXISTS processed_settlement_count BIGINT NOT NULL DEFAULT 0;
+
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conname = 'real_trades_settlement_interval_check'
+      AND conrelid = 'public.real_trades'::regclass
+  ) THEN
+    ALTER TABLE public.real_trades
+      ADD CONSTRAINT real_trades_settlement_interval_check
+      CHECK (
+        settlement_interval_seconds IS NULL
+        OR settlement_interval_seconds = 2
+      );
+  END IF;
+END;
+$constraint$;
+
 ALTER TABLE public.demo_trades
   ADD COLUMN IF NOT EXISTS processed_movement_count INTEGER NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS last_processed_at TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS close_reason TEXT;
+
+-- New session close paths can stop when the genuine wallet can no longer
+-- reserve the next interval. Keep the database constraint aligned with code.
+ALTER TABLE public.real_trades
+  DROP CONSTRAINT IF EXISTS real_trades_close_reason_check;
+
+ALTER TABLE public.real_trades
+  ADD CONSTRAINT real_trades_close_reason_check
+  CHECK (
+    close_reason IS NULL
+    OR close_reason IN (
+      'MANUAL_CASH_OUT',
+      'PROFIT_TARGET',
+      'STOP_LOSS',
+      'ZERO_BALANCE'
+    )
+  );
+
+-- The genuine trade-open API records the disclosed platform fee separately.
+-- Permit its explicit audit transaction type in the wallet ledger.
+ALTER TABLE public.real_funds_transactions
+  DROP CONSTRAINT IF EXISTS real_funds_transactions_transaction_type_check;
+
+ALTER TABLE public.real_funds_transactions
+  ADD CONSTRAINT real_funds_transactions_transaction_type_check
+  CHECK (
+    transaction_type IN (
+      'DEPOSIT',
+      'TRADE_EARNING',
+      'WITHDRAWAL',
+      'WITHDRAWAL_RELEASE',
+      'DEPOSIT_REVERSAL',
+      'TRADE_STAKE',
+      'TRADE_PAYOUT',
+      'TRADE_REFUND',
+      'PLATFORM_FEE'
+    )
+  );
 
 ALTER TABLE public.demo_trades
   DROP CONSTRAINT IF EXISTS demo_trades_close_reason_check;
@@ -60,6 +122,7 @@ BEGIN
     FROM public.real_trades
     WHERE status = 'OPEN'
       AND asset = v_round.asset
+      AND settlement_interval_seconds IS NULL
     ORDER BY created_at, id
     FOR UPDATE
   LOOP
@@ -398,6 +461,18 @@ BEGIN
 
   IF NOT FOUND OR v_trade.status <> 'OPEN' THEN
     RAISE EXCEPTION 'Trade is no longer open';
+  END IF;
+
+  -- Enforce the same pending-interval guard inside the database close
+  -- function, not only in the HTTP handler. A cash-out cannot skip a
+  -- two-second result if the market worker is delayed.
+  IF v_trade.settlement_interval_seconds = 2
+     AND COALESCE(v_trade.processed_settlement_count, 0) <
+       floor(
+         extract(epoch FROM (clock_timestamp() - v_trade.created_at)) / 2
+       )::BIGINT THEN
+    RAISE EXCEPTION
+      'The latest two-second market result is still being recorded';
   END IF;
 
   IF v_trade.asset <> v_round.asset THEN
