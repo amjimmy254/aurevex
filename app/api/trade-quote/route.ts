@@ -55,6 +55,8 @@ try {
      entry_digit,
      round_id,
      entry_movement_index,
+     last_checked_round_id,
+     last_checked_movement_index,
      session_net_profit_usd,
      processed_movement_count
    FROM public.real_trades
@@ -79,23 +81,28 @@ const movementResult = await db.query(
      r.starts_at,
      m.movement_index,
      m.digit
-   FROM public.market_rounds entry_round
+   FROM public.real_trades trade
+   JOIN public.market_rounds entry_round ON entry_round.id = trade.round_id
    JOIN public.market_rounds r
      ON r.asset = entry_round.asset
     AND r.starts_at >= entry_round.starts_at
    JOIN public.market_round_movements m
      ON m.round_id = r.id
-   WHERE entry_round.id = $1
+   WHERE trade.id = $1
+     AND trade.user_id = $3
      AND (
-       (
-         r.id = entry_round.id
-         AND m.movement_index > $2
+       r.starts_at > COALESCE(
+         (SELECT lr.starts_at FROM public.market_rounds lr WHERE lr.id = trade.last_checked_round_id),
+         entry_round.starts_at
        )
-       OR r.starts_at > entry_round.starts_at
+       OR (
+         r.id = COALESCE(trade.last_checked_round_id, entry_round.id)
+         AND m.movement_index > COALESCE(trade.last_checked_movement_index, $2)
+       )
      )
    ORDER BY r.starts_at DESC, m.movement_index DESC
    LIMIT 1`,
-  [trade.round_id, Number(trade.entry_movement_index)]
+  [trade.id, Number(trade.entry_movement_index), userId]
 );
 
 const latestMovement = movementResult.rows[0];
@@ -149,6 +156,18 @@ const currentDigit = Number(latestMovement.digit);
       const stakeKES = Number(trade.amount) * Number(trade.risk_multiplier ?? 1);
       const usdPerKes = Number(trade.usd_per_kes);
       const multiplier = Number(trade.multiplier);
+      const projectedStakeKES = Number(trade.amount) * Number(trade.risk_multiplier ?? 1);
+      const projectedUsdPerKes = Number(trade.usd_per_kes);
+      if (!Number.isFinite(projectedStakeKES) || projectedStakeKES <= 0 ||
+          !Number.isFinite(projectedUsdPerKes) || projectedUsdPerKes <= 0) {
+        throw new Error("Invalid genuine trade quote values.");
+      }
+      const projectedPayoutKES = winningNow
+        ? Number((projectedStakeKES * 1.95).toFixed(2))
+        : 0;
+      const projectedMovementNetUSD = Number(
+        ((projectedPayoutKES - projectedStakeKES) * projectedUsdPerKes).toFixed(2)
+      );
 
       if (
         !Number.isFinite(stakeKES) ||
@@ -165,7 +184,7 @@ const currentDigit = Number(latestMovement.digit);
        {
   tradeId: trade.id,
   cashOutAmount: 0,
-  netResult: Number(sessionNetProfitUSD.toFixed(2)),
+  netResult: Number((sessionNetProfitUSD + projectedMovementNetUSD).toFixed(2)),
   processedMovementCount: Number(trade.processed_movement_count ?? 0),
   currentDigit,
   winningNow,
