@@ -646,9 +646,9 @@ useEffect(() => {
       const isRealOutcome = String(latestCompletedTrade?.soundKey || "").startsWith("REAL:");
       const displayAmount = isRealOutcome
         ? usdPerKes !== null
-          ? `${(rawAmount * Number(usdPerKes)).toFixed(2)}`
+          ? `$${(rawAmount * Number(usdPerKes)).toFixed(2)}`
           : `KSh ${rawAmount.toFixed(2)}`
-        : `${rawAmount.toFixed(2)}`;
+        : `$${rawAmount.toFixed(2)}`;
 
       setTradeOutcomeNotice({
         outcome: latest,
