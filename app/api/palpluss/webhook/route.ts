@@ -854,6 +854,12 @@ if (verified.type !== "STK") {
 }
 
 if (typeof verified.external_reference === "string" &&
+    verified.external_reference.startsWith("AURT")) {
+  // Delivery smoke tests are intentionally not deposits or subscriptions.
+  return NextResponse.json({ received: true, verified: true, smokeTest: true, financialAction: "none" });
+}
+
+if (typeof verified.external_reference === "string" &&
     verified.external_reference.startsWith("AIP")) {
   try {
     const reconciliation = await reconcileAiPredictorPayment({
