@@ -3082,19 +3082,21 @@ boxShadow: digit === highestDigit
 </div>
       </div>
 
-      <div>
-        <label>Duration</label>
-        <select
-          value={expiry}
-          onChange={(e) => setExpiry(e.target.value)}
-        >
-          <option value="5">5 seconds</option>
-          <option value="10">10 seconds</option>
-          <option value="15">15 seconds</option>
-          <option value="30">30 seconds</option>
-          <option value="60">1 minute</option>
-        </select>
-      </div>
+      {accountMode === "REAL" && (
+        <div>
+          <label>Duration</label>
+          <select
+            value={expiry}
+            onChange={(e) => setExpiry(e.target.value)}
+          >
+            <option value="5">5 seconds</option>
+            <option value="10">10 seconds</option>
+            <option value="15">15 seconds</option>
+            <option value="30">30 seconds</option>
+            <option value="60">1 minute</option>
+          </select>
+        </div>
+      )}
     </div>
 
     <div className="ou-payout">
