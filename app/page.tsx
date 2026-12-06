@@ -1965,25 +1965,6 @@ if (currentStake > currentBalance) {
       : realTrades.find(
           (trade: any) => trade.status === "OPEN"
         ) ?? null;
-  useEffect(() => {
-  if (!activeCashOutTrade) {
-    setLiveTradeQuote(null);
-    return;
-  }
-
-  setLiveTradeQuote(null);
-
-  const mode = accountMode;
-  const tradeId = String(activeCashOutTrade.id);
-
-  void refreshLiveTradeQuote(mode, tradeId);
-
- const quoteInterval = setInterval(() => {
-  void refreshLiveTradeQuote(mode, tradeId);
-}, 1000);
-
-  return () => clearInterval(quoteInterval);
-}, [accountMode, activeCashOutTrade?.id]);
 const isPendingOption = (
   contractType: string,
   prediction: string
@@ -2220,6 +2201,17 @@ const priceDigits =
   accountMode === "REAL" ? realChartPoints : chartPoints;
 const displayedPrice =
   accountMode === "REAL" ? realChartPrice : price;
+
+useEffect(() => {
+  if (!activeCashOutTrade) {
+    setLiveTradeQuote(null);
+    return;
+  }
+
+  const mode = accountMode;
+  const tradeId = String(activeCashOutTrade.id);
+  void refreshLiveTradeQuote(mode, tradeId);
+}, [accountMode, activeCashOutTrade?.id, displayedPrice]);
 
 const displayedPreviousPrice =
   accountMode === "REAL"
