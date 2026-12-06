@@ -2,7 +2,7 @@ BEGIN;
 
 -- Genuine-money sessions settle only at trade-relative 2-second boundaries.
 -- Each interval, wallet movement, and audit row is committed atomically.
-CREATE OR REPLACE FUNCTION public.aurevex_settle_due_real_trades(p_round_id UUID)
+CREATE OR REPLACE FUNCTION public.aurevex_settle_due_real_trades_v2(p_round_id UUID)
 RETURNS INTEGER
 LANGUAGE plpgsql
 SECURITY INVOKER
@@ -46,6 +46,7 @@ BEGIN
     FROM public.real_trades
     WHERE status = 'OPEN'
       AND asset = v_round.asset
+      AND settlement_interval_seconds = 2
     ORDER BY created_at, id
     FOR UPDATE
   LOOP
@@ -53,7 +54,7 @@ BEGIN
       extract(epoch FROM (clock_timestamp() - v_trade.created_at)) / 2
     )::BIGINT;
 
-    IF v_due_count <= COALESCE(v_trade.processed_movement_count, 0) THEN
+    IF v_due_count <= COALESCE(v_trade.processed_settlement_count, 0) THEN
       CONTINUE;
     END IF;
 
@@ -222,6 +223,7 @@ BEGIN
       UPDATE public.real_trades
       SET consecutive_loss_usd = v_loss_counter,
           session_net_profit_usd = v_session_net,
+          processed_settlement_count = v_settlement_index,
           processed_movement_count = v_settlement_index,
           last_checked_round_id = v_movement.round_id,
           last_checked_movement_index = v_movement.movement_index,
@@ -272,6 +274,7 @@ BEGIN
         EXIT;
       END IF;
 
+      v_trade.processed_settlement_count := v_settlement_index;
       v_trade.processed_movement_count := v_settlement_index;
       v_trade.last_checked_round_id := v_movement.round_id;
       v_trade.last_checked_movement_index := v_movement.movement_index;
