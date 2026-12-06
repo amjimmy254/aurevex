@@ -5805,10 +5805,10 @@ overscroll-behavior-x: none;
   }
 
   .chart-content-scroll {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     min-height: 0;
-    height: 100%;
-    max-height: none;
+    height: auto;
+    max-height: 68dvh;
     overflow-y: auto;
     overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
