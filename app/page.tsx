@@ -2644,12 +2644,6 @@ let path = `M ${points[0].x},${points[0].y}`;
         {activeTab === "TRADE" && (
           <>
             <section className="chart-card trade-card">
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 8, marginBottom: 12 }}>
-                <div className="stat-card"><small>WINS</small><h2>{analysisWins}</h2></div>
-                <div className="stat-card"><small>LOSSES</small><h2>{analysisLosses}</h2></div>
-                <div className="stat-card"><small>WIN RATE</small><h2>{analysisWinRate.toFixed(1)}%</h2></div>
-                <div className="stat-card"><small>LOSS RATE</small><h2>{analysisLossRate.toFixed(1)}%</h2></div>
-              </div>
               <div className="chart-content-scroll">
               <div
   style={{
