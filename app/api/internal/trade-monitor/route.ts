@@ -6,6 +6,7 @@ import {
   getAssetDecimals,
   getSimulatedPrice
 } from "@/lib/market-data";
+import { getDueTradeSettlementCount } from "@/lib/market-animation";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 function authorized(request: NextRequest) {
@@ -247,7 +248,12 @@ export async function POST(request: NextRequest) {
       ? new Date(trade.last_processed_at).getTime()
       : createdAt;
     let nextTick = lastProcessedAt + 2000;
-    const dueTick = createdAt + Math.floor((now - createdAt) / 2000) * 2000;
+    const dueSettlementCount = getDueTradeSettlementCount(
+      new Date(createdAt),
+      new Date(now),
+      2
+    );
+    const dueTick = createdAt + dueSettlementCount * 2000;
     let sessionNet = Number(trade.simulated_result ?? 0);
     let processedCount = Number(trade.processed_movement_count ?? 0);
     const exposure = calculateBinaryExposure(Number(trade.amount), Number(trade.risk_multiplier ?? 1));
