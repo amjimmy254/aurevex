@@ -5869,7 +5869,6 @@ overscroll-behavior-x: none;
 .auto-controls .multiplier-control input {
   color: #facc15;
 }
-      `}
 /* AUREVEX ZERO-GAP MOBILE VIEWPORT */
 @media (max-width: 600px) {
   .aurevex {
@@ -5922,6 +5921,7 @@ overscroll-behavior-x: none;
   }
   footer { margin: 0 !important; padding: 0 !important; }
 }
+      `}
 </style>
     </main>
   );
