@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getAuthenticatedUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { calculateBinaryExposure, calculateBinaryPayout } from "@/lib/binary-trading";
+import { calculateBinaryExposure } from "@/lib/binary-trading";
 import {
   getAssetDecimals,
   getMarketSeries,
@@ -52,84 +52,25 @@ type DemoTradeCashOutRow = {
   auto_mode: boolean;
   stop_loss: number | string | null;
   profit_target: number | string | null;
+  simulated_result: number | string;
 };
 
 function getDemoCashOutQuote(
   trade: DemoTradeCashOutRow,
   now: number
 ) {
-  const baseStake = Number(trade.amount);
-  const riskMultiplier = Number(trade.risk_multiplier ?? 1);
-  const stake = calculateBinaryExposure(baseStake, riskMultiplier);
-  if (!Number.isFinite(stake) || stake <= 0 || !Number.isFinite(riskMultiplier)) {
-    throw new Error("Invalid trade data.");
-  }
+  const reservedStake = calculateBinaryExposure(Number(trade.amount), Number(trade.risk_multiplier ?? 1));
+  if (!Number.isFinite(reservedStake) || reservedStake <= 0) throw new Error("Invalid trade data.");
   const currentPrice = getSimulatedPrice(trade.asset, now);
   const currentDigit = getPriceDigit(trade.asset, currentPrice);
-  const prediction = trade.contract_prediction || trade.direction;
-  let winningNow = false;
-  switch (trade.contract_type) {
-    case "DIRECTIONAL": {
-      const entry = Number(trade.entry_price);
-      if (!Number.isFinite(entry)) {
-        throw new Error("Invalid entry price.");
-      }
-      winningNow =
-        prediction === "CALL"
-          ? currentPrice > entry
-          : prediction === "PUT"
-            ? currentPrice < entry
-            : false;
-      break;
-    }
-    case "EVEN_ODD":
-      winningNow =
-        prediction === "EVEN"
-          ? currentDigit % 2 === 0
-          : prediction === "ODD"
-            ? currentDigit % 2 !== 0
-            : false;
-      break;
-    case "OVER_UNDER": {
-      // Older Demo rows store the Over/Under threshold in entry_digit.
-      const selectedDigit = trade.selected_digit ?? trade.entry_digit;
-      if (selectedDigit == null || !Number.isInteger(Number(selectedDigit))) {
-        throw new Error("Missing selected digit.");
-      }
-      winningNow =
-        prediction === "OVER"
-          ? currentDigit > Number(selectedDigit)
-          : prediction === "UNDER"
-            ? currentDigit < Number(selectedDigit)
-            : false;
-      break;
-    }
-    case "MATCHES_DIFFERS":
-      if (trade.entry_digit === null) {
-        throw new Error("Missing selected digit.");
-      }
-      winningNow =
-        prediction === "MATCHES"
-          ? currentDigit === trade.entry_digit
-          : prediction === "DIFFERS"
-            ? currentDigit !== trade.entry_digit
-            : false;
-      break;
-  }
-  // Demo uses the same all-or-nothing binary payout as Real.
-  // There is no timed expiry: the trade remains open until manual cash-out
-  // or an AUTO/zero-balance close condition is reached.
-  const cashOutAmount = calculateBinaryPayout(stake, winningNow);
-  const netResult = Number(
-    (cashOutAmount - stake).toFixed(2)
-  );
   return {
     currentPrice,
     currentDigit,
-    cashOutAmount,
-    netResult,
+    cashOutAmount: reservedStake,
+    netResult: Number(Number(trade.simulated_result ?? 0).toFixed(2)),
   };
 }
+
 export async function GET(request: NextRequest) {
   const userId = await getUser(request);
 
@@ -189,6 +130,17 @@ export async function POST(request: NextRequest) {
       return error("Select a trade to cash out.");
     }
 
+    const monitorSecret = process.env.AUREVEX_TRADE_MONITOR_SECRET || process.env.AUREVEX_RAILWAY_MONITOR_SECRET;
+    if (monitorSecret) {
+      const monitorResponse = await fetch(new URL("/api/internal/trade-monitor", request.nextUrl.origin), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + monitorSecret },
+        body: JSON.stringify({ tradeId, mode: "DEMO" }),
+        cache: "no-store"
+      });
+      if (!monitorResponse.ok) return error("Trade movements are still updating. Please retry Cash Out.", 503);
+    }
+
     const client = await db.connect();
 
     try {
@@ -198,7 +150,7 @@ export async function POST(request: NextRequest) {
         `SELECT id, asset, amount, expiry_seconds,
                 created_at, contract_type, contract_prediction,
                 direction, entry_price, entry_digit, entry_digit AS selected_digit,
-         risk_multiplier
+         risk_multiplier, simulated_result
          FROM demo_trades
          WHERE id::text = $1
            AND user_id = $2
@@ -249,7 +201,7 @@ export async function POST(request: NextRequest) {
         [
           userId,
           credit,
-          `Demo trade cash out - ${trade.contract_type}`
+          `Demo trade reserve released - ${trade.contract_type}`
         ]
       );
 
@@ -259,6 +211,7 @@ export async function POST(request: NextRequest) {
              simulated_result = $2,
              expiry_price = $3,
              expiry_digit = $4,
+             close_reason = 'MANUAL_CASH_OUT',
              settled_at = NOW()
          WHERE id = $1
            AND user_id = $5
