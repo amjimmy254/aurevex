@@ -557,7 +557,7 @@ useEffect(() => {
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState("TRADE");
   const [menuOpen, setMenuOpen] = useState(false);
- const [accountMode, setAccountMode] = useState<"DEMO" | "REAL">("REAL");
+ const [accountMode, setAccountMode] = useState<"DEMO" | "REAL">("DEMO");
 useEffect(() => {
   let active = true;
   fetch("/api/account-mode", { cache: "no-store" })
