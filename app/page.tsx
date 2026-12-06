@@ -573,6 +573,7 @@ useEffect(() => {
   const [theme, setTheme] = useState<"DARK" | "LIGHT">("DARK");
   const [soundEnabled, setSoundEnabled] = useState(false);
   const previousTradeStatusesRef = useRef<Map<string, string>>(new Map());
+  const tradeAudioContextRef = useRef<AudioContext | null>(null);
 
   useEffect(() => {
     try {
@@ -586,7 +587,10 @@ useEffect(() => {
       const AudioContextClass =
         window.AudioContext || (window as any).webkitAudioContext;
       if (!AudioContextClass) return;
-      const context = new AudioContextClass();
+      const context =
+        tradeAudioContextRef.current || new AudioContextClass();
+      tradeAudioContextRef.current = context;
+      void context.resume();
       const oscillator = context.createOscillator();
       const gain = context.createGain();
       oscillator.connect(gain);
@@ -608,7 +612,7 @@ useEffect(() => {
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
       oscillator.start(now);
       oscillator.stop(now + 0.5);
-      oscillator.onended = () => void context.close();
+      oscillator.onended = () => {};
     } catch (error) {
       console.warn("Trade outcome sound unavailable:", error);
     }
@@ -2308,6 +2312,17 @@ let path = `M ${points[0].x},${points[0].y}`;
               onClick={() => {
                 const nextEnabled = !soundEnabled;
                 setSoundEnabled(nextEnabled);
+                if (nextEnabled && typeof window !== "undefined") {
+                  try {
+                    const AudioContextClass =
+                      window.AudioContext || (window as any).webkitAudioContext;
+                    if (AudioContextClass) {
+                      tradeAudioContextRef.current =
+                        tradeAudioContextRef.current || new AudioContextClass();
+                      void tradeAudioContextRef.current.resume();
+                    }
+                  } catch {}
+                }
                 try {
                   localStorage.setItem("aurevex-sound-enabled", String(nextEnabled));
                 } catch {}
