@@ -105,6 +105,30 @@ async function synchronizeTradeMarket(
     if (!created.ok && created.status !== 409) {
       throw new Error("Could not prepare the next market round.");
     }
+
+    // A round may roll over during trade opening. Immediately advance the
+    // newly active round so the caller's entry movement check sees the
+    // latest recorded sequence instead of failing against movement_count=0.
+    const nextRound = await db.query(
+      `SELECT id
+       FROM public.market_rounds
+       WHERE asset = $1
+         AND status = 'ACTIVE'
+       ORDER BY starts_at DESC
+       LIMIT 1`,
+      [asset]
+    );
+    const nextRoundId = nextRound.rows[0]?.id;
+    if (nextRoundId) {
+      const nextAdvanced = await postInternal(
+        "/api/internal/rounds/advance",
+        settlementSecret,
+        { roundId: String(nextRoundId) }
+      );
+      if (!nextAdvanced.ok) {
+        throw new Error("Could not advance the next market round.");
+      }
+    }
   }
 }
 
