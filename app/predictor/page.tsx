@@ -77,7 +77,7 @@ export default function PredictorPage() {
             <p style={{ color: "#aab6c5" }}>Pay with M-Pesa. Access starts only after PalPluss verifies payment.</p>
             <label htmlFor="predictor-phone" style={{ display: "block", margin: "16px 0 6px" }}>M-Pesa phone number</label>
             <input id="predictor-phone" value={phone} onChange={e => setPhone(e.target.value)} placeholder="07XXXXXXXX" style={{ width: "100%", boxSizing: "border-box", padding: 13, borderRadius: 9, border: "1px solid #34445a", background: "#080f19", color: "white" }} />
-            <button disabled={checkoutBusy || !phone.trim()} onClick={subscribe} style={{ width: "100%", marginTop: 14, padding: 14, border: 0, borderRadius: 9, background: "#32c98b", color: "#06130d", fontWeight: 800, opacity: checkoutBusy || !phone.trim() ? .6 : 1 }}>{checkoutBusy ? "Sending M-Pesa prompt…" : "Pay ${plan === "weekly" ? "10" : "30"} and unlock for {plan === "weekly" ? "7 days" : "30 days"}"}</button>
+            <button disabled={checkoutBusy || !phone.trim()} onClick={subscribe} style={{ width: "100%", marginTop: 14, padding: 14, border: 0, borderRadius: 9, background: "#32c98b", color: "#06130d", fontWeight: 800, opacity: checkoutBusy || !phone.trim() ? .6 : 1 }}>{checkoutBusy ? "Sending M-Pesa prompt…" : `Pay ${plan === "weekly" ? "10" : "30"} and unlock for ${plan === "weekly" ? "7 days" : "30 days"}`}</button>
             <button onClick={loadSubscription} style={{ width: "100%", marginTop: 10, padding: 12, border: "1px solid #34445a", borderRadius: 9, background: "transparent", color: "white" }}>I've paid — check access</button>
           </section>
         ) : (
