@@ -224,6 +224,23 @@ export async function POST(request: NextRequest) {
         status: "CLOSED"
       });
     }
+
+    // Do not backfill unprocessed legacy Demo records from weeks ago.
+    // They remain untouched until the user manually cashes them out.
+    if (
+      !trade.last_processed_at &&
+      new Date(trade.created_at).getTime() < Date.now() - 15 * 60 * 1000
+    ) {
+      await client.query("COMMIT");
+      return NextResponse.json({
+        active: true,
+        status: "LEGACY_UNPROCESSED",
+        result: Number(trade.simulated_result ?? 0),
+        processedMovementCount: Number(trade.processed_movement_count ?? 0),
+        catchingUp: false
+      });
+    }
+
     const now = Date.now();
     const dueTick = Math.floor(now / 1000) * 1000;
     const createdAt = new Date(trade.created_at).getTime();
