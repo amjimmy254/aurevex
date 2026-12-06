@@ -242,10 +242,10 @@ export async function POST(request: NextRequest) {
     }
 
     const now = Date.now();
-    const dueTick = Math.floor(now / 1000) * 1000;
+    const dueTick = Math.floor(now / 2000) * 2000;
     const createdAt = new Date(trade.created_at).getTime();
-    const lastProcessedAt = trade.last_processed_at ? new Date(trade.last_processed_at).getTime() : Math.floor(createdAt / 1000) * 1000;
-    let nextTick = lastProcessedAt + 1000;
+    const lastProcessedAt = trade.last_processed_at ? new Date(trade.last_processed_at).getTime() : Math.floor(createdAt / 2000) * 2000;
+    let nextTick = lastProcessedAt + 2000;
     let sessionNet = Number(trade.simulated_result ?? 0);
     let processedCount = Number(trade.processed_movement_count ?? 0);
     const exposure = calculateBinaryExposure(Number(trade.amount), Number(trade.risk_multiplier ?? 1));
@@ -314,7 +314,7 @@ export async function POST(request: NextRequest) {
           } else closeReason = "ZERO_BALANCE";
         } else closeReason = "ZERO_BALANCE";
       }
-      nextTick += 1000;
+      nextTick += 2000;
       if (closeReason) break;
     }
 
@@ -323,7 +323,7 @@ export async function POST(request: NextRequest) {
       const finalStatus = sessionNet >= 0 ? "WON" : "LOST";
       const updated = await client.query(
         "UPDATE demo_trades SET status = $2, simulated_result = $3, processed_movement_count = $4, last_processed_at = to_timestamp($5 / 1000.0), expiry_price = $6, expiry_digit = $7, close_reason = $8, settled_at = NOW() WHERE id = $1 AND status = 'PENDING' RETURNING id",
-        [trade.id, finalStatus, sessionNet.toFixed(2), processedCount, nextTick - 1000, closePrice, closeDigit, closeReason]
+        [trade.id, finalStatus, sessionNet.toFixed(2), processedCount, nextTick - 2000, closePrice, closeDigit, closeReason]
       );
       if (updated.rowCount !== 1) throw new Error("Demo session close was not confirmed.");
       await client.query("COMMIT");
