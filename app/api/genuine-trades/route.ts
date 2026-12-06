@@ -198,6 +198,21 @@ const action = String(body.action || "").toUpperCase();
       return error("A valid trade ID is required.");
     }
 
+    const ownerResult = await db.query(
+      "SELECT asset, status FROM public.real_trades WHERE id = $1 AND user_id = $2 LIMIT 1",
+      [tradeId, userId]
+    );
+    const ownerTrade = ownerResult.rows[0];
+    if (!ownerTrade) return error("Genuine trade was not found.", 404);
+    if (ownerTrade.status === "OPEN") {
+      try {
+        await synchronizeTradeMarket(request, ownerTrade.asset);
+      } catch (syncError) {
+        console.error("Cash-out market synchronization failed:", syncError);
+        return error("Market movements are updating. Please retry Cash Out.", 503);
+      }
+    }
+
     const client = await db.connect();
 
     try {
@@ -228,53 +243,55 @@ if (!trade) {
   return error("Genuine trade was not found.", 404);
 }
 
-let exitRoundId = trade.round_id;
-let exitMovementIndex = Number(
-  trade.exit_movement_index ?? trade.entry_movement_index
-);
-
 if (trade.status === "OPEN") {
   const roundResult = await client.query(
-    `SELECT id, movement_count
-     FROM public.market_rounds
-     WHERE asset = $1
-       AND status = 'ACTIVE'
-       AND movement_count >= 1
-     ORDER BY starts_at DESC
-     LIMIT 1`,
+    "SELECT id FROM public.market_rounds WHERE asset = $1 AND status = 'ACTIVE' ORDER BY starts_at DESC LIMIT 1",
     [trade.asset]
   );
-
-  const round = roundResult.rows[0];
-
-  if (!round) {
+  const activeRound = roundResult.rows[0];
+  if (!activeRound) {
     await client.query("ROLLBACK");
-    return error(
-      "No active market movement is available. Retry shortly.",
-      409
-    );
+    return error("No active market movement is available. Retry shortly.", 409);
   }
 
-  exitRoundId = round.id;
-  exitMovementIndex = Number(round.movement_count);
-}
-
-if (!exitRoundId || !Number.isInteger(exitMovementIndex)) {
-  await client.query("ROLLBACK");
-  return error(
-    "Saved trade settlement details are unavailable.",
-    409
+  // Process every newly recorded one-second movement before closing the session.
+  await client.query(
+    "SELECT public.aurevex_settle_due_real_trades($1::uuid)",
+    [activeRound.id]
   );
 }
 
+const refreshedResult = await client.query(
+  "SELECT id, status, round_id, entry_movement_index, last_checked_round_id, last_checked_movement_index, session_net_profit_usd, consecutive_loss_usd, processed_movement_count, close_reason, payout, profit, usd_per_kes FROM public.real_trades WHERE id = $1 AND user_id = $2 FOR UPDATE",
+  [tradeId, userId]
+);
+const refreshedTrade = refreshedResult.rows[0];
+if (!refreshedTrade) throw new Error("Trade session could not be reloaded.");
+
+if (refreshedTrade.status !== "OPEN") {
+  await client.query("COMMIT");
+  return NextResponse.json({
+    success: true,
+    genuine: true,
+    tradeId,
+    status: refreshedTrade.status,
+    sessionNetProfitUSD: Number(refreshedTrade.session_net_profit_usd ?? 0),
+    consecutiveLossUSD: Number(refreshedTrade.consecutive_loss_usd ?? 0),
+    processedMovementCount: Number(refreshedTrade.processed_movement_count ?? 0),
+    closeReason: refreshedTrade.close_reason,
+    payoutKES: Number(refreshedTrade.payout ?? 0),
+    payoutUSD: Number((Number(refreshedTrade.payout ?? 0) * Number(refreshedTrade.usd_per_kes ?? 0)).toFixed(2)),
+    netProfitKES: Number(refreshedTrade.profit ?? 0)
+  });
+}
+
+const exitRoundId = refreshedTrade.last_checked_round_id || refreshedTrade.round_id;
+const exitMovementIndex = Number(
+  refreshedTrade.last_checked_movement_index ?? refreshedTrade.entry_movement_index
+);
+
 const settlementResult = await client.query(
-  `SELECT *
-   FROM public.aurevex_close_real_trade(
-     $1::uuid,
-     $2::uuid,
-     $3::integer,
-     'MANUAL_CASH_OUT'
-   )`,
+  "SELECT * FROM public.aurevex_close_real_trade($1::uuid, $2::uuid, $3::integer, 'MANUAL_CASH_OUT')",
   [tradeId, exitRoundId, exitMovementIndex]
 );
       const settlement = settlementResult.rows[0];
