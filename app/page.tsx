@@ -5821,7 +5821,62 @@ overscroll-behavior-x: none;
 .auto-controls .multiplier-control input {
   color: #facc15;
 }
-      `}</style>
+      `}
+/* AUREVEX EDGE-TO-EDGE MOBILE SPACING */
+@media (max-width: 600px) {
+  .aurevex {
+    height: 100dvh !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  .topbar {
+    flex: 0 0 62px !important;
+    height: 62px !important;
+    min-height: 62px !important;
+    margin: 0 !important;
+  }
+  .dashboard,
+  .dashboard:has(.chart-card.trade-card) {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 6px calc(42px + env(safe-area-inset-bottom)) !important;
+    gap: 0 !important;
+    row-gap: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+  .chart-card,
+  .trade-card,
+  .chart-card.trade-card {
+    margin: 0 !important;
+    border-radius: 0 !important;
+  }
+  .chart-card.trade-card {
+    padding: 4px !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .chart-content-scroll {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .chart { margin: 0 !important; }
+  .bottom-nav {
+    margin: 0 !important;
+    padding-top: 4px !important;
+    padding-bottom: calc(4px + env(safe-area-inset-bottom)) !important;
+  }
+  footer { margin: 0 !important; padding: 0 !important; }
+}
+</style>
     </main>
   );
 }
