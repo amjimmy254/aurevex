@@ -21,22 +21,26 @@ export async function GET(request: NextRequest) {
       db.query(
         `SELECT
            u.referral_code,
-           COUNT(DISTINCT referred.id)::int AS referral_count,
-           COALESCE(SUM(c.commission_amount) FILTER (
-             WHERE c.status IN ('APPROVED', 'PAID')
+           (SELECT COUNT(*)::int FROM app_users referred WHERE referred.referred_by = u.id) AS referral_count,
+           COALESCE((
+             SELECT SUM(c.commission_amount)
+             FROM referral_commissions c
+             WHERE c.referrer_user_id = u.id AND c.status IN ('APPROVED', 'PAID')
            ), 0)::numeric(18,2) AS total_earned,
-           COALESCE(SUM(c.commission_amount) FILTER (
-             WHERE c.status = 'PENDING'
+           COALESCE((
+             SELECT SUM(c.commission_amount)
+             FROM referral_commissions c
+             WHERE c.referrer_user_id = u.id AND c.status = 'PENDING'
            ), 0)::numeric(18,2) AS pending_earnings,
-           COALESCE(SUM(c.commission_amount) FILTER (
-             WHERE c.earning_date = CURRENT_DATE
+           COALESCE((
+             SELECT SUM(c.commission_amount)
+             FROM referral_commissions c
+             WHERE c.referrer_user_id = u.id
+               AND c.earning_date = CURRENT_DATE
                AND c.status IN ('APPROVED', 'PAID')
            ), 0)::numeric(18,2) AS today_earned
          FROM app_users u
-         LEFT JOIN app_users referred ON referred.referred_by = u.id
-         LEFT JOIN referral_commissions c ON c.referrer_user_id = u.id
          WHERE u.id = $1
-         GROUP BY u.id, u.referral_code
          LIMIT 1`,
         [userId]
       ),
