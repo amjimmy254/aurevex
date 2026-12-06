@@ -150,8 +150,18 @@ export async function GET(request: NextRequest) {
          entry_movement_index,
          expiry_movement_index,
          created_at,
-         settled_at
+         settled_at,
+         latest_settlement.settlement_index AS last_settlement_index,
+         latest_settlement.market_digit AS last_settlement_digit,
+         latest_settlement.outcome AS last_settlement_outcome
        FROM public.real_trades
+       LEFT JOIN LATERAL (
+         SELECT settlement_index, market_digit, outcome
+         FROM public.real_trade_settlements
+         WHERE trade_id = real_trades.id
+         ORDER BY settlement_index DESC
+         LIMIT 1
+       ) AS latest_settlement ON TRUE
        WHERE user_id = $1
        ORDER BY created_at DESC
        LIMIT 100`,
