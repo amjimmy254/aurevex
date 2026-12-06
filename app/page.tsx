@@ -2300,6 +2300,51 @@ const liveDigitParityMatches =
 const liveDigitGlowColor =
   liveDigitParityMatches === null ? null : liveDigitParityMatches ? "#00ff66" : "#ff1744";
 
+const liveSoundTrade = (accountMode === "REAL" ? realTrades : trades).find((trade: any) =>
+  trade.contract_type === "EVEN_ODD" &&
+  (trade.status === "OPEN" || trade.status === "PENDING") &&
+  (trade.prediction === "EVEN" || trade.prediction === "ODD")
+) ?? (accountMode === "DEMO" && activeEvenOddTrade
+  ? activeEvenOddTrade
+  : null);
+
+const previousLiveSoundMovementRef = useRef<{ tradeKey: string; price: number } | null>(null);
+
+useEffect(() => {
+  const tradeKey = liveSoundTrade
+    ? `${accountMode}:${liveSoundTrade.id ?? liveEvenOddTradePrediction}`
+    : null;
+
+  if (
+    !tradeKey ||
+    displayedPrice === null ||
+    !Number.isFinite(displayedPrice) ||
+    liveDigitParityMatches === null
+  ) {
+    previousLiveSoundMovementRef.current = null;
+    return;
+  }
+
+  const previousMovement = previousLiveSoundMovementRef.current;
+  previousLiveSoundMovementRef.current = {
+    tradeKey,
+    price: displayedPrice
+  };
+
+  // Establish a baseline when a trade opens; play only for subsequent price movements.
+  if (!previousMovement || previousMovement.tradeKey !== tradeKey) return;
+  if (previousMovement.price === displayedPrice) return;
+
+  playTradeOutcomeSound(liveDigitParityMatches ? "WIN" : "LOSS");
+}, [
+  accountMode,
+  displayedPrice,
+  liveDigitParityMatches,
+  liveSoundTrade?.id,
+  liveEvenOddTradePrediction,
+  soundEnabled
+]);
+
 const targetY = currentPriceY;
 const dynamicChartRange = chartRange;
 
