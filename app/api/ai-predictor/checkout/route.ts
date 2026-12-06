@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
   try {
     const stk = await createPalplussStkPush({
       phone, amount: amountKES, idempotencyKey, accountReference: reference,
-      transactionDesc: "AIWEEKLY", callbackUrl: process.env.PALPLUSS_CALLBACK_URL
+      transactionDesc: plan === "monthly" ? "AIMONTHLY" : "AIWEEKLY", callbackUrl: process.env.PALPLUSS_CALLBACK_URL
     });
     await db.query(
       `UPDATE public.ai_predictor_payments SET provider_transaction_id = $1, updated_at = NOW()
