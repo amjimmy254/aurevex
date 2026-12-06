@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { getAuthenticatedUserId } from "@/lib/auth";
 import { normalizeKenyanPhone } from "@/lib/cyzora";
 import { createPalplussStkPush, validatePalplussStkPushInput } from "@/lib/palpluss";
-import { AI_PREDICTOR_WEEKLY_PRICE_USD } from "@/lib/ai-predictor";
+import { AI_PREDICTOR_PLANS, type AiPredictorPlan } from "@/lib/ai-predictor";
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
@@ -18,6 +18,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
   const phone = normalizeKenyanPhone(body.phone);
+  const plan = body.plan;
+  if (typeof plan !== "string" || !Object.prototype.hasOwnProperty.call(AI_PREDICTOR_PLANS, plan)) {
+    return NextResponse.json({ error: "Choose a valid subscription plan." }, { status: 400 });
+  }
+  const selectedPlan = AI_PREDICTOR_PLANS[plan as AiPredictorPlan];
   const key = body.idempotencyKey;
   if (!phone) return NextResponse.json({ error: "Enter a valid Kenyan M-Pesa number." }, { status: 400 });
   if (typeof key !== "string" || !/^[a-zA-Z0-9_-]{8,79}$/.test(key)) {
@@ -29,7 +34,7 @@ export async function POST(request: NextRequest) {
     const rateData = await rateResponse.json();
     const kesPerUsd = Number(rateData?.rates?.KES);
     if (!rateResponse.ok || rateData?.result !== "success" || !Number.isFinite(kesPerUsd) || kesPerUsd <= 0) throw new Error("Rate unavailable");
-    amountKES = Math.ceil(AI_PREDICTOR_WEEKLY_PRICE_USD * kesPerUsd);
+    amountKES = Math.ceil(selectedPlan.priceUsd * kesPerUsd);
   } catch {
     return NextResponse.json({ error: "Exchange rate unavailable. Try again later." }, { status: 503 });
   }
@@ -49,13 +54,13 @@ export async function POST(request: NextRequest) {
     }
     validatePalplussStkPushInput({
       phone, amount: amountKES, idempotencyKey, accountReference: reference,
-      transactionDesc: "AIWEEKLY", callbackUrl: process.env.PALPLUSS_CALLBACK_URL
+      transactionDesc: plan === "monthly" ? "AIMONTHLY" : "AIWEEKLY", callbackUrl: process.env.PALPLUSS_CALLBACK_URL
     });
     await client.query(
       `INSERT INTO public.ai_predictor_payments
-        (id, user_id, reference, phone_number, amount_kes, status, idempotency_key)
-       VALUES ($1,$2,$3,$4,$5,'PENDING',$6)`,
-      [paymentId, userId, reference, phone, amountKES, idempotencyKey]
+        (id, user_id, reference, phone_number, amount_kes, access_days, plan, status, idempotency_key)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'PENDING',$8)`,
+      [paymentId, userId, reference, phone, amountKES, selectedPlan.accessDays, plan, idempotencyKey]
     );
     await client.query("COMMIT");
   } catch (error) {
