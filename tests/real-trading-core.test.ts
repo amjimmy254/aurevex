@@ -19,7 +19,8 @@ import {
   getRoundMovementCount,
   getTimedTradeMovementIndexes,
   getTradeSettlementBoundary,
-  getDueTradeSettlementCount
+  getDueTradeSettlementCount,
+  getTradeSettlementAnimationTickIndex
 } from "../lib/market-animation.ts";
 
 const SEED = "0123456789abcdef".repeat(4);
@@ -239,4 +240,30 @@ test("trade settlement clock rejects invalid inputs", () => {
   assert.throws(() => getTradeSettlementBoundary("2026-12-06T12:00:00Z", 0));
   assert.throws(() => getTradeSettlementBoundary("2026-12-06T12:00:00Z", 1, 0));
   assert.throws(() => getDueTradeSettlementCount("2026-12-06T12:00:00Z", "bad-date"));
+});
+
+test("trade settlement boundaries resolve to the latest completed market animation tick", () => {
+  const epoch = "2026-12-06T12:00:00.000Z";
+  const entry = "2026-12-06T12:00:00.250Z";
+
+  // At entry + 2s, the animation has completed the 2s movement.
+  assert.equal(
+    getTradeSettlementAnimationTickIndex(epoch, entry, 1),
+    2
+  );
+
+  // At entry + 4s, the completed movement count is 5 (3.5s, 4s).
+  assert.equal(
+    getTradeSettlementAnimationTickIndex(epoch, entry, 2),
+    5
+  );
+});
+
+test("trade settlement animation tick must be later than the entry tick", () => {
+  const epoch = "2026-12-06T12:00:00.000Z";
+  const entry = "2026-12-06T12:00:02.000Z";
+
+  assert.throws(() =>
+    getTradeSettlementAnimationTickIndex(epoch, entry, 1)
+  );
 });
