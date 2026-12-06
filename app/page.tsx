@@ -534,8 +534,7 @@ const [palplussRequestKey, setPalplussRequestKey] = useState("");
 const [scanResults, setScanResults] = useState<Array<{
   asset: string;
   volatility: number;
-  prediction: string;
-  quality: number;
+  range: number;
   trend: string;
   sampleSize: number;
 }>>([]);
@@ -1028,99 +1027,83 @@ async function loadRealWallet() {
   }
 
   function runVolatilityScan() {
-  // If already running, stop the scanner.
-  if (scanLoading) {
-    if (scanIntervalRef.current) {
-      clearInterval(scanIntervalRef.current);
+    if (scanLoading) {
+      if (scanIntervalRef.current) clearInterval(scanIntervalRef.current);
       scanIntervalRef.current = null;
+      setScanLoading(false);
+      setScanMessage("Volatility scan stopped.");
+      return;
     }
 
-    setScanLoading(false);
-    setScanMessage("Deep Scan stopped.");
-    return;
+    let requestInFlight = false;
+
+    async function refreshBestMarkets() {
+      if (requestInFlight) return;
+      requestInFlight = true;
+
+      try {
+        const results = await Promise.all(
+          ASSETS.map(async (market) => {
+            const response = await fetch(
+              `/api/market-price?asset=${encodeURIComponent(market)}&timeframe=${encodeURIComponent(timeframe)}`,
+              { cache: "no-store" }
+            );
+            const data = await response.json();
+
+            if (!response.ok || !Array.isArray(data.points) || data.points.length < 3) {
+              throw new Error(`${market}: price history unavailable`);
+            }
+
+            const prices = data.points
+              .map((point: any) => Number(point.price))
+              .filter((value: number) => Number.isFinite(value) && value > 0);
+
+            if (prices.length < 3) {
+              throw new Error(`${market}: insufficient price history`);
+            }
+
+            const returns = prices.slice(1).map((value: number, index: number) =>
+              ((value - prices[index]) / prices[index]) * 100
+            );
+            const mean = returns.reduce((sum: number, value: number) => sum + value, 0) / returns.length;
+            const variance = returns.reduce((sum: number, value: number) => sum + Math.pow(value - mean, 2), 0) / returns.length;
+            const volatility = Math.sqrt(variance);
+            const range = ((Math.max(...prices) - Math.min(...prices)) / prices[0]) * 100;
+            const netMove = prices[prices.length - 1] - prices[0];
+            const trend = netMove > 0 ? "UP" : netMove < 0 ? "DOWN" : "SIDEWAYS";
+
+            return { asset: market, volatility, range, trend, sampleSize: returns.length };
+          })
+        );
+
+        const ranked = results.sort((a, b) => b.volatility - a.volatility);
+        setScanResults(ranked);
+        setBestScannedAsset(ranked[0]?.asset ?? "");
+        setScanMessage(`Compared ${ranked.length} markets using ${timeframe.toUpperCase()} price history. Refreshes every 5 seconds.`);
+      } catch (error: any) {
+        setScanMessage(error?.message || "Unable to read market price history.");
+      } finally {
+        requestInFlight = false;
+      }
+    }
+
+    setScanLoading(true);
+    setScanMessage("Reading price history across all volatility markets...");
+    void refreshBestMarkets();
+    scanIntervalRef.current = setInterval(() => {
+      void refreshBestMarkets();
+    }, 5000);
   }
 
-  // Generate the next simulated best market.
-  function refreshBestMarket() {
-    const candidates = ASSETS.filter(
-      (market) => market !== scanLastAssetRef.current
-    );
-
-    const market =
-      candidates[Math.floor(Math.random() * candidates.length)] ??
-      ASSETS[0];
-
-    scanLastAssetRef.current = market;
-
-    const step = VOLATILITY_STEPS[market] ?? 0.0002;
-
-    const samples = Array.from(
-      { length: 80 },
-      () => (Math.random() - 0.5) * step * 2
-    );
-
-    const movements = samples.map((value) => Math.abs(value));
-
-    const averageMovement =
-      movements.reduce((sum, value) => sum + value, 0) /
-      movements.length;
-
-    const positive = samples.filter((value) => value > 0).length;
-    const negative = samples.filter((value) => value < 0).length;
-
-    const direction =
-      positive > negative
-        ? "UP"
-        : negative > positive
-          ? "DOWN"
-          : "SIDEWAYS";
-
-    // Simulated quality between 47% and 75%, inclusive.
-    const quality = Math.floor(Math.random() * 29) + 47;
-
-    const result = {
-      asset: market,
-      volatility: averageMovement * 100000,
-      prediction: direction,
-      quality,
-      trend: direction,
-      sampleSize: samples.length
-    };
-
-    setScanResults([result]);
-    setBestScannedAsset(market);
-
-    setScanMessage(
-      "Simulated scan refreshed. Next market change in 5 seconds."
-    );
-  }
-
-  // Start the scanner.
-  setScanLoading(true);
-  setScanMessage("Starting simulated Deep Scan...");
-
-  scanLastAssetRef.current = bestScannedAsset;
-
-  // Show the first result immediately.
-  refreshBestMarket();
-
-  // Refresh every 5 seconds.
-  scanIntervalRef.current = setInterval(
-    refreshBestMarket,
-    5000
-  );
-}
   function loadBestVolatility() {
     if (!bestScannedAsset) {
-      setScanMessage("Run a Deep Scan first.");
+      setScanMessage("Run the volatility scan first.");
       return;
     }
 
     setAsset(bestScannedAsset);
     setActiveTab("TRADE");
-    setScanMessage(
-      `${bestScannedAsset} selected for the simulated chart.`
-    );
+    setScanMessage(`${bestScannedAsset} selected on the trading chart.`);
   }
 
 
@@ -3164,66 +3147,48 @@ boxShadow: digit === highestDigit
         )}
 
         {activeTab === "AI" && (
-  <section className="placeholder-card">
-    <div className="ai-icon">✦</div>
-    <span className="section-label">AUREVEX INTELLIGENCE ENGINE</span>
-    <h2>VOLATILITY DEEP SCANNER</h2>
-
-    <p>
- 
-</p>
-
-   <button
-  className="primary-button"
-  onClick={runVolatilityScan}
-  style={{ width: "100%", margin: "12px 0" }}
->
-  {scanLoading ? "STOP DEEP SCAN" : "✦ RUN DEEP SCAN"}
-</button>
-
-    {scanMessage && (
-      <p style={{ margin: "12px 0" }}>{scanMessage}</p>
-    )}
-
-    {scanResults.length > 0 && (
-      <>
-        <div
-          className="stat-card"
-          style={{ textAlign: "left", margin: "20px 0" }}
-        >
-          <span className="section-label">BEST SCANNED MARKET</span>
-          <h2>{scanResults[0].asset}</h2>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr",
-              gap: "12px",
-              marginTop: "16px"
-            }}
-          >
-           
-            <div>
-              <small>ANALYSIS QUALITY</small>
-              <h3>{scanResults[0].quality}%</h3>
-            </div>
-
-          </div>
-
-          <button
-            className="primary-button"
-            onClick={loadBestVolatility}
-            style={{ width: "100%", marginTop: "18px" }}
-          >
-            LOAD BEST VOLATILITY
-          </button>
-        </div>
-
-      </>
-    )}
-
-  </section>
-)}
+          <section className="placeholder-card">
+            <div className="ai-icon">✦</div>
+            <span className="section-label">AUREVEX MARKET INTELLIGENCE</span>
+            <h2>BEST VOLATILITY SCANNER</h2>
+            <p>
+              Scans all 10 AUREVEX volatility markets and ranks them by measured
+              percentage price movement from their latest chart history.
+            </p>
+            <p className="empty-state">
+              Uses AUREVEX's simulated market feed, not an external live broker feed.
+              Results describe recent volatility, not guaranteed trade direction or profit.
+            </p>
+            <button className="primary-button" onClick={runVolatilityScan} style={{ width: "100%", margin: "12px 0" }}>
+              {scanLoading ? "STOP SCAN" : "✦ SCAN BEST VOLATILITY"}
+            </button>
+            {scanMessage && <p style={{ margin: "12px 0" }}>{scanMessage}</p>}
+            {scanResults.length > 0 && (
+              <>
+                <div className="stat-card" style={{ textAlign: "left", margin: "18px 0" }}>
+                  <span className="section-label">#1 MOST VOLATILE MARKET</span>
+                  <h2>{scanResults[0].asset}</h2>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 12, marginTop: 14 }}>
+                    <div><small>MEASURED VOLATILITY</small><h3>{scanResults[0].volatility.toFixed(4)}%</h3></div>
+                    <div><small>OBSERVED PRICE RANGE</small><h3>{scanResults[0].range.toFixed(4)}%</h3></div>
+                    <div><small>RECENT TREND</small><h3>{scanResults[0].trend}</h3></div>
+                    <div><small>PRICE CHANGES</small><h3>{scanResults[0].sampleSize}</h3></div>
+                  </div>
+                  <button className="primary-button" onClick={loadBestVolatility} style={{ width: "100%", marginTop: 18 }}>
+                    OPEN BEST VOLATILITY ON CHART
+                  </button>
+                </div>
+                <h3 style={{ marginTop: 18 }}>Market rankings</h3>
+                {scanResults.map((item, index) => (
+                  <div className="trade-row" key={item.asset}>
+                    <div><strong>#{index + 1} · {item.asset}</strong><small>Trend: {item.trend} · Range: {item.range.toFixed(4)}%</small></div>
+                    <strong>{item.volatility.toFixed(4)}%</strong>
+                  </div>
+                ))}
+              </>
+            )}
+          </section>
+        )}
         {activeTab === "POSITIONS" && (
           <section className="positions-card">
             <span className="section-label">YOUR ACTIVITY</span>
