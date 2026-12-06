@@ -259,11 +259,12 @@ test("trade settlement boundaries resolve to the latest completed market animati
   );
 });
 
-test("trade settlement animation tick must be later than the entry tick", () => {
+test("trade settlement animation tick advances beyond the entry tick", () => {
   const epoch = "2026-12-06T12:00:00.000Z";
   const entry = "2026-12-06T12:00:02.000Z";
 
-  assert.throws(() =>
-    getTradeSettlementAnimationTickIndex(epoch, entry, 1)
+  assert.equal(
+    getTradeSettlementAnimationTickIndex(epoch, entry, 1),
+    5
   );
 });
