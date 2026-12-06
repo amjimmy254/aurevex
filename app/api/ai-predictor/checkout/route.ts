@@ -17,6 +17,9 @@ export async function POST(request: NextRequest) {
   try { body = await request.json(); } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
+  if (body.mode !== "REAL") {
+    return NextResponse.json({ error: "AI Predictor is available in REAL mode only." }, { status: 403 });
+  }
   const phone = normalizeKenyanPhone(body.phone);
   const plan = body.plan;
   if (typeof plan !== "string" || !Object.prototype.hasOwnProperty.call(AI_PREDICTOR_PLANS, plan)) {
