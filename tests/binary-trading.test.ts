@@ -5,6 +5,7 @@ import {
   calculateBinaryExposure,
   calculateBinaryPayout,
   calculateBinaryNetResult,
+  calculateBinarySessionNetResult,
   isBinaryDigitWinner
 } from "../lib/binary-trading.ts";
 
@@ -28,6 +29,32 @@ test("risk multiplier is limited to integer values from 2 through 10", () => {
   assert.equal(calculateBinaryExposure(10, 1), 10); // Legacy trades remain supported.
   assert.throws(() => calculateBinaryExposure(10, 11));
   assert.throws(() => calculateBinaryExposure(10, 2.5));
+});
+
+test("cumulative session P/L keeps adding wins and losses", () => {
+  let result = 0;
+  result = calculateBinarySessionNetResult(result, 10, true);
+  assert.equal(result, 9.5);
+  result = calculateBinarySessionNetResult(result, 10, true);
+  assert.equal(result, 19);
+  result = calculateBinarySessionNetResult(result, 10, true);
+  assert.equal(result, 28.5);
+  result = calculateBinarySessionNetResult(result, 10, false);
+  assert.equal(result, 18.5);
+});
+
+test("cumulative losses are not capped at one stake", () => {
+  let result = 0;
+  result = calculateBinarySessionNetResult(result, 10, false);
+  result = calculateBinarySessionNetResult(result, 10, false);
+  result = calculateBinarySessionNetResult(result, 10, false);
+  assert.equal(result, -30);
+});
+
+test("cumulative P/L respects the selected risk multiplier exposure", () => {
+  const exposure = calculateBinaryExposure(10, 3);
+  assert.equal(calculateBinarySessionNetResult(0, exposure, true), 28.5);
+  assert.equal(calculateBinarySessionNetResult(0, exposure, false), -30);
 });
 
 test("OVER 5 wins only on digits 6 through 9", () => {
