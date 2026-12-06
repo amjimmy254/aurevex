@@ -16,6 +16,7 @@ export async function GET(request: NextRequest) {
     const subscription = await getActivePredictorSubscription(userId);
     return NextResponse.json({
       active: Boolean(subscription),
+      paymentsEnabled: process.env.AI_PREDICTOR_PAYMENTS_ENABLED === "true",
       subscription: subscription ? { startsAt: subscription.starts_at, expiresAt: subscription.expires_at } : null,
       weeklyPriceUsd: AI_PREDICTOR_PLANS.weekly.priceUsd,
       monthlyPriceUsd: AI_PREDICTOR_PLANS.monthly.priceUsd,
