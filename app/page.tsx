@@ -2954,7 +2954,7 @@ fontWeight="400"
 }) => (
     <div
       key={digit}
-     title={`${digit}: Balanced ${balancedPercentage.toFixed(1)}%, Actual ${actualPercentage.toFixed(1)}%, Count ${count}`}
+     title={`${digit}: ${balancedPercentage.toFixed(1)}%, Count ${count}`}
       style={{
         minWidth: 0,
         textAlign: "center"
@@ -2973,19 +2973,7 @@ fontWeight="400"
             : outcomeDigitHighlight?.digit === digit
               ? outcomeDigitHighlight.outcome === "WIN" ? "#00ff66" : "#ff1744"
               : `conic-gradient(${digit === highestDigit ? "#22c55e" : digit === lowestDigit ? "#ef4444" : digit % 2 === 0 ? "#a78bfa" : "#38bdf8"} ${balancedPercentage}%, rgba(148,163,184,.18) 0)`,
-         boxShadow: liveDigitGlowColor !== null && rightSideIndicatorDigit === digit
-           ? liveDigitGlowColor === "#00ff66"
-             ? "0 0 14px 7px rgba(0,255,102,1), 0 0 32px 16px rgba(0,255,102,.98), 0 0 56px 22px rgba(0,255,102,.8)"
-             : "0 0 14px 7px rgba(255,23,68,1), 0 0 32px 16px rgba(255,23,68,.98), 0 0 56px 22px rgba(255,23,68,.8)"
-           : outcomeDigitHighlight?.digit === digit
-             ? outcomeDigitHighlight.outcome === "WIN"
-               ? "0 0 14px 6px rgba(0,255,102,1), 0 0 30px 14px rgba(0,255,102,.95), 0 0 52px 20px rgba(0,255,102,.75)"
-               : "0 0 14px 6px rgba(255,23,68,1), 0 0 30px 14px rgba(255,23,68,.95), 0 0 52px 20px rgba(255,23,68,.75)"
-             : digit === highestDigit
-               ? "0 0 8px rgba(34,197,94,.9), 0 0 18px rgba(34,197,94,.75), 0 0 30px rgba(34,197,94,.5)"
-               : digit === lowestDigit
-                 ? "0 0 8px rgba(239,68,68,.9), 0 0 18px rgba(239,68,68,.75), 0 0 30px rgba(239,68,68,.5)"
-                 : "none"
+         boxShadow: "none",\n          overflow: "hidden"
         }}
       >
         <div
@@ -2999,6 +2987,16 @@ fontWeight="400"
         ? outcomeDigitHighlight.outcome === "WIN" ? "#00ff66" : "#ff1744"
         : "#0f172a",
     transition: "background 180ms ease, box-shadow 180ms ease",
+    overflow: "hidden",
+    boxShadow: liveDigitGlowColor !== null && rightSideIndicatorDigit === digit
+      ? liveDigitGlowColor === "#00ff66"
+        ? "inset 0 0 13px 5px rgba(0,255,102,.95), inset 0 0 24px 10px rgba(0,255,102,.65)"
+        : "inset 0 0 13px 5px rgba(255,23,68,.95), inset 0 0 24px 10px rgba(255,23,68,.65)"
+      : outcomeDigitHighlight?.digit === digit
+        ? outcomeDigitHighlight.outcome === "WIN"
+          ? "inset 0 0 13px 5px rgba(0,255,102,.95), inset 0 0 24px 10px rgba(0,255,102,.65)"
+          : "inset 0 0 13px 5px rgba(255,23,68,.95), inset 0 0 24px 10px rgba(255,23,68,.65)"
+        : "none",
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
@@ -3034,14 +3032,7 @@ fontWeight="400"
   {balancedPercentage.toFixed(1)}%
 </span>
 
-<span style={{
-  fontSize: "6px",
-  color: "#94a3b8",
-  lineHeight: 1,
-  marginTop: "2px"
-}}>
-  ACT {actualPercentage.toFixed(1)}%
-</span>
+
 
  
    
