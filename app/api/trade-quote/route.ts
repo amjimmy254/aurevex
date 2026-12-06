@@ -5,7 +5,7 @@ import {
   getAssetDecimals,
   getSimulatedPrice
 } from "@/lib/market-data";
-import { calculateBinaryPayout } from "@/lib/binary-trading";
+import { calculateBinaryExposure } from "@/lib/binary-trading";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -55,7 +55,9 @@ try {
      selected_digit,
      entry_digit,
      round_id,
-     entry_movement_index
+     entry_movement_index,
+     session_net_profit_usd,
+     processed_movement_count
    FROM public.real_trades
    WHERE id = $1
      AND user_id = $2
@@ -155,18 +157,15 @@ const movementUpdates = movements.map((movement: any) => ({
         throw new Error("Invalid genuine trade quote values.");
       }
 
-      const cashOutKES = winningNow
-        ? stakeKES * multiplier
-        : 0;
-
-      const cashOutUSD = cashOutKES * usdPerKes;
-      const stakeUSD = stakeKES * usdPerKes;
+      const sessionNetProfitUSD = Number(trade.session_net_profit_usd ?? 0);
+      const cashOutUSD = 0;
 
       return NextResponse.json(
        {
   tradeId: trade.id,
-  cashOutAmount: Number(cashOutUSD.toFixed(2)),
-  netResult: Number((cashOutUSD - stakeUSD).toFixed(2)),
+  cashOutAmount: 0,
+  netResult: Number(sessionNetProfitUSD.toFixed(2)),
+  processedMovementCount: Number(trade.processed_movement_count ?? 0),
   currentDigit,
   winningNow,
   movementUpdates,
@@ -189,6 +188,7 @@ quoteType: "INDICATIVE"
 
     const result = await db.query(
   `SELECT id, asset, amount, risk_multiplier, expiry_seconds, created_at,
+        simulated_result, processed_movement_count,
         contract_type, contract_prediction, direction,
         entry_price, entry_digit, entry_digit AS selected_digit
        FROM ${table}
@@ -279,10 +279,9 @@ if (!Number.isFinite(stake) || stake <= 0) {
         throw new Error("Unsupported trade type.");
     }
 
-   // Binary cash-out quote: winning digit returns 1.95x exposure;
-    // losing digit returns zero. Demo trades have no timed expiry.
-    const cashOutAmount = calculateBinaryPayout(stake, winningNow);
-    const netResult = Number((cashOutAmount - stake).toFixed(2));
+   // Cumulative P/L settled by the per-second Demo monitor.
+    const cashOutAmount = stake;
+    const netResult = Number(Number(trade.simulated_result ?? 0).toFixed(2));
     return NextResponse.json(
      {
   tradeId: trade.id,
@@ -290,6 +289,7 @@ if (!Number.isFinite(stake) || stake <= 0) {
   netResult,
   currentDigit,
   winningNow,
+  processedMovementCount: Number(trade.processed_movement_count ?? 0),
   simulationOnly: mode === "REAL"
 },
       {
