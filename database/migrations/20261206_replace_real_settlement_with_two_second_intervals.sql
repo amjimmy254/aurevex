@@ -74,7 +74,7 @@ BEGIN
     );
 
     FOR v_settlement_index IN
-      COALESCE(v_trade.processed_movement_count, 0) + 1..v_due_count
+      COALESCE(v_trade.processed_settlement_count, 0) + 1..v_due_count
     LOOP
       v_boundary := v_trade.created_at
         + make_interval(secs => (v_settlement_index * 2)::DOUBLE PRECISION);
