@@ -394,6 +394,18 @@ useEffect(() => {
     clearInterval(interval);
   };
 }, [asset, timeframe]);
+
+// Keep the chart moving by removing its oldest three samples every three seconds.
+useEffect(() => {
+  const trimOldestChartSegment = () => {
+    setChartPoints(points => points.length > 6 ? points.slice(3) : points);
+    setRealChartPoints(points => points.length > 6 ? points.slice(3) : points);
+  };
+
+  const interval = setInterval(trimOldestChartSegment, 3000);
+  return () => clearInterval(interval);
+}, []);
+
  useEffect(() => {
   setPublishedDigitStats(
     Array.from({ length: 10 }, (_, digit) => ({
