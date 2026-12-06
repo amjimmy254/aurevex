@@ -205,8 +205,8 @@ export async function POST(request: NextRequest) {
   try {
     await client.query("BEGIN");
     const result = await client.query(
-      `SELECT id, user_id, asset, amount, risk_multiplier, expiry_seconds,
-              created_at, contract_type, contract_prediction,
+      `SELECT id, user_id, asset, amount, risk_multiplier,
+              contract_type, contract_prediction,
               direction, entry_price, entry_digit, selected_digit,
               auto_mode, stop_loss, profit_target
        FROM demo_trades
@@ -224,10 +224,6 @@ export async function POST(request: NextRequest) {
       });
     }
     const now = Date.now();
-    const createdAt = new Date(trade.created_at).getTime();
-    if (!Number.isFinite(createdAt)) {
-      throw new Error("Invalid trade timing data.");
-    }
     const currentPrice = getSimulatedPrice(
       trade.asset,
       now
