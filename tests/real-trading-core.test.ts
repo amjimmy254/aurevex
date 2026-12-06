@@ -268,3 +268,29 @@ test("trade settlement animation tick advances beyond the entry tick", () => {
     5
   );
 });
+
+
+test("two-second settlement ticks remain strictly increasing across every animation phase", () => {
+  const epochMs = Date.parse(EPOCH);
+
+  // Exercise every 100ms entry phase through the complete 11-second cycle.
+  for (let phaseMs = 0; phaseMs < 11_000; phaseMs += 100) {
+    const entry = new Date(epochMs + phaseMs).toISOString();
+    let previousTick = getAnimationTickCount(EPOCH, entry);
+
+    for (let settlementNumber = 1; settlementNumber <= 30; settlementNumber += 1) {
+      const tick = getTradeSettlementAnimationTickIndex(
+        EPOCH,
+        entry,
+        settlementNumber,
+        2
+      );
+
+      assert.ok(
+        tick > previousTick,
+        `tick must advance: phase=${phaseMs}ms interval=${settlementNumber}`
+      );
+      previousTick = tick;
+    }
+  }
+});
