@@ -31,7 +31,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.push("/");
+      router.push(data.user?.role === "ADMIN" ? "/admin-panel" : "/");
       router.refresh();
     } catch {
       setMessage("Connection error. Please try again.");
