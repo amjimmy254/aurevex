@@ -1386,29 +1386,6 @@ return matchingTrade.status === "PENDING" ? current : null;
   setAutoTrading(false);
   setAutoMessage(reason);
 }
- function confirmRealTradeFee(stakeUSD: number, riskMultiplier: number) {
-  if (accountMode !== "REAL") return true;
-  if (!Number.isFinite(stakeUSD) || stakeUSD < 1 || !usdPerKes || usdPerKes <= 0) {
-    setMessage("The current exchange rate is unavailable. Please try again.");
-    return false;
-  }
-
-  const stakeKES = Math.round((stakeUSD / usdPerKes) * 100) / 100;
-  const feeKES = Math.round(stakeKES * 0.01 * 100) / 100;
-  const feeUSD = Number((feeKES * usdPerKes).toFixed(2));
-  const exposureKES = Math.round(stakeKES * riskMultiplier * 100) / 100;
-  const totalKES = Math.round((exposureKES + feeKES) * 100) / 100;
-
-  return window.confirm(
-    "REAL MONEY TRADE — FEE DISCLOSURE\n\n" +
-    "Platform fee: 1% of the base stake, charged once each time a REAL trade opens.\n" +
-    "Base stake: $" + stakeUSD.toFixed(2) + " (KES " + stakeKES.toFixed(2) + ").\n" +
-    "1% fee: KES " + feeKES.toFixed(2) + " (about $" + feeUSD.toFixed(2) + ").\n" +
-    "Multiplier: " + riskMultiplier + "×. Reserved trade exposure: KES " + exposureKES.toFixed(2) + ".\n" +
-    "Total wallet deduction at opening: KES " + totalKES.toFixed(2) + " (exposure plus fee).\n\n" +
-    "Continue and open this REAL MONEY trade?"
-  );
-}
 
  function handleTradeButtonClick(
   selectedContract: string,
@@ -1431,7 +1408,6 @@ return matchingTrade.status === "PENDING" ? current : null;
     setContract(selectedContract);
     setPrediction(selectedPrediction);
 
-    if (!confirmRealTradeFee(Number(amount), Number(multiplier))) return;
     void runAutoTrading(selectedContract, selectedPrediction);
     return;
   }
@@ -1459,8 +1435,6 @@ return matchingTrade.status === "PENDING" ? current : null;
   setContract(selectedContract);
   setPrediction(selectedPrediction);
 
-  // Show the fee disclosure before any manual REAL-money trade is submitted.
-  if (!confirmRealTradeFee(Number(amount), Number(multiplier))) return;
 
   // Place one manual trade.
   void placeTrade(
