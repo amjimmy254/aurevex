@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { getAuthenticatedUserId } from "@/lib/auth";
+import { getSelectedAccountMode } from "@/lib/account-mode";
 import { normalizeKenyanPhone } from "@/lib/cyzora";
 import { createPalplussStkPush, validatePalplussStkPushInput } from "@/lib/palpluss";
 import { AI_PREDICTOR_PLANS, type AiPredictorPlan } from "@/lib/ai-predictor";
@@ -17,7 +18,8 @@ export async function POST(request: NextRequest) {
   try { body = await request.json(); } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
-  if (body.mode !== "REAL") {
+  const selectedMode = await getSelectedAccountMode(userId);
+  if (selectedMode !== "REAL" || body.mode !== "REAL") {
     return NextResponse.json({ error: "AI Predictor is available in REAL mode only." }, { status: 403 });
   }
   const phone = normalizeKenyanPhone(body.phone);
