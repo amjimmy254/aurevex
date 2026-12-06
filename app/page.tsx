@@ -5785,40 +5785,41 @@ overscroll-behavior-x: none;
 /* RESPONSIVE CHART — FIT BETWEEN HEADER AND FOOTER */
 @media (max-width: 600px) {
   .dashboard:has(.chart-card.trade-card) {
-  margin-top: -38px;
+    margin-top: -38px;
     display: flex;
     flex-direction: column;
     min-height: 0;
     padding: 0 6px calc(68px + env(safe-area-inset-bottom));
-    overflow-y: hidden;
+    gap: 0;
+    overflow-y: auto;
     overflow-x: hidden;
   }
 
   .chart-card.trade-card {
     display: flex;
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     flex-direction: column;
     min-height: 0;
-    height: 100%;
-    overflow: hidden;
-    padding: 7px;
+    height: auto;
+    overflow: visible;
+    padding: 5px;
+    margin: 0;
   }
 
   .chart-content-scroll {
     flex: 0 0 auto;
     min-height: 0;
     height: auto;
-    max-height: 68dvh;
-    overflow-y: auto;
-    overflow-x: hidden;
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior: contain;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
   }
 
   .chart {
-    height: clamp(130px, 24dvh, 250px);
-    min-height: 130px;
-    max-height: 250px;
+    height: clamp(110px, 18dvh, 170px);
+    min-height: 110px;
+    max-height: 170px;
+    margin-top: 2px;
   }
 }
 /* AUTO CONTROL COLORS */
