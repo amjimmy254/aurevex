@@ -18,9 +18,10 @@ export default function PredictorPage() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [realMode, setRealMode] = useState(false);
 
   async function loadSubscription() {
-    const response = await fetch("/api/ai-predictor/subscription", { cache: "no-store" });
+    const response = await fetch("/api/ai-predictor/subscription?mode=REAL", { cache: "no-store" });
     const data = await response.json();
     if (response.ok) setSubscription(data);
     else setMessage(data.error || "Could not check subscription.");
@@ -29,7 +30,7 @@ export default function PredictorPage() {
   async function loadPrediction() {
     setLoading(true); setMessage("");
     try {
-      const response = await fetch("/api/ai-predictor/predictions?asset=" + encodeURIComponent(asset), { cache: "no-store" });
+      const response = await fetch("/api/ai-predictor/predictions?mode=REAL&asset=" + encodeURIComponent(asset), { cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not load analysis.");
       setPrediction(data.prediction);
@@ -45,7 +46,7 @@ export default function PredictorPage() {
       const idempotencyKey = "aip_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
       const response = await fetch("/api/ai-predictor/checkout", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone, plan, idempotencyKey })
+        body: JSON.stringify({ phone, plan, idempotencyKey, mode: "REAL" })
       });
       const data = await response.json();
       if (!response.ok && response.status !== 202) throw new Error(data.error || "Payment request failed.");
@@ -55,7 +56,11 @@ export default function PredictorPage() {
     } finally { setCheckoutBusy(false); }
   }
 
-  useEffect(() => { void loadSubscription(); }, []);
+  useEffect(() => {
+    const requestedMode = new URLSearchParams(window.location.search).get("mode");
+    setRealMode(requestedMode === "REAL");
+    if (requestedMode === "REAL") void loadSubscription();
+  }, []);
   useEffect(() => {
     if (subscription?.active) void loadPrediction();
   }, [subscription?.active, asset]);
@@ -63,6 +68,13 @@ export default function PredictorPage() {
   return (
     <main style={{ minHeight: "100vh", background: "#070b12", color: "#f4f7fb", padding: "24px 16px", fontFamily: "Arial, sans-serif" }}>
       <div style={{ maxWidth: 900, margin: "0 auto" }}>
+        {!realMode ? (
+          <section style={{ background: "#111a27", border: "1px solid #263448", borderRadius: 16, padding: 22 }}>
+            <h1>AI Predictor is for REAL mode only</h1>
+            <p style={{ color: "#aab6c5" }}>Switch AUREVEX to REAL mode, then open AI Predictor from the menu.</p>
+            <a href="/" style={{ color: "#55d6a3" }}>Return to AUREVEX</a>
+          </section>
+        ) : <>
         <a href="/" style={{ color: "#8ca5bd", textDecoration: "none" }}>← Back to AUREVEX</a>
         <header style={{ margin: "24px 0" }}>
           <div style={{ color: "#55d6a3", fontSize: 12, letterSpacing: 2, fontWeight: 700 }}>AUREVEX PREMIUM</div>
@@ -109,6 +121,7 @@ export default function PredictorPage() {
         )}
         {message && <p role="status" style={{ marginTop: 14, color: "#f4c77b" }}>{message}</p>}
         <p style={{ color: "#718297", fontSize: 12, marginTop: 24 }}>Accuracy is calculated from historical walk-forward testing. It can be below or above 60% and does not guarantee future results.</p>
+        </>}
       </div>
     </main>
   );
