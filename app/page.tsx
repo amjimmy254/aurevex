@@ -2595,14 +2595,12 @@ let path = `M ${points[0].x},${points[0].y}`;
               <span>↗</span> Refer & Earn
             </button>
 
-            {accountMode === "REAL" && (
-              <button onClick={() => {
+            <button onClick={() => {
   setMenuOpen(false);
-  window.location.href = "/predictor?mode=REAL";
+  window.location.href = accountMode === "REAL" ? "/predictor?mode=REAL" : "/predictor?mode=DEMO";
 }}>
-                <span>✧</span> AI Predictor · $10/week · $30/month
-              </button>
-            )}
+              <span>✧</span> AI Predictor · $10/week · $30/month
+            </button>
 
             <button onClick={() => goTo("WALLET")}>
               <span>◉</span> Demo Wallet
