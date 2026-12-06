@@ -463,6 +463,18 @@ BEGIN
     RAISE EXCEPTION 'Trade is no longer open';
   END IF;
 
+  -- Enforce the same pending-interval guard inside the database close
+  -- function, not only in the HTTP handler. A cash-out cannot skip a
+  -- two-second result if the market worker is delayed.
+  IF v_trade.settlement_interval_seconds = 2
+     AND COALESCE(v_trade.processed_settlement_count, 0) <
+       floor(
+         extract(epoch FROM (clock_timestamp() - v_trade.created_at)) / 2
+       )::BIGINT THEN
+    RAISE EXCEPTION
+      'The latest two-second market result is still being recorded';
+  END IF;
+
   IF v_trade.asset <> v_round.asset THEN
     RAISE EXCEPTION 'Exit round asset does not match trade';
   END IF;
