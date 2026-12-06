@@ -91,17 +91,20 @@ function getDemoCashOutQuote(
             ? currentDigit % 2 !== 0
             : false;
       break;
-    case "OVER_UNDER":
-      if (trade.selected_digit === null) {
+    case "OVER_UNDER": {
+      // Older Demo rows store the Over/Under threshold in entry_digit.
+      const selectedDigit = trade.selected_digit ?? trade.entry_digit;
+      if (selectedDigit == null || !Number.isInteger(Number(selectedDigit))) {
         throw new Error("Missing selected digit.");
       }
       winningNow =
         prediction === "OVER"
-          ? currentDigit > trade.selected_digit
+          ? currentDigit > Number(selectedDigit)
           : prediction === "UNDER"
-            ? currentDigit < trade.selected_digit
+            ? currentDigit < Number(selectedDigit)
             : false;
       break;
+    }
     case "MATCHES_DIFFERS":
       if (trade.entry_digit === null) {
         throw new Error("Missing selected digit.");
