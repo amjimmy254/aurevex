@@ -60,6 +60,7 @@ BEGIN
     FROM public.real_trades
     WHERE status = 'OPEN'
       AND asset = v_round.asset
+      AND settlement_interval_seconds IS NULL
     ORDER BY created_at, id
     FOR UPDATE
   LOOP
