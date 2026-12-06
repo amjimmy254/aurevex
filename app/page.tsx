@@ -3420,7 +3420,7 @@ boxShadow: digit === highestDigit
           </section>
         )}
 
-        {activeTab === "HISTORY" && (
+        {activeTab === "HISTORY" && accountMode === "REAL" && (
           <section className="positions-card">
             <span className="section-label">AUREVEX PERFORMANCE</span>
             <h2>Historical Analysis</h2>
@@ -3929,11 +3929,14 @@ boxShadow: digit === highestDigit
         </button>
 
         <button
-          className={activeTab === "HISTORY" ? "nav-item active" : "nav-item"}
-          onClick={() => goTo("HISTORY")}
-        >
-          <span>▤</span>History
-        </button>
+        {accountMode === "REAL" && (
+          <button
+            className={activeTab === "HISTORY" ? "nav-item active" : "nav-item"}
+            onClick={() => goTo("HISTORY")}
+          >
+            <span>▤</span>History
+          </button>
+        )}
       
       </nav>
 
