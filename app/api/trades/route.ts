@@ -86,7 +86,8 @@ export async function GET(request: NextRequest) {
        created_at, settled_at, contract_type,
        contract_prediction, target_price,
        entry_price, expiry_price, entry_digit,
-       expiry_digit
+       expiry_digit, last_settlement_outcome,
+       last_settlement_digit, last_settlement_index
        FROM demo_trades
        WHERE user_id = $1
        ORDER BY created_at DESC
