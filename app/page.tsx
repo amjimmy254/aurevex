@@ -3893,7 +3893,6 @@ boxShadow: digit === highestDigit
           <span>◉</span>Wallet
         </button>
 
-        <button
         {accountMode === "REAL" && (
           <button
             className={activeTab === "HISTORY" ? "nav-item active" : "nav-item"}
