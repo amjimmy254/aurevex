@@ -31,179 +31,22 @@ export async function GET(request: NextRequest) {
   const mode = request.nextUrl.searchParams.get("mode");
   const tradeId = request.nextUrl.searchParams.get("tradeId");
 
-  if (!["DEMO", "REAL"].includes(mode || "") || !tradeId) {
+  if (mode !== "DEMO") {
+    return NextResponse.json(
+      { error: "Only virtual DEMO quotes are available." },
+      { status: 410, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+  if (!tradeId) {
     return NextResponse.json(
       { error: "Invalid quote request." },
-      { status: 400 }
+      { status: 400, headers: { "Cache-Control": "no-store" } }
     );
   }
 
 try {
-    if (mode === "REAL") {
-      const tradeResult = await db.query(
-  `SELECT
-     id,
-     asset,
-     contract_type,
-     direction,
-     contract_prediction,
-     amount,
-     multiplier,
-     risk_multiplier,
-     usd_per_kes,
-     selected_digit,
-     entry_digit,
-     round_id,
-     entry_movement_index,
-     last_checked_round_id,
-     last_checked_movement_index,
-     session_net_profit_usd,
-     processed_movement_count
-   FROM public.real_trades
-   WHERE id = $1
-     AND user_id = $2
-     AND status = 'OPEN'
-   LIMIT 1`,
-  [tradeId, userId]
-);
-
-      const trade = tradeResult.rows[0];
-
-      if (!trade) {
-        return NextResponse.json(
-          { error: "No active genuine trade found." },
-          { status: 404 }
-        );
-      }
-const movementResult = await db.query(
-  `SELECT
-     r.id AS round_id,
-     r.starts_at,
-     m.movement_index,
-     m.digit
-   FROM public.real_trades trade
-   JOIN public.market_rounds entry_round ON entry_round.id = trade.round_id
-   JOIN public.market_rounds r
-     ON r.asset = entry_round.asset
-    AND r.starts_at >= entry_round.starts_at
-   JOIN public.market_round_movements m
-     ON m.round_id = r.id
-   WHERE trade.id = $1
-     AND trade.user_id = $3
-     AND (
-       r.starts_at > COALESCE(
-         (SELECT lr.starts_at FROM public.market_rounds lr WHERE lr.id = trade.last_checked_round_id),
-         entry_round.starts_at
-       )
-       OR (
-         r.id = COALESCE(trade.last_checked_round_id, entry_round.id)
-         AND m.movement_index > COALESCE(trade.last_checked_movement_index, $2)
-       )
-     )
-   ORDER BY r.starts_at DESC, m.movement_index DESC
-   LIMIT 1`,
-  [trade.id, Number(trade.entry_movement_index), userId]
-);
-
-const latestMovement = movementResult.rows[0];
-const sessionNetProfitUSD = Number(trade.session_net_profit_usd ?? 0);
-
-if (!latestMovement) {
-  return NextResponse.json(
-    {
-      tradeId: trade.id,
-      cashOutAmount: 0,
-      netResult: Number(sessionNetProfitUSD.toFixed(2)),
-      processedMovementCount: Number(trade.processed_movement_count ?? 0),
-      currentDigit: Number(trade.entry_digit ?? 0),
-      winningNow: false,
-      latestMovementIndex: Number(trade.entry_movement_index),
-      simulationOnly: false,
-      quoteType: "INDICATIVE"
-    },
-    { headers: { "Cache-Control": "no-store" } }
-  );
-}
-
-const currentDigit = Number(latestMovement.digit);
-      const selectedDigit = Number(trade.selected_digit);
-      const prediction =
-        trade.contract_prediction || trade.direction;
-
-      let winningNow = false;
-
-      if (trade.contract_type === "EVEN_ODD") {
-        winningNow =
-          prediction === "EVEN"
-            ? currentDigit % 2 === 0
-            : prediction === "ODD"
-              ? currentDigit % 2 !== 0
-              : false;
-      } else if (trade.contract_type === "OVER_UNDER") {
-        winningNow =
-          prediction === "OVER"
-            ? currentDigit > selectedDigit
-            : prediction === "UNDER"
-              ? currentDigit < selectedDigit
-              : false;
-      } else {
-        return NextResponse.json(
-          { error: "Unsupported genuine trade contract." },
-          { status: 400 }
-        );
-      }
-
-      const stakeKES = Number(trade.amount) * Number(trade.risk_multiplier ?? 1);
-      const usdPerKes = Number(trade.usd_per_kes);
-      const multiplier = Number(trade.multiplier);
-      const projectedStakeKES = Number(trade.amount) * Number(trade.risk_multiplier ?? 1);
-      const projectedUsdPerKes = Number(trade.usd_per_kes);
-      if (!Number.isFinite(projectedStakeKES) || projectedStakeKES <= 0 ||
-          !Number.isFinite(projectedUsdPerKes) || projectedUsdPerKes <= 0) {
-        throw new Error("Invalid genuine trade quote values.");
-      }
-      const projectedPayoutKES = winningNow
-        ? Number((projectedStakeKES * 1.95).toFixed(2))
-        : 0;
-      const projectedMovementNetUSD = Number(
-        ((projectedPayoutKES - projectedStakeKES) * projectedUsdPerKes).toFixed(2)
-      );
-
-      if (
-        !Number.isFinite(stakeKES) ||
-        stakeKES <= 0 ||
-        !Number.isFinite(usdPerKes) ||
-        usdPerKes <= 0 ||
-        !Number.isFinite(multiplier) ||
-        multiplier <= 0
-      ) {
-        throw new Error("Invalid genuine trade quote values.");
-      }
-
-      return NextResponse.json(
-       {
-  tradeId: trade.id,
-  cashOutAmount: 0,
-  netResult: Number((sessionNetProfitUSD + projectedMovementNetUSD).toFixed(2)),
-  processedMovementCount: Number(trade.processed_movement_count ?? 0),
-  currentDigit,
-  winningNow,
-  latestMovementIndex: Number(latestMovement.movement_index),
-  simulationOnly: false,
-quoteType: "INDICATIVE"
-},
-{
-  headers: {
-    "Cache-Control": "no-store"
-  }
-}
-      );
-    }
-
-    const table =
-      "demo_trades";
-    const activeStatus =
-      mode === "DEMO" ? "PENDING" : "OPEN";
+    const table = "demo_trades";
+    const activeStatus = "PENDING";
 
     const result = await db.query(
   `SELECT id, asset, amount, risk_multiplier, expiry_seconds, created_at,
@@ -309,7 +152,7 @@ if (!Number.isFinite(stake) || stake <= 0) {
   currentDigit,
   winningNow,
   processedMovementCount: Number(trade.processed_movement_count ?? 0),
-  simulationOnly: mode === "REAL"
+  simulationOnly: true
 },
       {
         headers: {
