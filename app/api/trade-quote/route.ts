@@ -205,10 +205,8 @@ quoteType: "INDICATIVE"
       );
     }
 
-    const table =
-      "demo_trades";
-    const activeStatus =
-      mode === "DEMO" ? "PENDING" : "OPEN";
+    const table = "demo_trades";
+    const activeStatus = "PENDING";
 
     const result = await db.query(
   `SELECT id, asset, amount, risk_multiplier, expiry_seconds, created_at,
