@@ -201,8 +201,8 @@ export async function buildAiPrediction(asset: string, personalized = false) {
       const weight = Math.pow(0.5, age / Math.max(10, size / 2));
       frequency[digit] += weight;
       totalWeight += weight;
-      if (index > 0 && digit === history[size - 1]) {
-        transitions[history[index]] += weight;
+      if (index > 0 && history[index - 1] === history[size - 1]) {
+        transitions[digit] += weight;
         transitionMatches += 1;
       }
     });
