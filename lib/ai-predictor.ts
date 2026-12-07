@@ -6,6 +6,16 @@ export const AI_PREDICTOR_PLANS = {
 } as const;
 export type AiPredictorPlan = keyof typeof AI_PREDICTOR_PLANS;
 
+export async function isAurevexPremiumOwner(userId: string) {
+  const result = await db.query(
+    `SELECT 1 FROM app_users
+     WHERE id = $1 AND LOWER(email) = 'jimmy@gmail.com'
+     LIMIT 1`,
+    [userId]
+  );
+  return result.rows.length > 0;
+}
+
 export async function getActivePredictorSubscription(userId: string) {
   const result = await db.query(
     `SELECT starts_at, expires_at
@@ -101,7 +111,7 @@ export async function reconcileAiPredictorPayment(verified: {
   }
 }
 
-export async function buildAiPrediction(asset: string) {
+export async function buildAiPrediction(asset: string, personalized = false) {
   const result = await db.query(
     `SELECT m.digit, m.recorded_at
      FROM public.market_round_movements m
@@ -130,23 +140,28 @@ export async function buildAiPrediction(asset: string) {
   digits.forEach((digit: number) => { counts[digit]++; });
   digits.slice(-50).forEach((digit: number) => { recentCounts[digit]++; });
 
-  // Walk-forward backtest: every historical prediction uses only outcomes
-  // that occurred before the outcome being tested (no future-data leakage).
+  // Walk-forward backtest: each prediction sees only prior outcomes.
+  // Jimmy's account uses exponential recency weights; other accounts retain
+  // the existing unweighted historical-frequency method.
   const scores = { digit: 0, evenOdd: 0, overUnder: 0 };
   let tested = 0;
   for (let i = 20; i < digits.length; i++) {
     const history = digits.slice(Math.max(0, i - 50), i);
-    const digitCounts = Array(10).fill(0);
-    let even = 0;
-    let over = 0;
-    history.forEach((digit: number) => {
-      digitCounts[digit]++;
-      if (digit % 2 === 0) even++;
-      if (digit >= 5) over++;
+    const digitScores = Array(10).fill(0);
+    let evenScore = 0;
+    let overScore = 0;
+    let totalScore = 0;
+    history.forEach((digit: number, index: number) => {
+      const age = history.length - 1 - index;
+      const weight = personalized ? Math.exp(-age / 15) : 1;
+      digitScores[digit] += weight;
+      totalScore += weight;
+      if (digit % 2 === 0) evenScore += weight;
+      if (digit >= 5) overScore += weight;
     });
-    const digitPrediction = digitCounts.indexOf(Math.max(...digitCounts));
-    const parityPrediction = even >= history.length / 2 ? "EVEN" : "ODD";
-    const overUnderPrediction = over >= history.length / 2 ? "OVER" : "UNDER";
+    const digitPrediction = digitScores.indexOf(Math.max(...digitScores));
+    const parityPrediction = evenScore >= totalScore / 2 ? "EVEN" : "ODD";
+    const overUnderPrediction = overScore >= totalScore / 2 ? "OVER" : "UNDER";
     const actual = digits[i];
     if (digitPrediction === actual) scores.digit++;
     if ((actual % 2 === 0 ? "EVEN" : "ODD") === parityPrediction) scores.evenOdd++;
@@ -159,17 +174,35 @@ export async function buildAiPrediction(asset: string) {
   const sorted = counts.map((count: number, digit: number) => ({
     digit, count, recent: recentCounts[digit]
   })).sort((a: any, b: any) => (b.recent - a.recent) || (b.count - a.count));
-  const top = sorted[0];
-  const evenCount = recentCounts.filter((_: number, i: number) => i % 2 === 0)
-    .reduce((a: number, b: number) => a + b, 0);
-  const evenShare = evenCount / recentTotal;
+
+  const recentWindow = digits.slice(-50);
+  const weightedCounts = Array(10).fill(0);
+  let weightedEven = 0;
+  let weightedOver = 0;
+  let totalWeight = 0;
+  recentWindow.forEach((digit: number, index: number) => {
+    const age = recentWindow.length - 1 - index;
+    const weight = personalized ? Math.exp(-age / 15) : 1;
+    weightedCounts[digit] += weight;
+    totalWeight += weight;
+    if (digit % 2 === 0) weightedEven += weight;
+    if (digit >= 5) weightedOver += weight;
+  });
+
+  const chosenDigit = personalized
+    ? weightedCounts.indexOf(Math.max(...weightedCounts))
+    : sorted[0].digit;
+  const evenShare = weightedEven / totalWeight;
+  const overShare = weightedOver / totalWeight;
   const parity = evenShare >= 0.5 ? "EVEN" : "ODD";
-  const overCount = recentCounts.slice(5).reduce((a: number, b: number) => a + b, 0);
-  const underCount = recentCounts.slice(0, 5).reduce((a: number, b: number) => a + b, 0);
-  const overUnder = overCount >= underCount ? "OVER (5–9)" : "UNDER (0–4)";
+  const overUnder = overShare >= 0.5 ? "OVER (5–9)" : "UNDER (0–4)";
+  const signalStrength = (share: number) =>
+    Number((Math.max(share, 1 - share) * 100).toFixed(1));
+  const digitSignal = Number((weightedCounts[chosenDigit] / totalWeight * 100).toFixed(1));
   const lastFive = digits.slice(-5);
   const streak = lastFive.every((digit: number) => digit % 2 === latestDigit % 2);
-  const accuracy = (correct: number) => Number((correct / Math.max(1, tested) * 100).toFixed(1));
+  const accuracy = (correct: number) =>
+    Number((correct / Math.max(1, tested) * 100).toFixed(1));
 
   return {
     asset,
@@ -177,20 +210,24 @@ export async function buildAiPrediction(asset: string) {
     sampleSize: digits.length,
     latestDigit,
     testedPredictions: tested,
+    analysisMode: personalized ? "PERSONALIZED_RECENCY_WEIGHTED" : "STANDARD_HISTORICAL",
     targetAccuracy: 60,
     digit: {
-      prediction: top.digit,
-      recentFrequency: Number((top.recent / recentTotal * 100).toFixed(1)),
+      prediction: chosenDigit,
+      recentFrequency: Number((recentCounts[chosenDigit] / recentTotal * 100).toFixed(1)),
+      ...(personalized ? { signalStrength: digitSignal } : {}),
       accuracy: accuracy(scores.digit)
     },
     evenOdd: {
       prediction: parity,
       recentFrequency: Number((Math.max(evenShare, 1 - evenShare) * 100).toFixed(1)),
+      ...(personalized ? { signalStrength: signalStrength(evenShare) } : {}),
       accuracy: accuracy(scores.evenOdd)
     },
     overUnder: {
       prediction: overUnder,
-      recentFrequency: Number((Math.max(overCount, underCount) / recentTotal * 100).toFixed(1)),
+      recentFrequency: Number((Math.max(overShare, 1 - overShare) * 100).toFixed(1)),
+      ...(personalized ? { signalStrength: signalStrength(overShare) } : {}),
       accuracy: accuracy(scores.overUnder)
     },
     counts: counts.map((count: number, digit: number) => ({
@@ -198,6 +235,6 @@ export async function buildAiPrediction(asset: string) {
     })),
     recentDigits: digits.slice(-20).reverse(),
     recentParityStreak: streak,
-    disclaimer: "Accuracy is measured by testing past predictions against later recorded outcomes using a walk-forward backtest. It is historical performance, not a guarantee or the probability of the next trade winning."
+    disclaimer: "Accuracy is measured by testing past predictions against later recorded outcomes using a walk-forward backtest. Signal strength describes how concentrated recent historical data is; it is not the probability of the next trade winning."
   };
 }
