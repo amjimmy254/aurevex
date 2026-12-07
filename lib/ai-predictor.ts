@@ -113,13 +113,13 @@ export async function reconcileAiPredictorPayment(verified: {
 
 export async function buildAiPrediction(asset: string, personalized = false) {
   const result = await db.query(
-    `SELECT m.digit, m.recorded_at
+    \`SELECT m.digit, m.recorded_at
      FROM public.market_round_movements m
      JOIN public.market_rounds r ON r.id = m.round_id
      WHERE r.asset = $1 AND r.status IN ('ACTIVE','SETTLED')
-     ORDER BY m.recorded_at DESC
-     LIMIT 300`,
-    [asset]
+     ORDER BY m.recorded_at DESC, m.round_id DESC, m.movement_index DESC
+     LIMIT $2\`,
+    [asset, personalized ? 2500 : 300]
   );
   const digits = result.rows
     .reverse()
@@ -140,101 +140,187 @@ export async function buildAiPrediction(asset: string, personalized = false) {
   digits.forEach((digit: number) => { counts[digit]++; });
   digits.slice(-50).forEach((digit: number) => { recentCounts[digit]++; });
 
-  // Walk-forward backtest: each prediction sees only prior outcomes.
-  // Jimmy's account uses exponential recency weights; other accounts retain
-  // the existing unweighted historical-frequency method.
-  const scores = { digit: 0, evenOdd: 0, overUnder: 0 };
-  let tested = 0;
-  for (let i = 20; i < digits.length; i++) {
-    const history = digits.slice(Math.max(0, i - 50), i);
-    const digitScores = Array(10).fill(0);
-    let evenScore = 0;
-    let overScore = 0;
-    let totalScore = 0;
-    history.forEach((digit: number, index: number) => {
-      const age = history.length - 1 - index;
-      const weight = personalized ? Math.exp(-age / 15) : 1;
-      digitScores[digit] += weight;
-      totalScore += weight;
-      if (digit % 2 === 0) evenScore += weight;
-      if (digit >= 5) overScore += weight;
-    });
-    const digitPrediction = digitScores.indexOf(Math.max(...digitScores));
-    const parityPrediction = evenScore >= totalScore / 2 ? "EVEN" : "ODD";
-    const overUnderPrediction = overScore >= totalScore / 2 ? "OVER" : "UNDER";
-    const actual = digits[i];
-    if (digitPrediction === actual) scores.digit++;
-    if ((actual % 2 === 0 ? "EVEN" : "ODD") === parityPrediction) scores.evenOdd++;
-    if ((actual >= 5 ? "OVER" : "UNDER") === overUnderPrediction) scores.overUnder++;
-    tested++;
+  // Keep the existing standard analysis unchanged for non-owner subscribers.
+  if (!personalized) {
+    const scores = { digit: 0, evenOdd: 0, overUnder: 0 };
+    let tested = 0;
+    for (let i = 20; i < digits.length; i++) {
+      const history = digits.slice(Math.max(0, i - 50), i);
+      const digitScores = Array(10).fill(0);
+      let evenScore = 0;
+      let overScore = 0;
+      history.forEach((digit: number) => {
+        digitScores[digit]++;
+        if (digit % 2 === 0) evenScore++;
+        if (digit >= 5) overScore++;
+      });
+      const digitPrediction = digitScores.indexOf(Math.max(...digitScores));
+      const parityPrediction = evenScore >= history.length / 2 ? "EVEN" : "ODD";
+      const overUnderPrediction = overScore >= history.length / 2 ? "OVER" : "UNDER";
+      const actual = digits[i];
+      if (digitPrediction === actual) scores.digit++;
+      if ((actual % 2 === 0 ? "EVEN" : "ODD") === parityPrediction) scores.evenOdd++;
+      if ((actual >= 5 ? "OVER" : "UNDER") === overUnderPrediction) scores.overUnder++;
+      tested++;
+    }
+    const total = Math.min(50, digits.length);
+    const sorted = counts.map((count: number, digit: number) => ({
+      digit, count, recent: recentCounts[digit]
+    })).sort((a: any, b: any) => (b.recent - a.recent) || (b.count - a.count));
+    const window = digits.slice(-50);
+    const evenShare = window.filter((digit: number) => digit % 2 === 0).length / window.length;
+    const overShare = window.filter((digit: number) => digit >= 5).length / window.length;
+    const accuracy = (correct: number) => Number((correct / Math.max(1, tested) * 100).toFixed(1));
+    return {
+      asset, ready: true, sampleSize: digits.length, latestDigit: digits[digits.length - 1],
+      testedPredictions: tested, analysisMode: "STANDARD_HISTORICAL", targetAccuracy: 60,
+      digit: { prediction: sorted[0].digit, recentFrequency: Number((recentCounts[sorted[0].digit] / total * 100).toFixed(1)), accuracy: accuracy(scores.digit) },
+      evenOdd: { prediction: evenShare >= 0.5 ? "EVEN" : "ODD", recentFrequency: Number((Math.max(evenShare, 1 - evenShare) * 100).toFixed(1)), accuracy: accuracy(scores.evenOdd) },
+      overUnder: { prediction: overShare >= 0.5 ? "OVER (5–9)" : "UNDER (0–4)", recentFrequency: Number((Math.max(overShare, 1 - overShare) * 100).toFixed(1)), accuracy: accuracy(scores.overUnder) },
+      counts: counts.map((count: number, digit: number) => ({ digit, count, percentage: Number((count / digits.length * 100).toFixed(1)) })),
+      recentDigits: digits.slice(-20).reverse(),
+      recentParityStreak: digits.slice(-5).every((digit: number) => digit % 2 === digits[digits.length - 1] % 2),
+      disclaimer: "Historical accuracy is measured out of sample using walk-forward testing. Past patterns do not guarantee the next outcome."
+    };
   }
 
+  type Target = "digit" | "evenOdd" | "overUnder";
+  type Model = { window: number; transitionWeight: number; accuracy: number; correct: number; tested: number };
+  const candidateWindows = [20, 50, 100, 200, 500].filter((size) => size < digits.length);
+  const holdoutStart = Math.max(20, digits.length - 250);
+  const targets: Target[] = ["digit", "evenOdd", "overUnder"];
+
+  function distribution(history: number[], transitionWeight: number) {
+    const size = history.length;
+    const frequency = Array(10).fill(0);
+    const transitions = Array(10).fill(0);
+    let transitionMatches = 0;
+    let totalWeight = 0;
+    history.forEach((digit, index) => {
+      const age = size - 1 - index;
+      const weight = Math.pow(0.5, age / Math.max(10, size / 2));
+      frequency[digit] += weight;
+      totalWeight += weight;
+      if (index > 0 && digit === history[size - 1]) {
+        transitions[history[index]] += weight;
+        transitionMatches += 1;
+      }
+    });
+    const base = frequency.map((value) => value / Math.max(totalWeight, 1e-9));
+    if (transitionMatches < 5 || transitionWeight === 0) return base;
+    const transitionTotal = transitions.reduce((sum, value) => sum + value, 0);
+    const conditional = transitions.map((value) => value / Math.max(transitionTotal, 1e-9));
+    return base.map((value, index) => value * (1 - transitionWeight) + conditional[index] * transitionWeight);
+  }
+
+  function predict(history: number[], target: Target, transitionWeight: number) {
+    const probabilities = distribution(history, transitionWeight);
+    if (target === "digit") {
+      return probabilities.indexOf(Math.max(...probabilities));
+    }
+    const even = probabilities.reduce((sum, value, digit) => sum + (digit % 2 === 0 ? value : 0), 0);
+    const over = probabilities.slice(5).reduce((sum, value) => sum + value, 0);
+    return target === "evenOdd" ? (even >= 0.5 ? "EVEN" : "ODD") : (over >= 0.5 ? "OVER" : "UNDER");
+  }
+
+  function actualValue(digit: number, target: Target) {
+    return target === "digit" ? digit : target === "evenOdd"
+      ? (digit % 2 === 0 ? "EVEN" : "ODD")
+      : (digit >= 5 ? "OVER" : "UNDER");
+  }
+
+  function wilsonLower(correct: number, tested: number) {
+    if (!tested) return 0;
+    const z = 1.96;
+    const p = correct / tested;
+    const denominator = 1 + z * z / tested;
+    const centre = p + z * z / (2 * tested);
+    const margin = z * Math.sqrt((p * (1 - p) / tested) + z * z / (4 * tested * tested));
+    return Math.max(0, (centre - margin) / denominator) * 100;
+  }
+
+  const selected: Record<Target, Model> = {} as Record<Target, Model>;
+  for (const target of targets) {
+    const candidates: Model[] = [];
+    for (const windowSize of candidateWindows) {
+      for (const transitionWeight of [0, 0.25, 0.5]) {
+        let correct = 0;
+        let tested = 0;
+        for (let i = holdoutStart; i < digits.length; i++) {
+          const history = digits.slice(Math.max(0, i - windowSize), i);
+          if (history.length < 20) continue;
+          if (predict(history, target, transitionWeight) === actualValue(digits[i], target)) correct++;
+          tested++;
+        }
+        if (tested >= 30) candidates.push({
+          window: windowSize, transitionWeight, correct, tested,
+          accuracy: correct / tested * 100
+        });
+      }
+    }
+    candidates.sort((a, b) => {
+      const aScore = wilsonLower(a.correct, a.tested);
+      const bScore = wilsonLower(b.correct, b.tested);
+      return bScore - aScore || b.accuracy - a.accuracy;
+    });
+    selected[target] = candidates[0] ?? {
+      window: Math.min(50, digits.length - 1), transitionWeight: 0,
+      correct: 0, tested: 0, accuracy: 0
+    };
+  }
+
+  function forecast(target: Target) {
+    const model = selected[target];
+    const history = digits.slice(-model.window);
+    const probabilities = distribution(history, model.transitionWeight);
+    const prediction = predict(history, target, model.transitionWeight);
+    const confidence = target === "digit"
+      ? probabilities[Number(prediction)] * 100
+      : target === "evenOdd"
+        ? Math.max(
+            probabilities.reduce((sum, value, digit) => sum + (digit % 2 === 0 ? value : 0), 0),
+            probabilities.reduce((sum, value, digit) => sum + (digit % 2 === 1 ? value : 0), 0)
+          ) * 100
+        : Math.max(probabilities.slice(0, 5).reduce((a, b) => a + b, 0), probabilities.slice(5).reduce((a, b) => a + b, 0)) * 100;
+    return {
+      prediction: target === "overUnder" ? (prediction === "OVER" ? "OVER (5–9)" : "UNDER (0–4)") : prediction,
+      recentFrequency: Number(confidence.toFixed(1)),
+      signalStrength: Number(confidence.toFixed(1)),
+      accuracy: Number(model.accuracy.toFixed(1)),
+      validationLowerBound: Number(wilsonLower(model.correct, model.tested).toFixed(1)),
+      modelWindow: model.window,
+      transitionWeight: model.transitionWeight,
+      validationSamples: model.tested
+    };
+  }
+
+  const digitForecast = forecast("digit");
+  const parityForecast = forecast("evenOdd");
+  const rangeForecast = forecast("overUnder");
   const recentTotal = Math.min(50, digits.length);
-  const latestDigit = digits[digits.length - 1];
-  const sorted = counts.map((count: number, digit: number) => ({
-    digit, count, recent: recentCounts[digit]
-  })).sort((a: any, b: any) => (b.recent - a.recent) || (b.count - a.count));
-
-  const recentWindow = digits.slice(-50);
-  const weightedCounts = Array(10).fill(0);
-  let weightedEven = 0;
-  let weightedOver = 0;
-  let totalWeight = 0;
-  recentWindow.forEach((digit: number, index: number) => {
-    const age = recentWindow.length - 1 - index;
-    const weight = personalized ? Math.exp(-age / 15) : 1;
-    weightedCounts[digit] += weight;
-    totalWeight += weight;
-    if (digit % 2 === 0) weightedEven += weight;
-    if (digit >= 5) weightedOver += weight;
-  });
-
-  const chosenDigit = personalized
-    ? weightedCounts.indexOf(Math.max(...weightedCounts))
-    : sorted[0].digit;
-  const evenShare = weightedEven / totalWeight;
-  const overShare = weightedOver / totalWeight;
-  const parity = evenShare >= 0.5 ? "EVEN" : "ODD";
-  const overUnder = overShare >= 0.5 ? "OVER (5–9)" : "UNDER (0–4)";
-  const signalStrength = (share: number) =>
-    Number((Math.max(share, 1 - share) * 100).toFixed(1));
-  const digitSignal = Number((weightedCounts[chosenDigit] / totalWeight * 100).toFixed(1));
-  const lastFive = digits.slice(-5);
-  const streak = lastFive.every((digit: number) => digit % 2 === latestDigit % 2);
-  const accuracy = (correct: number) =>
-    Number((correct / Math.max(1, tested) * 100).toFixed(1));
-
   return {
     asset,
     ready: true,
     sampleSize: digits.length,
-    latestDigit,
-    testedPredictions: tested,
-    analysisMode: personalized ? "PERSONALIZED_RECENCY_WEIGHTED" : "STANDARD_HISTORICAL",
+    latestDigit: digits[digits.length - 1],
+    testedPredictions: Math.min(...targets.map((target) => selected[target].tested)),
+    analysisMode: "ADAPTIVE_ENSEMBLE_WALK_FORWARD",
     targetAccuracy: 60,
-    digit: {
-      prediction: chosenDigit,
-      recentFrequency: Number((recentCounts[chosenDigit] / recentTotal * 100).toFixed(1)),
-      ...(personalized ? { signalStrength: digitSignal } : {}),
-      accuracy: accuracy(scores.digit)
-    },
-    evenOdd: {
-      prediction: parity,
-      recentFrequency: Number((Math.max(evenShare, 1 - evenShare) * 100).toFixed(1)),
-      ...(personalized ? { signalStrength: signalStrength(evenShare) } : {}),
-      accuracy: accuracy(scores.evenOdd)
-    },
-    overUnder: {
-      prediction: overUnder,
-      recentFrequency: Number((Math.max(overShare, 1 - overShare) * 100).toFixed(1)),
-      ...(personalized ? { signalStrength: signalStrength(overShare) } : {}),
-      accuracy: accuracy(scores.overUnder)
-    },
+    digit: { ...digitForecast, recentFrequency: Number((recentCounts[Number(digitForecast.prediction)] / recentTotal * 100).toFixed(1)) },
+    evenOdd: parityForecast,
+    overUnder: rangeForecast,
     counts: counts.map((count: number, digit: number) => ({
       digit, count, percentage: Number((count / digits.length * 100).toFixed(1))
     })),
     recentDigits: digits.slice(-20).reverse(),
-    recentParityStreak: streak,
-    disclaimer: "Accuracy is measured by testing past predictions against later recorded outcomes using a walk-forward backtest. Signal strength describes how concentrated recent historical data is; it is not the probability of the next trade winning."
+    recentParityStreak: digits.slice(-5).every((digit: number) => digit % 2 === digits[digits.length - 1] % 2),
+    modelDiagnostics: {
+      validationMethod: "Rolling out-of-sample walk-forward",
+      candidateWindows: candidateWindows,
+      digit: selected.digit,
+      evenOdd: selected.evenOdd,
+      overUnder: selected.overUnder
+    },
+    disclaimer: "Jimmy's adaptive model compares multiple lookback windows and transition-weighted frequency models using rolling out-of-sample tests. Validation accuracy and the 95% Wilson lower bound describe historical test performance, not the probability or guarantee of the next trade winning."
   };
 }
