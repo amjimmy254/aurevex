@@ -103,9 +103,7 @@ export default function PredictorPage() {
           </section>
         ) : (
           <section style={{ background: "#111a27", border: "1px solid #263448", borderRadius: 16, padding: 22 }}>
-            <div style={{ color: "#55d6a3", fontWeight: 700 }}>SUBSCRIPTION ACTIVE</div>
-            <p style={{ color: "#aab6c5" }}>{subscription.ownerAccess ? "Lifetime owner access — free" : `Access expires: ${new Date(subscription.subscription.expiresAt).toLocaleString()}`}</p>
-            {subscription.ownerAccess && <p style={{ color: "#91a4b8", fontSize: 13 }}>Personalized recency-weighted analysis is enabled for this account only.</p>}
+            <div style={{ color: "#55d6a3", fontWeight: 700 }}>MARKET ANALYSIS</div>
             <label htmlFor="predictor-asset">Market</label>
             <select id="predictor-asset" value={asset} onChange={e => setAsset(e.target.value)} style={{ display: "block", width: "100%", margin: "8px 0 16px", padding: 12, borderRadius: 9, background: "#080f19", color: "white", border: "1px solid #34445a" }}>
               {ASSETS.map(item => <option key={item}>{item}</option>)}
@@ -118,11 +116,22 @@ export default function PredictorPage() {
                   <article style={{ background: "#080f19", borderRadius: 12, padding: 16 }}><small style={{ color: "#91a4b8" }}>EVEN / ODD</small><div style={{ fontSize: 25, fontWeight: 800 }}>{prediction.evenOdd.prediction}</div><small>Backtested accuracy: {prediction.evenOdd.accuracy}%</small>{subscription.ownerAccess && <small style={{ display: "block", color: "#91a4b8" }}>Signal strength: {prediction.evenOdd.signalStrength}%</small>}<small style={{ display: "block", color: "#91a4b8" }}>{prediction.testedPredictions} past predictions tested</small></article>
                   <article style={{ background: "#080f19", borderRadius: 12, padding: 16 }}><small style={{ color: "#91a4b8" }}>OVER / UNDER</small><div style={{ fontSize: 22, fontWeight: 800 }}>{prediction.overUnder.prediction}</div><small>Backtested accuracy: {prediction.overUnder.accuracy}%</small>{subscription.ownerAccess && <small style={{ display: "block", color: "#91a4b8" }}>Signal strength: {prediction.overUnder.signalStrength}%</small>}<small style={{ display: "block", color: "#91a4b8" }}>{prediction.testedPredictions} past predictions tested</small></article>
                 </div>
-                <h3>Digit frequency</h3>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 8 }}>
-                  {prediction.counts.map((item: any) => <div key={item.digit} style={{ background: "#080f19", borderRadius: 8, padding: 10, textAlign: "center" }}><strong>{item.digit}</strong><div style={{ color: "#55d6a3" }}>{item.percentage}%</div></div>)}
+                <h3>Digit frequency analysis</h3>
+                <div role="img" aria-label="Bar graph of observed frequency for digits zero through nine" style={{ background: "#080f19", border: "1px solid #263448", borderRadius: 12, padding: "18px 12px 12px", marginTop: 10 }}>
+                  <div style={{ height: 150, display: "grid", gridTemplateColumns: "repeat(10,minmax(0,1fr))", alignItems: "end", gap: 7 }}>
+                    {prediction.counts.map((item: any) => {
+                      const maxPercentage = Math.max(1, ...prediction.counts.map((entry: any) => Number(entry.percentage) || 0));
+                      const barHeight = Math.max(4, (Number(item.percentage) / maxPercentage) * 112);
+                      return <div key={item.digit} title={`Digit ${item.digit}: ${item.percentage}%`} style={{ height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", minWidth: 0 }}>
+                        <small style={{ color: "#aab6c5", fontSize: 10, marginBottom: 5 }}>{item.percentage}%</small>
+                        <div style={{ width: "100%", maxWidth: 34, height: `${barHeight}px`, minHeight: 4, borderRadius: "5px 5px 2px 2px", background: "linear-gradient(180deg,#55d6a3,#16865f)" }} />
+                        <strong style={{ color: "#f4f7fb", fontSize: 12, marginTop: 7 }}>{item.digit}</strong>
+                      </div>;
+                    })}
+                  </div>
+                  <div style={{ color: "#91a4b8", fontSize: 11, marginTop: 12, textAlign: "center" }}>Observed share of each last-digit outcome</div>
                 </div>
-                {prediction.analysisMode === "PERSONALIZED_RECENCY_WEIGHTED" && <p style={{ color: "#55d6a3" }}>Personalized AI: recent outcomes receive greater weight. Signal strength is not a win probability.</p>}
+                {prediction.analysisMode === "PERSONALIZED_RECENCY_WEIGHTED" && <p style={{ color: "#55d6a3" }}>Recent outcomes receive greater weight in this analysis. Signal strength is not a win probability.</p>}
                 <p style={{ color: "#aab6c5" }}>Last 20 digits: {prediction.recentDigits.join(" · ")}</p>
                 <p style={{ color: "#91a4b8" }}>Sample: {prediction.sampleSize} outcomes</p>
                 <p style={{ color: "#f4c77b", fontSize: 13 }}>{prediction.disclaimer}</p>
