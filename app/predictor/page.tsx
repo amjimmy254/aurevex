@@ -131,7 +131,20 @@ export default function PredictorPage() {
                   </div>
                   <div style={{ color: "#91a4b8", fontSize: 11, marginTop: 12, textAlign: "center" }}>Observed share of each last-digit outcome</div>
                 </div>
-                {prediction.analysisMode === "PERSONALIZED_RECENCY_WEIGHTED" && <p style={{ color: "#55d6a3" }}>Recent outcomes receive greater weight in this analysis. Signal strength is not a win probability.</p>}
+                {prediction.analysisMode === "ADAPTIVE_ENSEMBLE_WALK_FORWARD" && <div style={{ marginTop: 16, padding: 15, background: "#080f19", border: "1px solid #263448", borderRadius: 12 }}>
+                  <strong style={{ color: "#55d6a3" }}>JIMMY'S ADAPTIVE MODEL</strong>
+                  <p style={{ color: "#aab6c5", margin: "8px 0" }}>The predictor tests 20, 50, 100, 200 and 500-outcome windows, with and without conditional digit-transition weighting. It selects each signal using rolling out-of-sample results.</p>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 10 }}>
+                    {(["digit", "evenOdd", "overUnder"] as const).map((key) => <div key={key} style={{ background: "#111a27", borderRadius: 8, padding: 10 }}>
+                      <small style={{ color: "#91a4b8" }}>{key === "digit" ? "DIGIT MODEL" : key === "evenOdd" ? "EVEN / ODD MODEL" : "OVER / UNDER MODEL"}</small>
+                      <div style={{ fontWeight: 800, marginTop: 5 }}>{prediction[key].modelWindow}-outcome window</div>
+                      <small style={{ color: "#aab6c5" }}>Validation: {prediction[key].accuracy}%</small>
+                      <small style={{ display: "block", color: "#aab6c5" }}>95% lower bound: {prediction[key].validationLowerBound}%</small>
+                      <small style={{ display: "block", color: "#aab6c5" }}>Tested: {prediction[key].validationSamples}</small>
+                    </div>)}
+                  </div>
+                  <p style={{ color: "#91a4b8", fontSize: 12, marginBottom: 0 }}>Signal strength is a model concentration score, not a probability of winning. The validation lower bound is a conservative estimate from past tests.</p>
+                </div>}
                 <p style={{ color: "#aab6c5" }}>Last 20 digits: {prediction.recentDigits.join(" · ")}</p>
                 <p style={{ color: "#91a4b8" }}>Sample: {prediction.sampleSize} outcomes</p>
                 <p style={{ color: "#f4c77b", fontSize: 13 }}>{prediction.disclaimer}</p>
