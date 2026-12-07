@@ -152,7 +152,7 @@ if (!Number.isFinite(stake) || stake <= 0) {
   currentDigit,
   winningNow,
   processedMovementCount: Number(trade.processed_movement_count ?? 0),
-  simulationOnly: mode === "REAL"
+  simulationOnly: true
 },
       {
         headers: {
