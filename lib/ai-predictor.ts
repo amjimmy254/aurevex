@@ -113,12 +113,12 @@ export async function reconcileAiPredictorPayment(verified: {
 
 export async function buildAiPrediction(asset: string, personalized = false) {
   const result = await db.query(
-    \`SELECT m.digit, m.recorded_at
+    `SELECT m.digit, m.recorded_at
      FROM public.market_round_movements m
      JOIN public.market_rounds r ON r.id = m.round_id
      WHERE r.asset = $1 AND r.status IN ('ACTIVE','SETTLED')
      ORDER BY m.recorded_at DESC, m.round_id DESC, m.movement_index DESC
-     LIMIT $2\`,
+     LIMIT $2`,
     [asset, personalized ? 2500 : 300]
   );
   const digits = result.rows
