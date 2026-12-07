@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUserId } from "@/lib/auth";
 import { getSelectedAccountMode } from "@/lib/account-mode";
-import { getActivePredictorSubscription, AI_PREDICTOR_PLANS } from "@/lib/ai-predictor";
+import { getActivePredictorSubscription, isAurevexPremiumOwner, AI_PREDICTOR_PLANS } from "@/lib/ai-predictor";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -13,11 +13,15 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "AI Predictor is available in REAL mode only." }, { status: 403 });
   }
   try {
-    const subscription = await getActivePredictorSubscription(userId);
+    const ownerAccess = await isAurevexPremiumOwner(userId);
+    const subscription = ownerAccess ? null : await getActivePredictorSubscription(userId);
     return NextResponse.json({
-      active: Boolean(subscription),
+      active: ownerAccess || Boolean(subscription),
+      ownerAccess,
       paymentsEnabled: process.env.AI_PREDICTOR_PAYMENTS_ENABLED === "true",
-      subscription: subscription ? { startsAt: subscription.starts_at, expiresAt: subscription.expires_at } : null,
+      subscription: ownerAccess
+        ? { startsAt: null, expiresAt: null }
+        : subscription ? { startsAt: subscription.starts_at, expiresAt: subscription.expires_at } : null,
       weeklyPriceUsd: AI_PREDICTOR_PLANS.weekly.priceUsd,
       monthlyPriceUsd: AI_PREDICTOR_PLANS.monthly.priceUsd,
       durationDays: 7
