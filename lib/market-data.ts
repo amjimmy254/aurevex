@@ -178,33 +178,51 @@ function getPriceSecret(): string {
   return secret;
 }
 
+function getAnchorRandom(
+  asset: string,
+  anchorIndex: number,
+  seed: number,
+  channel: string
+): number {
+  const digest = createHmac("sha256", getPriceSecret())
+    .update(`${asset}:${seed}:${anchorIndex}:${channel}`)
+    .digest();
+
+  return digest.readUInt32BE(0) / 0xffffffff;
+}
+
 function getPriceAnchor(
   asset: string,
   anchorIndex: number,
   config: { base: number; volatility: number; seed: number }
 ): number {
-  const message = `${asset}:${config.seed}:${anchorIndex}`;
+  // Each second is generated from independent deterministic entropy. This
+  // keeps historical points reproducible without a repeating sine-wave cycle.
+  const pauseRoll = getAnchorRandom(asset, anchorIndex, config.seed, "pause");
+  const directionRoll = getAnchorRandom(asset, anchorIndex, config.seed, "direction");
+  const sizeRoll = getAnchorRandom(asset, anchorIndex, config.seed, "size");
+  const detailRoll = getAnchorRandom(asset, anchorIndex, config.seed, "detail");
+  const activityRoll = getAnchorRandom(asset, anchorIndex, config.seed, "activity");
 
-  const digest = createHmac(
-    "sha256",
-    getPriceSecret()
-  )
-    .update(message)
-    .digest();
+  // Short natural pauses are mixed with small, medium and occasional sharp moves.
+  let magnitude = 0;
+  if (pauseRoll >= 0.075) {
+    if (sizeRoll < 0.62) {
+      magnitude = 0.08 + detailRoll * 0.22;
+    } else if (sizeRoll < 0.88) {
+      magnitude = 0.30 + detailRoll * 0.35;
+    } else if (sizeRoll < 0.975) {
+      magnitude = 0.65 + detailRoll * 0.35;
+    } else {
+      magnitude = 1.15 + detailRoll * 0.45;
+    }
+  }
 
-  const randomValue = digest.readUInt32BE(0) / 0xffffffff;
-  const movement = (randomValue * 2 - 1) * 0.8;
-
-  // Rotate each volatility index through quieter and more active periods.
-  // Every index has the same possible range; its seed offsets the cycle phase.
-  const isVolatilityIndex = asset.startsWith("Volatility ");
-  const cycleSeconds = 300;
-  const phase = (config.seed * 2.399963229728653) % (Math.PI * 2);
-  const activity = isVolatilityIndex
-    ? 0.35 + 1.3 * (0.5 + 0.5 * Math.sin(
-        (anchorIndex / cycleSeconds) * Math.PI * 2 + phase
-      ))
-    : 1;
+  const direction = directionRoll < 0.5 ? -1 : 1;
+  const activity = asset.startsWith("Volatility ")
+    ? 0.55 + activityRoll * 1.25
+    : 0.8 + activityRoll * 0.4;
+  const movement = direction * magnitude;
 
   return config.base + config.volatility * activity * movement;
 }
@@ -225,26 +243,10 @@ export function getSimulatedPrice(
 
   const intervalMs = 1_000;
   const anchorIndex = Math.floor(timestamp / intervalMs);
-  const progress = (timestamp % intervalMs) / intervalMs;
 
-  const startPrice = getPriceAnchor(
-    asset,
-    anchorIndex,
-    config
-  );
-
-  const endPrice = getPriceAnchor(
-    asset,
-    anchorIndex + 1,
-    config
-  );
-
-  const smoothProgress =
-    progress * progress * (3 - 2 * progress);
-
-  const price =
-    startPrice +
-    (endPrice - startPrice) * smoothProgress;
+  // Hold each generated tick until the next second. The chart therefore plots
+  // actual generated points instead of interpolating a smoothed curve.
+  const price = getPriceAnchor(asset, anchorIndex, config);
 
   return Number(price.toFixed(config.decimals));
 }
