@@ -38,6 +38,16 @@ export async function GET(request: NextRequest) {
     );
   }
 
+
+  // AUREVEX is a demo-only simulator. Never expose genuine-trade quotes
+  // through this endpoint, even if an older client still sends mode=REAL.
+  if (mode !== "DEMO") {
+    return NextResponse.json(
+      { error: "Real-money trading is not available. Use the virtual demo simulator." },
+      { status: 410, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
 try {
     if (mode === "REAL") {
       const tradeResult = await db.query(
