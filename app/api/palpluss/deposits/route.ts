@@ -11,9 +11,8 @@ import {
 } from "@/lib/palpluss";
 export const runtime = "nodejs";
 
-// Live STK deposits enabled following provider approval.
-const PALPLUSS_DEPOSITS_ENABLED =
-  process.env.PALPLUSS_DEPOSITS_ENABLED === "true";
+// AUREVEX is a demo-only simulator. Environment variables cannot enable payments.
+const PALPLUSS_DEPOSITS_ENABLED = false;
 
 function providerErrorResponse(error: unknown, reference: string) {
   if (error instanceof PalplussApiError) {
