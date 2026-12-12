@@ -7,8 +7,8 @@ import { getPalplussB2cWithdrawalBreakdown, PALPLUSS_B2C_FEE_SCHEDULE_VERSION } 
 
 export const runtime = "nodejs";
 
-const WITHDRAWAL_REQUESTS_ENABLED =
-  process.env.PALPLUSS_WITHDRAWAL_REQUESTS_ENABLED === "true";
+// AUREVEX is a demo-only simulator. Environment variables cannot enable payouts.
+const WITHDRAWAL_REQUESTS_ENABLED = false;
 
 async function submitPalplussPayout(input: {
   userId: string;
