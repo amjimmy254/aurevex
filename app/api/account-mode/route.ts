@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUserId } from "@/lib/auth";
-import { getSelectedAccountMode } from "@/lib/account-mode";
 import { db } from "@/lib/db";
 
 export const runtime = "nodejs";
