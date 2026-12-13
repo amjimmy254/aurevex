@@ -2446,7 +2446,7 @@ let path = `M ${points[0].x},${points[0].y}`;
             onClick={() => goTo("WALLET")}
           >
             <small>
-  {accountMode === "DEMO" ? "DEMO BALANCE" : "REAL WALLET"}
+  VIRTUAL DEMO BALANCE
 </small>
 
 <strong>
@@ -2467,35 +2467,7 @@ let path = `M ${points[0].x},${points[0].y}`;
 
           <div style={{ display: "flex", gap: "6px" }}>
             <div style={{ display: "flex", gap: "6px" }}>
-  <button
-    onClick={async () => {
-      try {
-        const response = await fetch("/api/account-mode", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mode: "REAL" }),
-          cache: "no-store"
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Could not switch to REAL mode.");
-        setAccountMode("REAL");
-      } catch (error: any) {
-        setWalletError(error.message || "Could not switch to REAL mode.");
-      }
-    }}
-    style={{
-      padding: "8px 12px",
-      borderRadius: "8px",
-      border: "1px solid #f59e0b",
-      background: accountMode === "REAL" ? "#f59e0b" : "transparent",
-      color: accountMode === "REAL" ? "#000" : "#fff",
-      cursor: "pointer",
-    }}
-  >
-    REAL
-  </button>
-
-  <button
+<button
    onClick={async () => {
   if (!demoResetThisPageRef.current) {
     try {
