@@ -10,13 +10,11 @@ export async function GET(request: NextRequest) {
   const userId = await getAuthenticatedUserId(request);
   if (!userId) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
 
-  try {
-    const mode = await getSelectedAccountMode(userId);
-    return NextResponse.json({ mode }, { headers: { "Cache-Control": "no-store" } });
-  } catch (error) {
-    console.error("Account mode lookup failed:", error);
-    return NextResponse.json({ error: "Could not load account mode." }, { status: 503 });
-  }
+  // AUREVEX is operating as a demo-only simulator.
+  // Do not restore a previously selected REAL mode from account preferences.
+  return NextResponse.json({ mode: "DEMO" }, {
+    headers: { "Cache-Control": "no-store" }
+  });
 }
 
 export async function PUT(request: NextRequest) {
@@ -30,8 +28,14 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
 
-  if (body.mode !== "REAL" && body.mode !== "DEMO") {
-    return NextResponse.json({ error: "Choose REAL or DEMO mode." }, { status: 400 });
+  if (body.mode === "REAL") {
+    return NextResponse.json(
+      { error: "REAL mode is unavailable. AUREVEX currently supports virtual demo trading only." },
+      { status: 410, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+  if (body.mode !== "DEMO") {
+    return NextResponse.json({ error: "Choose DEMO mode." }, { status: 400 });
   }
 
   try {
