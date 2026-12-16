@@ -31,13 +31,19 @@ export async function GET(request: NextRequest) {
   const mode = request.nextUrl.searchParams.get("mode");
   const tradeId = request.nextUrl.searchParams.get("tradeId");
 
-  if (!["DEMO", "REAL"].includes(mode || "") || !tradeId) {
+  if (mode !== "DEMO") {
     return NextResponse.json(
-      { error: "Invalid quote request." },
-      { status: 400 }
+      { error: "Only virtual demo quotes are available.", simulationOnly: true },
+      { status: 410, headers: { "Cache-Control": "no-store" } }
     );
   }
 
+  if (!tradeId) {
+    return NextResponse.json(
+      { error: "Invalid quote request." },
+      { status: 400, headers: { "Cache-Control": "no-store" } }
+    );
+  }
 try {
     if (mode === "REAL") {
       const tradeResult = await db.query(

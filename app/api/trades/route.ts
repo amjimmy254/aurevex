@@ -383,20 +383,14 @@ return NextResponse.json({
       [userId]
     );
 
-    // Check both demo and real accounts before allowing another trade.
-   const activeTrades = await client.query(
-  `SELECT
-     (SELECT COUNT(*) FROM demo_trades
-      WHERE user_id = $1 AND status = 'PENDING')
-     +
-     (SELECT COUNT(*) FROM real_trades
-      WHERE user_id = $1 AND status = 'OPEN')
-     +
-     (SELECT COUNT(*) FROM real_mode_simulated_trades
-      WHERE user_id = $1 AND status = 'OPEN')
-     AS active_count`,
-  [userId]
-);
+    // Demo concurrency limits are scoped exclusively to this user's
+    // virtual positions. Historical genuine-trade rows cannot block demo use.
+    const activeTrades = await client.query(
+      `SELECT COUNT(*) AS active_count
+       FROM demo_trades
+       WHERE user_id = $1 AND status = 'PENDING'`,
+      [userId]
+    );
 
     if (Number(activeTrades.rows[0]?.active_count || 0) > 0) {
       await client.query("ROLLBACK");
