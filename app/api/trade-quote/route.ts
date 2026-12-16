@@ -44,12 +44,6 @@ export async function GET(request: NextRequest) {
       { status: 400, headers: { "Cache-Control": "no-store" } }
     );
   }
-    return NextResponse.json(
-      { error: "Invalid quote request." },
-      { status: 400 }
-    );
-  }
-
 try {
     if (mode === "REAL") {
       const tradeResult = await db.query(
