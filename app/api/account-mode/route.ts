@@ -1,52 +1,42 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUserId } from "@/lib/auth";
-import { getSelectedAccountMode } from "@/lib/account-mode";
-import { db } from "@/lib/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const NO_STORE = { "Cache-Control": "no-store" };
+
 export async function GET(request: NextRequest) {
   const userId = await getAuthenticatedUserId(request);
-  if (!userId) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
-
-  try {
-    const mode = await getSelectedAccountMode(userId);
-    return NextResponse.json({ mode }, { headers: { "Cache-Control": "no-store" } });
-  } catch (error) {
-    console.error("Account mode lookup failed:", error);
-    return NextResponse.json({ error: "Could not load account mode." }, { status: 503 });
+  if (!userId) {
+    return NextResponse.json({ error: "Please sign in." }, { status: 401, headers: NO_STORE });
   }
+
+  // AUREVEX is a virtual simulator. Never read legacy REAL-mode preferences:
+  // stale database values must not re-enable a genuine-money experience.
+  return NextResponse.json({ mode: "DEMO", simulationOnly: true }, { headers: NO_STORE });
 }
 
 export async function PUT(request: NextRequest) {
   const userId = await getAuthenticatedUserId(request);
-  if (!userId) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
+  if (!userId) {
+    return NextResponse.json({ error: "Please sign in." }, { status: 401, headers: NO_STORE });
+  }
 
   let body: { mode?: unknown };
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    return NextResponse.json({ error: "Invalid request." }, { status: 400, headers: NO_STORE });
   }
 
-  if (body.mode !== "REAL" && body.mode !== "DEMO") {
-    return NextResponse.json({ error: "Choose REAL or DEMO mode." }, { status: 400 });
-  }
-
-  try {
-    await db.query(
-      `INSERT INTO public.user_account_modes (user_id, selected_mode, updated_at)
-       VALUES ($1, $2, NOW())
-       ON CONFLICT (user_id) DO UPDATE
-       SET selected_mode = EXCLUDED.selected_mode, updated_at = NOW()`,
-      [userId, body.mode]
+  if (body.mode !== "DEMO") {
+    return NextResponse.json(
+      { error: "AUREVEX supports virtual DEMO mode only.", mode: "DEMO", simulationOnly: true },
+      { status: 410, headers: NO_STORE }
     );
-    return NextResponse.json({ success: true, mode: body.mode }, {
-      headers: { "Cache-Control": "no-store" }
-    });
-  } catch (error) {
-    console.error("Account mode update failed:", error);
-    return NextResponse.json({ error: "Could not update account mode." }, { status: 503 });
   }
+
+  // DEMO is the only supported mode; no preference write is necessary.
+  return NextResponse.json({ success: true, mode: "DEMO", simulationOnly: true }, { headers: NO_STORE });
 }
