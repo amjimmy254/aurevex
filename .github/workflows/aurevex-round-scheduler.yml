@@ -35,7 +35,7 @@ jobs:
             --retry-delay 10 \
             --max-time 120 \
             -H "Authorization: Bearer $SCHEDULER_SECRET" \
-            "https://aurevex.co.ke/api/internal/rounds/scheduler")
+            "https://aurevex-mu.vercel.app/api/internal/rounds/scheduler")
 
           echo "$RESPONSE"
           echo "$RESPONSE" | jq -e '.success == true and .processed == .assets and .assets == 16'
