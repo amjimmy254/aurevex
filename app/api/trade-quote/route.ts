@@ -9,6 +9,10 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function isDemoMode(value: string | null): boolean {
+  return value === "DEMO";
+}
+
 
 function getPriceDigit(asset: string, price: number) {
   const decimals = getAssetDecimals(asset);
@@ -31,7 +35,7 @@ export async function GET(request: NextRequest) {
   const mode = request.nextUrl.searchParams.get("mode");
   const tradeId = request.nextUrl.searchParams.get("tradeId");
 
-  if (mode !== "DEMO" || !tradeId) {
+  if (!isDemoMode(mode) || !tradeId) {
     return NextResponse.json(
       { error: "Invalid quote request." },
       { status: 400 }
