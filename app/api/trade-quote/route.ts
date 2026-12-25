@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
   const mode = request.nextUrl.searchParams.get("mode");
   const tradeId = request.nextUrl.searchParams.get("tradeId");
 
-  if (!["DEMO", "REAL"].includes(mode || "") || !tradeId) {
+  if (mode !== "DEMO" || !tradeId) {
     return NextResponse.json(
       { error: "Invalid quote request." },
       { status: 400 }
