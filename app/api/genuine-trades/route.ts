@@ -173,6 +173,13 @@ export async function POST(request: NextRequest) {
     return error("Please log in again.", 401);
   }
 
+  // Demo-only policy: block every genuine-trade mutation, including legacy cash-out.
+  // This guard intentionally runs before parsing input or touching wallet/trade tables.
+  return NextResponse.json(
+    { error: "AUREVEX is a virtual demo-only simulator. Genuine-money trade actions are disabled.", simulationOnly: true },
+    { status: 410, headers: { "Cache-Control": "no-store" } }
+  );
+
   let body: any;
 
   try {
