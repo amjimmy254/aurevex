@@ -24,15 +24,13 @@ export async function GET(request: NextRequest) {
 
    const result = await db.query(
   `SELECT
-     w.available_balance,
-     w.reserved_balance,
-     w.currency,
-     w.is_frozen,
-     w.reversal_due,
-     u.email
-   FROM real_funds_wallets w
-   INNER JOIN app_users u ON u.id = w.user_id
-   WHERE w.user_id = $1
+     available_balance,
+     reserved_balance,
+     currency,
+     is_frozen,
+     reversal_due
+   FROM real_funds_wallets
+   WHERE user_id = $1
    LIMIT 1`,
   [userId]
 );
@@ -47,10 +45,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         availableBalance: Number(result.rows[0].available_balance),
-        displayOffsetUSD:
-  String(result.rows[0].email).toLowerCase() === "jimmy@gmail.com"
-    ? 150
-    : 0,
         reservedBalance: Number(result.rows[0].reserved_balance),
         currency: result.rows[0].currency,
         isFrozen: result.rows[0].is_frozen,

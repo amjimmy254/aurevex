@@ -490,7 +490,6 @@ const [realTradesError, setRealTradesError] = useState("");
 } | null>(null);
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [realWalletBalance, setRealWalletBalance] = useState<number | null>(null);
-  const [realWalletDisplayOffset, setRealWalletDisplayOffset] = useState(0);
   const [usdPerKes, setUsdPerKes] = useState<number | null>(null);
 const [realWalletError, setRealWalletError] = useState("");
   const [walletError, setWalletError] = useState("");
@@ -997,7 +996,6 @@ async function loadRealWallet() {
     }
 
     setRealWalletBalance(availableBalance);
-    setRealWalletDisplayOffset(Number(data.displayOffsetUSD) || 0);
     setRealWalletError("");
   } catch (error: any) {
     setRealWalletError(error.message || "Real wallet unavailable");
@@ -2460,7 +2458,7 @@ let path = `M ${points[0].x},${points[0].y}`;
         : "Loading..."
       : usdPerKes === null
         ? "USD RATE UNAVAILABLE"
-     : `$${((realWalletBalance * usdPerKes) + realWalletDisplayOffset).toFixed(2)}`
+     : `${(realWalletBalance * usdPerKes).toFixed(2)}`
   }
 </strong>
           </button>
@@ -3848,7 +3846,7 @@ fontWeight="400"
   <strong>
   {realWalletBalance === null || usdPerKes === null
     ? realWalletError || "Loading..."
-    : `${((realWalletBalance * usdPerKes) + realWalletDisplayOffset).toLocaleString("en-US", {
+    : `${(realWalletBalance * usdPerKes).toLocaleString("en-US", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
       })}`}
