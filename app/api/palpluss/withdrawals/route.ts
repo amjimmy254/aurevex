@@ -7,8 +7,8 @@ import { getPalplussB2cWithdrawalBreakdown, PALPLUSS_B2C_FEE_SCHEDULE_VERSION } 
 
 export const runtime = "nodejs";
 
-const WITHDRAWAL_REQUESTS_ENABLED =
-  process.env.PALPLUSS_WITHDRAWAL_REQUESTS_ENABLED === "true";
+// AUREVEX is a virtual demo-only simulator. No environment variable may enable payouts.
+const WITHDRAWAL_REQUESTS_ENABLED = false;
 
 async function submitPalplussPayout(input: {
   userId: string;
@@ -405,8 +405,8 @@ async function releaseRejectedPalplussWithdrawal(input: {
 export async function POST(request: NextRequest) {
   if (!WITHDRAWAL_REQUESTS_ENABLED) {
     return NextResponse.json(
-      { error: "Withdrawal requests are disabled." },
-      { status: 503 }
+      { error: "AUREVEX is demo-only. Real-money withdrawals are permanently disabled.", simulationOnly: true },
+      { status: 410, headers: { "Cache-Control": "no-store" } }
     );
   }
 
