@@ -11,9 +11,8 @@ import {
 } from "@/lib/palpluss";
 export const runtime = "nodejs";
 
-// Live STK deposits enabled following provider approval.
-const PALPLUSS_DEPOSITS_ENABLED =
-  process.env.PALPLUSS_DEPOSITS_ENABLED === "true";
+// AUREVEX is a virtual demo-only simulator. No environment variable may enable deposits.
+const PALPLUSS_DEPOSITS_ENABLED = false;
 
 function providerErrorResponse(error: unknown, reference: string) {
   if (error instanceof PalplussApiError) {
@@ -100,8 +99,8 @@ function providerErrorResponse(error: unknown, reference: string) {
 export async function POST(request: NextRequest) {
   if (!PALPLUSS_DEPOSITS_ENABLED) {
     return NextResponse.json(
-      { error: "Palpluss deposits are not enabled yet." },
-      { status: 503 }
+      { error: "AUREVEX is demo-only. Real-money deposits are permanently disabled.", simulationOnly: true },
+      { status: 410, headers: { "Cache-Control": "no-store" } }
     );
   }
 
