@@ -8,8 +8,8 @@ import { getTimedTradeMovementIndexes } from "@/lib/market-animation";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const ENABLED =
-  process.env.AUREVEX_REAL_MONEY_TRADING_ENABLED === "true";
+// Genuine-money trade opening is intentionally disabled in this demo-only product.
+const ENABLED = false;
 
 
 
