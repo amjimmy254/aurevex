@@ -8,8 +8,9 @@ import { getTimedTradeMovementIndexes } from "@/lib/market-animation";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const ENABLED =
-  process.env.AUREVEX_REAL_MONEY_TRADING_ENABLED === "true";
+// AUREVEX is a demo-only simulator. Environment variables must never
+// re-enable creation of genuine-money trades.
+const ENABLED = false;
 
 
 
